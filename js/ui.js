@@ -32,12 +32,12 @@
     const farmReady = Object.keys(PLOTS).some(t => G.S.farm.plots[t].some(p => p && G.plotReady(p)));
     $('#sidebar').innerHTML = `
       <div class="nav-h">總覽</div>
-      ${nav('bank', 'assets/item/AP_BASE.png', '倉庫', `<span class="lv" data-bankcap></span>`)}
+      ${nav('bank', 'assets/bskill/bskill_ws_build1.png', '倉庫', `<span class="lv" data-bankcap></span>`)}
       ${nav('shop', 'assets/item/GOLD.png', '商店')}
       ${nav('ops', 'assets/avatar/char_002_amiya.png', '幹員編隊')}
       ${nav('gacha', 'assets/item/TKT_GACHA.png', '尋訪')}
-      ${nav('completion', 'assets/item/HGG_SHD.png', '完成度')}
-      ${nav('settings', 'assets/item/SOCIAL_PT.png', '設定與存檔')}
+      ${nav('completion', 'assets/bskill/bskill_ctrl_amiya.png', '完成度')}
+      ${nav('settings', 'assets/bskill/bskill_ctrl_c_spd.png', '設定與存檔')}
       <div class="nav-h">作戰</div>
       ${nav('combat', 'assets/enemy/enemy_1007_slime.png', '作戰', S.action && S.action.combat ? '<i class="run"></i>' : '')}
       ${['attack', 'strength', 'defence', 'hitpoints', 'ranged', 'arts', 'command', 'bounty'].map(sk).join('')}
@@ -261,7 +261,7 @@
     const rwText = rw => [rw.orundum ? '合成玉 ' + rw.orundum : '', rw.gold ? '龍門幣 ' + fmt(rw.gold) : '', ...(rw.items || []).map(([id, n]) => I[id].name + ' ×' + n)].filter(Boolean).join('、');
     html += `<div class="sec-h">城鎮任務 <small>${Object.keys(T.tasks).length}/${TOWN_TASKS.length}</small></div><div class="shop">${TOWN_TASKS.map(t => {
       const got = T.tasks[t.id], ok = G.taskDone(t);
-      return `<div class="it ${got ? 'done' : ''}"><img src="assets/item/${got ? 'HGG_SHD' : 'REP_COIN'}.png" alt=""><div class="info"><b>${t.txt}</b><div class="d">獎勵：${rwText(t.reward)}</div></div>
+      return `<div class="it ${got ? 'done' : ''}"><img src="assets/avatar/${got ? 'trap_595_xb2otph2' : 'trap_587_xb2sqr'}.png" alt=""><div class="info"><b>${t.txt}</b><div class="d">獎勵：${rwText(t.reward)}</div></div>
         ${got ? '<span class="ok small">已領取</span>' : `<button class="btn sm ${ok ? 'pri' : ''}" data-act="claim" data-id="${t.id}" ${ok ? '' : 'disabled'}>${ok ? '領取' : '未達成'}</button>`}</div>`;
     }).join('')}</div>`;
     return html;

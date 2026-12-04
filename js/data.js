@@ -47,7 +47,7 @@
   item('stardust', '流光之沙', 'act35side_token_dust', 3, 15, 'misc', { desc: '塔羅占卜的產物，用來強化牌陣。' });
   item('golddust', '事相結晶', 'RETRO_COIN', 5, 200, 'misc', { desc: '稀有的占卜產物，可解鎖牌陣的特殊效果。' });
   item('ash', '爐渣', 'act17mini_token_ash', 1, 1, 'misc', { desc: '發電站燃燒後的殘渣，可在苗圃做成堆肥。' });
-  item('compost', '爐渣堆肥', 'COIN_FURN', 2, 10, 'misc', { desc: '種植時使用：不會枯萎，收成 +50%。' });
+  item('compost', '爐渣堆肥', 'avatar/trap_548_xb2spk', 2, 10, 'misc', { desc: '種植時使用：不會枯萎，收成 +50%。' });
   item('nest', '進貨通行證', 'act21side_token_permesso', 3, 20, 'misc', { desc: '可在倉庫中打開，獲得隨機種苗。', use: 'openNest' });
   item('chest', '寶箱寄居磐蟹的殼', 'enemy/enemy_7068_xbchst', 4, 100, 'misc', { desc: '可在倉庫中打開，獲得隨機材料。', use: 'openChest' });
 
@@ -182,9 +182,9 @@
     workshop: { name: '加工站', icon: P('bskill/bskill_formula_spd_headb1'), type: 'artisan', desc: '依官方加工站配方把材料加工成高階材料與芯片。' },
     intel: { name: '情報蒐集', icon: P('bskill/bskill_meet_spd1'), type: 'thieving', desc: '向各地人物打聽情報、順手牽羊。失敗會被識破並暫停一段時間。' },
     farming: { name: '苗圃種植', icon: P('enemy/enemy_10065_ftzlc_2'), type: 'farming', desc: '在苗圃種下種苗，經過一段時間後收成。與其他動作同時進行。' },
-    crafting: { name: '信物工坊', icon: P('item/tier3_guard'), type: 'artisan', desc: '用材料與芯片打造各職業信物（裝備）。' },
-    refining: { name: '源石精煉', icon: P('item/MTL_DIAMOND_SHD'), type: 'artisan', desc: '把源石碎片精煉成施放源石技藝用的術式結晶。' },
-    pharmacy: { name: '醫療部藥劑', icon: P('item/ap_supply_lt_80'), type: 'artisan', desc: '以藥草調配各種合劑，提供作戰與技能加成。' },
+    crafting: { name: '信物工坊', icon: P('bskill/bskill_ws_device'), type: 'artisan', desc: '用材料與芯片打造各職業信物（裝備）。' },
+    refining: { name: '源石精煉', icon: P('bskill/bskill_ws_Crystalline'), type: 'artisan', desc: '把源石碎片精煉成施放源石技藝用的術式結晶。' },
+    pharmacy: { name: '醫療部藥劑', icon: P('skill/skcom_heal_up'), type: 'artisan', desc: '以藥草調配各種合劑，提供作戰與技能加成。' },
     training: { name: '戰術演習', icon: P('bskill/bskill_ctrl_train_spd1'), type: 'agility', desc: '建造演習關卡並反覆演練。已建造的關卡提供永久被動效果。' },
     tarot: { name: '塔羅占卜', icon: P('item/tarot_4'), type: 'astrology', desc: '解讀塔羅牌陣，以流光之沙強化對應技能。' },
     factory: { name: '製造站', icon: P('bskill/bskill_man_gold1'), type: 'artisan', desc: '生產赤金、作戰記錄、招聘許可與芯片助劑。' },
@@ -192,13 +192,13 @@
     recruit: { name: '公開招募', icon: P('bskill/bskill_hire_spd1'), type: 'artisan', desc: '消耗招聘許可招募新幹員。' },
     summon: { name: '召喚協議', icon: P('avatar/token_10002_kalts_mon3tr'), type: 'artisan', desc: '以憑證與材料簽訂召喚協議。裝備在兩個召喚欄位後，召喚物會協助作戰或基建工作，每次協助消耗 1 次協議並給予經驗。' },
     town: { name: '城鎮建設', icon: P('avatar/trap_591_xb2orm'), type: 'township', desc: '在荒野建立生息演算據點。每 5 分鐘演算一次：居民生產資源、繳納稅金，並為羅德島提供永久加成。離線時照常演算。' },
-    attack: { name: '攻擊', icon: P('item/MTL_ASC_GRD1'), type: 'combat', desc: '提高近戰命中率，並決定可裝備的武器。' },
-    strength: { name: '強度', icon: P('item/MTL_ASC_SPC1'), type: 'combat', desc: '提高近戰最大傷害。' },
-    defence: { name: '防禦', icon: P('item/MTL_ASC_TNK1'), type: 'combat', desc: '提高閃避，並決定可裝備的護具。' },
-    hitpoints: { name: '生命', icon: P('item/MTL_ASC_MED1'), type: 'combat', desc: '提高最大生命值（每級 10 點）。' },
-    ranged: { name: '狙擊', icon: P('item/MTL_ASC_SNP1'), type: 'combat', desc: '遠程攻擊的命中與傷害。' },
-    arts: { name: '源石技藝', icon: P('item/MTL_ASC_CST1'), type: 'combat', desc: '施放源石技藝，需要消耗術式結晶。' },
-    command: { name: '指揮', icon: P('item/act9d0_token_dogTag'), type: 'combat', desc: '收容識別物取得指揮點數，作戰時啟用戰術。' },
+    attack: { name: '攻擊', icon: P('skill/skcom_powerstrike'), type: 'combat', desc: '提高近戰命中率，並決定可裝備的武器。' },
+    strength: { name: '強度', icon: P('skill/skcom_atk_up'), type: 'combat', desc: '提高近戰最大傷害。' },
+    defence: { name: '防禦', icon: P('skill/skcom_def_up'), type: 'combat', desc: '提高閃避，並決定可裝備的護具。' },
+    hitpoints: { name: '生命', icon: P('skill/skcom_heal_self'), type: 'combat', desc: '提高最大生命值（每級 10 點）。' },
+    ranged: { name: '狙擊', icon: P('skill/skcom_range_extend'), type: 'combat', desc: '遠程攻擊的命中與傷害。' },
+    arts: { name: '源石技藝', icon: P('skill/skcom_magic_rage'), type: 'combat', desc: '施放源石技藝，需要消耗術式結晶。' },
+    command: { name: '指揮', icon: P('skill/skcom_charge_cost'), type: 'combat', desc: '收容識別物取得指揮點數，作戰時啟用戰術。' },
     bounty: { name: '懸賞', icon: P('item/act5d1_point_conbounty'), type: 'combat', desc: '接取懸賞令獵殺指定敵人，獲得合約賞金，並開放懸賞區域。' },
   };
   const NONCOMBAT = Object.keys(SK).filter(k => SK[k].type !== 'combat');
@@ -469,11 +469,11 @@
     { id: 'workshopLv', group: '工具', name: '加工站升級', desc: '加工時材料保留 +4%（每級）', icon: P('bskill/bskill_formula_spd_headb1'), costs: [8000, 60000, 300000], req: ['workshop', [1, 25, 50]] },
     { id: 'factoryLv', group: '工具', name: '製造站升級', desc: '製造間隔 −8%（每級）', icon: P('bskill/bskill_man_gold1'), costs: [8000, 60000, 300000], req: ['factory', [1, 25, 50]] },
     { id: 'tradeLv', group: '工具', name: '貿易站升級', desc: '訂單龍門幣 +8%（每級）', icon: P('bskill/bskill_tra_spd1'), costs: [8000, 60000, 300000], req: ['trade', [1, 25, 50]] },
-    { id: 'bank', group: '一般', name: '倉庫擴充', desc: '倉庫格數 +8（每級）', icon: P('item/AP_BASE'), costs: Array.from({ length: 30 }, (_, i) => Math.round(2000 * Math.pow(1.35, i) / 100) * 100), req: null },
-    { id: 'autoEat', group: '一般', name: '自動進食', desc: '自動進食門檻提高：30% → 45% → 60%', icon: P('item/ap_supply_lt_100_2022_1'), costs: [50000, 400000], req: null },
-    { id: 'autoLoot', group: '一般', name: '自動拾取', desc: '戰利品直接存入倉庫，不需手動拾取', icon: P('item/COIN_FURN'), costs: [80000], req: null },
+    { id: 'bank', group: '一般', name: '倉庫擴充', desc: '倉庫格數 +8（每級）', icon: P('bskill/bskill_ws_build1'), costs: Array.from({ length: 30 }, (_, i) => Math.round(2000 * Math.pow(1.35, i) / 100) * 100), req: null },
+    { id: 'autoEat', group: '一般', name: '自動進食', desc: '自動進食門檻提高：30% → 45% → 60%', icon: P('skill/skcom_heal_rage'), costs: [50000, 400000], req: null },
+    { id: 'autoLoot', group: '一般', name: '自動拾取', desc: '戰利品直接存入倉庫，不需手動拾取', icon: P('bskill/bskill_ws_bonus1'), costs: [80000], req: null },
     { id: 'squad', group: '一般', name: '編隊擴充', desc: '編隊欄位 +1（基本 4 名）', icon: P('avatar/char_002_amiya'), costs: [50000, 500000], req: null },
-    { id: 'offline', group: '一般', name: '離線作業延長', desc: '離線進度上限 12 小時 → 24 小時', icon: P('item/AP_BASE'), costs: [100000], req: null },
+    { id: 'offline', group: '一般', name: '離線作業延長', desc: '離線進度上限 12 小時 → 24 小時', icon: P('bskill/bskill_dorm_exchangeAp'), costs: [100000], req: null },
   ];
   const BUY = [
     { id: '7001', price: 5000 }, { id: '32001', price: 25000 }, { id: 'food1', price: 40 }, { id: '3141', price: 8 },
@@ -542,8 +542,8 @@
 
   // ═════ 城鎮建設（生息演算據點）═════
   const TOWN_RES = {
-    food: { name: '糧食', icon: P('item/ap_supply_lt_100_2024_6') }, build: { name: '建材', icon: P('item/act28side_token_box') },
-    stone: { name: '石料', icon: P('item/MTL_SL_G1') }, metal: { name: '異鐵', icon: P('item/MTL_SL_IRON1') }, med: { name: '藥品', icon: P('item/ap_supply_lt_80') },
+    food: { name: '糧食', icon: P('avatar/trap_618_xb2fostr') }, build: { name: '木材', icon: P('avatar/trap_635_xb2owdp') },
+    stone: { name: '石材', icon: P('avatar/trap_636_xb2ostnp') }, metal: { name: '鐵礦石', icon: P('avatar/trap_637_xb2oirnp') }, med: { name: '藥品', icon: P('avatar/trap_619_xb2omkstr') },
   };
   const TOWN_B = [
     // id, 名稱, 圖, 城鎮等級, 上限, 需要人手, 每次演算產出, 效果, 對羅德島的永久加成（每座）, 基本造價

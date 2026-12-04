@@ -554,13 +554,41 @@
   }
   function dormRate() { let r = 2; for (const id of S.base.rooms.DORMITORY || []) for (const s of baseSkillsOf(id)) if (s[4] === 'DORMITORY') r += s[5]; return r; }
   function baseTick(dt) {
-    const h = dt / 3600000; let flip = false;
+    const h = dt / 3600000; let flip = false; const tired = [];
     for (const room in S.base.rooms) {
       const L = S.base.rooms[room]; if (!L.length) continue;
       const rec = room === 'DORMITORY' ? dormRate() : 0;
-      for (const id of L) { const m0 = moodOf(id), m1 = room === 'DORMITORY' ? Math.min(MOOD_MAX, m0 + rec * h) : Math.max(0, m0 - h); if ((m0 > 0) !== (m1 > 0)) flip = true; S.base.mood[id] = m1; }
+      for (const id of L) { const m0 = moodOf(id), m1 = room === 'DORMITORY' ? Math.min(MOOD_MAX, m0 + rec * h) : Math.max(0, m0 - h); if ((m0 > 0) !== (m1 > 0)) { flip = true; if (m1 <= 0) tired.push(id); } S.base.mood[id] = m1; }
     }
-    if (flip) invalidate();
+    if (!flip) return;
+    invalidate();
+    if (tired.length) {
+      const txt = '心情耗盡、停止發揮基建技能：' + tired.map(id => OPS[id].name).join('、');
+      if (S.opts.autoRotate) baseRotate(true);
+      if (batch) { if (!S.opts.autoRotate) batch.notes.push(txt); } else if (!S.opts.autoRotate) notify('warn', txt);
+    }
+  }
+  // 換班：心情低（< 12）的工作幹員與宿舍／待命中心情 ≥ 12 的幹員交換，優先挑有對應技能者
+  function baseRotate(quiet) {
+    const dorm = S.base.rooms.DORMITORY = S.base.rooms.DORMITORY || [];
+    const dn = (BASE_ROOMS.find(x => x.id === 'DORMITORY') || { n: 5 }).n;
+    let moved = 0;
+    for (const r of BASE_ROOMS) {
+      if (r.id === 'DORMITORY') continue;
+      const L = S.base.rooms[r.id] || [];
+      const score = c => baseSkillsOf(c).filter(s => s[4] === r.id).reduce((s, b) => s + baseEffect(b), 0);
+      for (let i = 0; i < L.length; i++) {
+        const id = L[i]; if (moodOf(id) >= 12) continue;
+        const pool = Object.keys(S.ops).filter(c => { const rr = baseRoomOf(c); return (!rr || rr === 'DORMITORY') && moodOf(c) >= 12; }).sort((a, b) => score(b) - score(a) || moodOf(b) - moodOf(a));
+        const c = pool[0]; if (!c || (moodOf(id) > 0 && score(c) < score(id))) continue;
+        const di = dorm.indexOf(c); if (di >= 0) dorm.splice(di, 1);
+        L[i] = c; if (dorm.length < dn) dorm.push(id);
+        moved++;
+      }
+    }
+    invalidate();
+    if (!quiet) { notify(moved ? 'lv' : 'warn', moved ? '換班完成：' + moved + ' 名幹員' : '沒有需要或可以換班的幹員（替補需心情 ≥ 12）'); emit('refresh'); save(); }
+    return moved;
   }
 
   function squadSlots() { return 4 + upg('squad'); }
@@ -1046,7 +1074,7 @@
     if (!S.action) { regen(dt); return; }
     if (S.action.combat) advanceCombat(dt); else advanceSkill(dt);
   }
-  function advance(dt) { baseTick(dt); while (dt > 0) { const s = Math.min(dt, 1000); clock += s; step(s); dt -= s; } }
+  function advance(dt) { while (dt > 0) { const s = Math.min(dt, 1000); clock += s; baseTick(s); step(s); dt -= s; } }
   function tick() {
     const now = Date.now();
     const dt = now - S.last;
@@ -1162,7 +1190,7 @@
     autoEatThreshold, lootAll, newTask, buyBounty, bury, toggleTactic, tacticCost, hasRunes, spell, equip, unequip, eqSum, useItem, usePotion, potVal,
     opStats, lvCost, levelUp, eliteCost, canElite, elite, squadSlots, setSquad, expAvail, gacha,
     shopCost, shopReqOk, buyUpgrade, buyItem, sell, canAdd,
-    moodOf, baseSkillsOf, baseRoomOf, baseEffect, baseBonus, baseAssign, baseUnassign, dormRate, MOOD_MAX, eqSetCount, switchSet, sellMany, toggleLock, setBankTab,
+    moodOf, baseSkillsOf, baseRoomOf, baseEffect, baseBonus, baseAssign, baseUnassign, baseRotate, dormRate, MOOD_MAX, eqSetCount, switchSet, sellMany, toggleLock, setBankTab,
     tick, save, load, exportSave, importSave, reset, completion, offlineCap,
     equipFam, unequipFam, activeSynergies, famMaxHit,
     townStats, townCost, townCanPay, townBuild, townDonate, townTrade, taskDone, claimTask, setTax, townCap, TOWN_TICK,

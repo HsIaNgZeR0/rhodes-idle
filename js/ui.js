@@ -560,7 +560,8 @@
     const S = G.S, bb = G.baseBonus(), n = Object.values(S.base.rooms).reduce((s, l) => s + l.length, 0);
     let html = `<h1 class="ph">基建派駐 <small>進駐 ${n} 名</small></h1>
       <div class="card small">幹員進駐設施後發揮其<b>官方基建技能</b>（只有與該設施相符的技能生效，未解鎖的技能需精英化或升級）。工作中每小時消耗 1 點心情（上限 24），心情歸零就無法發揮技能；進駐宿舍每小時恢復 <b>${G.dormRate().toFixed(2).replace(/\.?0+$/, '')}</b> 點。同一技能的加成上限 20%。幹員進駐時仍可出擊作戰。</div>
-      <div class="card"><b>目前加成</b><div class="small" style="margin-top:4px">${Object.keys(bb).length ? Object.keys(bb).map(k => `<span class="tag2">${bonusTxt(k, bb[k])}</span>`).join(' ') : '<span class="dim">尚無加成：讓擁有對應基建技能的幹員進駐。</span>'}</div></div><div class="base-grid">`;
+      <div class="card"><b>目前加成</b><div class="small" style="margin-top:4px">${Object.keys(bb).length ? Object.keys(bb).map(k => `<span class="tag2">${bonusTxt(k, bb[k])}</span>`).join(' ') : '<span class="dim">尚無加成：讓擁有對應基建技能的幹員進駐。</span>'}</div>
+      <div class="row" style="margin-top:8px;flex-wrap:wrap"><button class="btn sm pri" data-act="baseRotate">一鍵換班</button><label class="chk small"><input type="checkbox" id="autoRotate" ${S.opts.autoRotate ? 'checked' : ''}> 自動換班（有幹員心情耗盡時，自動與宿舍中心情 ≥ 12 的幹員交換，離線時也會進行）</label></div></div><div class="base-grid">`;
     for (const r of BASE_ROOMS) {
       const L = S.base.rooms[r.id] || [];
       html += `<div class="card room"><div class="row"><img class="bsk l" src="${r.icon}" alt=""><div><b>${r.name}</b> <span class="small dim">${L.length}/${r.n}</span><div class="small dim">${r.desc}</div></div></div><div class="squad">`;
@@ -698,7 +699,7 @@
       ${r.gold ? `<p>龍門幣 +${fmt(r.gold)}</p>` : ''}${r.orundum ? `<p>合成玉 +${fmt(r.orundum)}</p>` : ''}
       ${items.length ? `<div class="gains">${items.map(([id, n]) => ic(id, n)).join('')}</div>` : ''}
       ${xp.length ? `<div class="small">${xp.map(([k, n]) => `${SK[k].name} +${fmt(n)} XP`).join('・')}</div>` : ''}
-      ${r.notes.length ? `<div class="small acc">${r.notes.slice(0, 10).map(esc).join('<br>')}</div>` : ''}
+      ${r.notes.length ? (() => { const cnt = new Map(); r.notes.forEach(t => cnt.set(t, (cnt.get(t) || 0) + 1)); return `<div class="small acc">${[...cnt].slice(0, 12).map(([t, n]) => esc(t) + (n > 1 ? ' ×' + n : '')).join('<br>')}</div>`; })() : ''}
       ${r.loot ? '<p class="small">有戰利品等待拾取（作戰頁面）。</p>' : ''}
       ${!items.length && !xp.length && !r.gold ? '<p class="dim">這段期間沒有進行任何動作。</p>' : ''}
       <button class="btn pri" data-act="close" style="margin-top:10px">繼續</button>`);
@@ -715,6 +716,7 @@
     if (e.target.id === 'optDrops') { G.S.opts.notifyDrops = e.target.checked; G.save(); }
     if (e.target.id === 'useCompost') tab.compost = e.target.checked;
     if (e.target.id === 'taxSel') G.setTax(+e.target.value);
+    if (e.target.id === 'autoRotate') { G.S.opts.autoRotate = e.target.checked; G.save(); }
     if (e.target.id === 'bankSort') { G.S.opts.bankSort = e.target.value; G.save(); render(); }
   });
   document.addEventListener('input', e => { if (e.target.id === 'bankSearch') { tab.bankQ = e.target.value; applyBankFilter(); } });
@@ -763,6 +765,7 @@
       case 'baseAdd': baseModal(d.room); return;
       case 'baseIn': G.baseAssign(d.room, d.id); closeModal(); break;
       case 'baseOut': G.baseUnassign(d.id); break;
+      case 'baseRotate': G.baseRotate(); break;
       case 'sell': G.sell(d.id, +d.n); if (G.have(d.id) > 0) itemModal(d.id); else closeModal(); break;
       case 'use': G.useItem(d.id); if (G.have(d.id) > 0 && !I[d.id].potion) itemModal(d.id); else closeModal(); break;
       case 'setFood': G.setFood(d.id); toast('lv', '已設為作戰料理：' + I[d.id].name, I[d.id].icon); break;

@@ -1,0 +1,496 @@
+// 羅德島放置錄：遊戲資料
+// 玩法架構參照放置類 RPG（技能 1～99、精通、精通池、倉庫、作戰三角、指揮、懸賞、地城、苗圃、演習、占卜、寵物），主題全面換成明日方舟。
+// 圖示皆為明日方舟官方遊戲素材（鏡像自 yuanyan3060/ArknightsGameResource）。
+(function () {
+  const I = {};
+  const P = (p) => 'assets/' + p + '.png';
+  function item(id, name, icon, r, sell, cat, extra) {
+    I[id] = Object.assign({ id, name, icon: icon.includes('/') ? P(icon) : P('item/' + icon), r, sell, cat }, extra || {});
+    return I[id];
+  }
+  const CATS = { mat: '基礎材料', chip: '芯片', raw: '狩獵所得', food: '料理', fuel: '燃料', rune: '術式結晶', gear: '信物', potion: '合劑', seed: '種苗', crop: '作物', herb: '藥草', bone: '識別物', exp: '作戰記錄', loot: '情報收藏', misc: '其他' };
+
+  // ═════ 材料 ═════
+  const LINES = { G: ['30011', '30012', '30013', '30014'], BOSS: ['30061', '30062', '30063', '30064'], RUSH: ['30031', '30032', '30033', '30034'], STRG: ['30021', '30022', '30023', '30024'], IRON: ['30041', '30042', '30043', '30044'], KETONE: ['30051', '30052', '30053', '30054'] };
+  const LNAME = { G: ['源岩', '固源岩', '固源岩組', '提純源岩'], BOSS: ['破損裝置', '裝置', '全新裝置', '改量裝置'], RUSH: ['酯原料', '聚酸酯', '聚酸酯組', '聚酸酯塊'], STRG: ['代糖', '糖', '糖組', '糖聚塊'], IRON: ['異鐵碎片', '異鐵', '異鐵組', '異鐵塊'], KETONE: ['雙酮', '酮凝集', '酮凝集組', '酮陣列'] };
+  const tierSell = [0, 2, 10, 45, 220, 1100];
+  for (const c in LINES) LINES[c].forEach((id, i) => item(id, LNAME[c][i], 'MTL_SL_' + c + (i + 1), i + 1, tierSell[i + 1], 'mat'));
+  item('30073', '扭轉醇', 'MTL_SL_ALCOHOL1', 3, 55, 'mat'); item('30074', '白馬醇', 'MTL_SL_ALCOHOL2', 4, 240, 'mat');
+  item('30083', '輕錳礦', 'MTL_SL_MANGANESE1', 3, 55, 'mat'); item('30084', '三水錳礦', 'MTL_SL_MANGANESE2', 4, 240, 'mat');
+  item('30093', '研磨石', 'MTL_SL_PG1', 3, 60, 'mat'); item('30094', '五水研磨石', 'MTL_SL_PG2', 4, 250, 'mat');
+  item('30103', 'RMA70-12', 'MTL_SL_RMA7012', 3, 60, 'mat'); item('30104', 'RMA70-24', 'MTL_SL_RMA7024', 4, 250, 'mat');
+  item('30115', '聚合劑', 'MTL_SL_PP', 5, 1200, 'mat'); item('30125', '雙極納米片', 'MTL_SL_BN', 5, 1200, 'mat'); item('30135', 'D32鋼', 'MTL_SL_DS', 5, 1300, 'mat');
+  item('3141', '源石碎片', 'MTL_DIAMOND_SHD', 2, 3, 'mat', { desc: '源石精煉的原料，可提煉成各種術式結晶。' });
+  item('4002', '至純源石', 'DIAMOND', 6, 0, 'misc', { desc: '可在倉庫中使用，兌換 180 合成玉。', use: 'orundum180' });
+
+  const CLS = {
+    PIONEER: { name: '先鋒', code: 'PIO', n: 1, key: 'pioneer' }, WARRIOR: { name: '近衛', code: 'GRD', n: 2, key: 'guard' },
+    TANK: { name: '重裝', code: 'TNK', n: 3, key: 'tank' }, SNIPER: { name: '狙擊', code: 'SNP', n: 4, key: 'sniper' },
+    CASTER: { name: '術師', code: 'CST', n: 5, key: 'caster' }, MEDIC: { name: '醫療', code: 'MED', n: 6, key: 'medic' },
+    SUPPORT: { name: '輔助', code: 'SUP', n: 7, key: 'supporter' }, SPECIAL: { name: '特種', code: 'SPC', n: 8, key: 'special' },
+  };
+  for (const k in CLS) {
+    const c = CLS[k];
+    item('32' + c.n + '1', c.name + '芯片', 'MTL_ASC_' + c.code + '1', 3, 300, 'chip');
+    item('32' + c.n + '2', c.name + '芯片組', 'MTL_ASC_' + c.code + '2', 4, 900, 'chip');
+    item('32' + c.n + '3', c.name + '雙芯片', 'MTL_ASC_' + c.code + '3', 5, 3000, 'chip');
+  }
+  item('32001', '芯片助劑', 'MTL_ASC_DI', 4, 2000, 'chip');
+  item('3003', '赤金', 'MTL_GOLD3', 4, 300, 'misc', { desc: '可在貿易站換成龍門幣。' });
+  item('2001', '基礎作戰記錄', 'sprite_exp_card_t1', 2, 20, 'exp', { exp: 200 });
+  item('2002', '初級作戰記錄', 'sprite_exp_card_t2', 3, 45, 'exp', { exp: 400 });
+  item('2003', '中級作戰記錄', 'sprite_exp_card_t3', 4, 110, 'exp', { exp: 1000 });
+  item('2004', '高級作戰記錄', 'sprite_exp_card_t4', 5, 230, 'exp', { exp: 2000 });
+  item('7001', '招聘許可', 'TKT_RECRUIT', 4, 0, 'misc');
+  item('7003', '尋訪憑證', 'TKT_GACHA', 5, 0, 'misc', { desc: '可進行一次標準尋訪。' });
+  item('bounty', '合約賞金', 'act5d1_point_conbounty', 4, 0, 'misc', { desc: '完成懸賞任務獲得，可在懸賞商店兌換。' });
+  item('stardust', '流光之沙', 'act35side_token_dust', 3, 15, 'misc', { desc: '塔羅占卜的產物，用來強化牌陣。' });
+  item('golddust', '事相結晶', 'RETRO_COIN', 5, 200, 'misc', { desc: '稀有的占卜產物，可解鎖牌陣的特殊效果。' });
+  item('ash', '爐渣', 'act17mini_token_ash', 1, 1, 'misc', { desc: '發電站燃燒後的殘渣，可在苗圃做成堆肥。' });
+  item('compost', '爐渣堆肥', 'COIN_FURN', 2, 10, 'misc', { desc: '種植時使用：不會枯萎，收成 +50%。' });
+  item('nest', '進貨通行證', 'act21side_token_permesso', 3, 20, 'misc', { desc: '可在倉庫中打開，獲得隨機種苗。', use: 'openNest' });
+  item('chest', '寶箱寄居磐蟹的殼', 'enemy/enemy_7068_xbchst', 4, 100, 'misc', { desc: '可在倉庫中打開，獲得隨機材料。', use: 'openChest' });
+
+  // ═════ 燃料（發電站）═════
+  item('fuel1', '劣質燃料', 'act28side_token_box', 1, 2, 'fuel');
+  item('3112', '碳', 'MTL_BASE_SL1', 2, 6, 'fuel');
+  item('3113', '碳素', 'MTL_BASE_SL2', 3, 25, 'fuel');
+  item('3114', '碳素組', 'MTL_BASE_SL3', 4, 90, 'fuel');
+  item('fuel5', '損壞的源石燈', 'act41side_token_light', 4, 160, 'fuel');
+
+  // ═════ 術式結晶（源石精煉）═════
+  const RUNES = [['rn1', '晶化源石', 'act38d1_token_coin', 1], ['rn2', '暗淡的源石', 'main16_fadeoriginium', 2], ['rn3', '晶體元件', 'MTL_SL_OC3', 3], ['rn4', '晶體電路', 'MTL_SL_OC4', 4], ['rn5', '晶體電子單元', 'MTL_SL_OEU', 5], ['rn6', '燒結核凝晶', 'MTL_SL_SHJ', 5]];
+  RUNES.forEach(([id, n, ic, r], i) => item(id, n, ic, r, [2, 4, 8, 15, 30, 60][i], 'rune', { desc: '施放源石技藝所需的術式結晶。' }));
+
+  // ═════ 狩獵（生息演算的野獸）═════
+  const BEASTS = [
+    ['raw1', '鼷獸肉', 'enemy_7016_shushu', '荒地鼷獸'], ['raw2', '跳獸肉', 'enemy_7004_xbdeer', '小角跳獸'], ['raw3', '羽獸肉', 'enemy_7064_xbostrch', '啄奔羽獸'],
+    ['raw4', '游砂獸肉', 'enemy_7057_xbrok', '游砂獸'], ['raw5', '岩殼蟹肉', 'enemy_7006_xbcrab', '岩殼蟹'], ['raw6', '噪鱗肉', 'enemy_7066_xbpffr', '噪鱗'],
+    ['raw7', '冰翼獸肉', 'enemy_7077_xbicdg', '冰翼獸'], ['raw8', '苔生獸肉', 'enemy_7005_xbbull', '苔生獸'], ['raw9', '巨翼獸肉', 'enemy_7010_bldrgn', '巨翼獸']];
+  BEASTS.forEach(([id, n, ic], i) => item(id, n, 'enemy/' + ic, Math.min(5, 1 + Math.floor(i / 2)), 3 + i * 6, 'raw'));
+  item('junk1', '絨絨獸的毛', 'act27side_token_fur', 1, 1, 'misc', { desc: '狩獵時的雜物。' });
+  item('garum', '鹽鱗咸鱗汁', 'act39side_token_garum', 5, 2500, 'loot', { desc: '狩獵撼地鹽鱗時極少見的珍品。' });
+
+  // ═════ 料理 ═════
+  const FOODS = [
+    ['food1', '熱騰騰大包', 'ap_supply_lt_100_2024_6', 50], ['food2', '熔爐炒飯', 'ap_supply_lt_100_2025_1', 80],
+    ['food3', '速凍宮保羽獸丁', 'ap_supply_lt_100_2022_2', 120], ['food4', '香辣火爐', 'ap_supply_lt_100_2023_3', 160],
+    ['food5', '海底撈麵', 'ap_supply_lt_120_2025_7', 200], ['food6', '冷鏈雪鱗', 'ap_supply_lt_100_2026_3', 250],
+    ['food7', '喀蘭炭烤肉排佐松露醬', 'ap_supply_lt_100_2022_3', 300], ['food8', '皇家蓮花餅', 'ap_supply_lt_100_2025_2', 370],
+    ['food9', '量大管飽甜品拼盤', 'ap_supply_lt_120_2025_2', 460],
+    ['foodc1', '青菜蘿蔔罐頭', 'ap_supply_lt_100_2022_1', 70], ['foodc2', '午後田園茶點', 'ap_supply_lt_100_2024_3', 150],
+    ['foodc3', '摘自畫卷的柿子', 'ap_supply_lt_100_2023_1', 230], ['foodc4', '雷姆必拓西瓜蛋糕', 'ap_supply_lt_100_2022_5', 340],
+    ['foodc5', '阿米婭的生日蛋糕', 'ap_supply_lt_120_2024_6', 620]];
+  FOODS.forEach(([id, n, ic, h]) => item(id, n, ic, Math.min(6, 1 + Math.floor(h / 110)), Math.round(h / 3), 'food', { heal: h }));
+  item('burnt', '可食用立方體', 'ap_supply_lt_100_2022_4', 1, 0, 'food', { heal: 5, desc: '燒焦的料理……據說還能吃。' });
+
+  // ═════ 苗圃 ═════
+  const CROPS = [
+    // [作物id, 名稱, 圖, 類別, 等級, 生長分鐘, 經驗, 種苗售價]
+    ['crop1', '卷心草', 'enemy/enemy_10065_ftzlc_2', 'allot', 1, 5, 8],
+    ['crop2', '巡游草葉', 'enemy/enemy_10064_ftyzss', 'allot', 15, 10, 16],
+    ['crop3', '指路草', 'enemy/enemy_10068_ftxsr_2', 'allot', 30, 15, 28],
+    ['crop4', '漿果', 'enemy/enemy_10002_trtrsl', 'allot', 50, 20, 45],
+    ['crop5', '好看的蘑菇', 'act12d6_token_mushroom', 'allot', 70, 25, 70],
+    ['herb1', '三生花', 'enemy/enemy_10206_muveg', 'herb', 5, 10, 12],
+    ['herb2', '破石草', 'enemy/enemy_10204_mudia', 'herb', 20, 15, 22],
+    ['herb3', '異種菌', 'enemy/enemy_10203_mumag', 'herb', 35, 20, 36],
+    ['herb4', '惡籠草', 'enemy/enemy_2152_shezlc', 'herb', 50, 25, 55],
+    ['herb5', '暴走食蟲花', 'enemy/enemy_10003_trwlpl', 'herb', 65, 30, 80],
+    ['tree1', '擬樹', 'enemy/enemy_7065_xbpnst', 'tree', 15, 60, 120],
+    ['tree2', '巨型擬樹', 'enemy/enemy_7069_xbtrkg', 'tree', 40, 180, 350],
+    ['tree3', '晶玲樹', 'enemy/enemy_7027_xbbtl', 'tree', 65, 360, 800],
+  ];
+  const FARM = [];
+  CROPS.forEach(([id, n, ic, type, lv, min, xp], i) => {
+    const isTree = type === 'tree';
+    if (!isTree) item(id, n, ic, Math.min(5, 1 + Math.floor(lv / 18)), 4 + Math.floor(lv / 3), type === 'herb' ? 'herb' : 'crop');
+    item('seed_' + id, n + '種苗', ic, Math.min(5, 1 + Math.floor(lv / 18)), 2 + Math.floor(lv / 4), 'seed', { seedOf: id });
+    const prod = isTree ? (id === 'tree1' ? ['3112', 12] : id === 'tree2' ? ['3113', 10] : ['3114', 8]) : [id, 1];
+    FARM.push({ id, name: n, icon: I['seed_' + id].icon, type, lv, time: min * 60000, xp, seed: 'seed_' + id, seedQty: type === 'allot' ? 3 : type === 'herb' ? 2 : 1, prod });
+  });
+  const PLOTS = { allot: { name: '作物區', n: 6, free: 2 }, herb: { name: '藥草區', n: 6, free: 2 }, tree: { name: '樹木區', n: 4, free: 1 } };
+
+  // ═════ 指揮（識別物）═════
+  item('bone1', '無名的識別牌', 'act9d0_token_dogTag', 2, 5, 'bone', { prayer: 2, cmdXp: 4 });
+  item('bone2', '游擊隊員徽章', 'act9d4_point_token', 3, 20, 'bone', { prayer: 6, cmdXp: 15 });
+  item('bone3', '「勇氣」胸章', 'act2mainss_token_courage', 5, 150, 'bone', { prayer: 30, cmdXp: 80 });
+
+  // ═════ 情報收藏（情報蒐集掉落）═════
+  const LOOTS = [['lt1', '約翰老媽代金券', 'act12side_token_coupon', 2, 20], ['lt2', '紅松葉彩券', 'act9mini_token_ticket', 2, 35], ['lt3', '彼得海姆熱銷餅乾', 'act10d5_token_biscuit', 3, 60],
+    ['lt4', '平安符', 'act14mini_token_fu', 3, 90], ['lt5', '藝術館集章卡', 'act32side_token_stamp', 3, 140], ['lt6', '老舊貴族領鑄幣', 'act11d0_token_currency', 4, 260],
+    ['lt7', '梅什科競技證券', 'act13d5_token_securities', 4, 420], ['lt8', '沃倫姆德搜查令', 'act11d0_token_warrant', 5, 800], ['lt9', '匿名邀請函', 'act38side_token_ticket', 5, 1500],
+    ['lt10', '有效情報值', 'act4d0_intelligencepoint', 6, 5000]];
+  LOOTS.forEach(([id, n, ic, r, s]) => item(id, n, ic, r, s, 'loot'));
+
+  // ═════ 合劑（醫療部藥劑）═════
+  const POTIONS = [
+    // [類型, 名稱, 圖, 一階等級, 主藥草, 效果說明, 每階數值, 範圍]
+    ['acc', '精準合劑', 'ap_supply_lt_10', 1, 'herb1', '命中值 +{v}%', [10, 15, 22], 'combat'],
+    ['str', '強攻合劑', 'ap_supply_lt_60', 5, 'herb2', '最大傷害 +{v}%', [5, 8, 12], 'combat'],
+    ['def', '防護合劑', 'ap_supply_lt_80', 10, 'herb3', '閃避值 +{v}%', [10, 15, 22], 'combat'],
+    ['gather', '採集活力劑', 'act23side_token_spirit', 15, 'herb1', '採掘／回收／狩獵雙倍機率 +{v}%', [5, 8, 12], 'gather'],
+    ['cook', '炊事調味劑', 'act39side_token_garum', 20, 'herb2', '燒焦機率 −{v}%', [30, 50, 75], 'cooking'],
+    ['regen', '急性感染抑制劑', 'act1mainss_token_medi', 25, 'herb3', '生命回復速度 ×{v}', [2, 3, 4], 'combat'],
+    ['art', '工匠專注劑', 'act19side_token_reagents', 30, 'herb4', '加工／工坊／精煉／藥劑／炊事 材料保留 +{v}%', [5, 10, 15], 'artisan'],
+    ['thief', '隱匿香劑', 'act16mini_token_sap', 35, 'herb4', '情報蒐集成功率 +{v}%', [8, 14, 20], 'intel'],
+    ['farm', '苗圃營養液', 'act15side_token_tea', 40, 'herb5', '收成數量 +{v}%', [10, 20, 30], 'farming'],
+    ['dr', '源石抑制合劑', 'ap_supply_lt_100', 50, 'herb5', '傷害減免 +{v}', [3, 5, 8], 'combat'],
+    ['xp', '理智濃縮液', 'ap_supply_lt_120', 65, 'herb5', '非戰鬥技能經驗 +{v}%', [3, 5, 8], 'skill'],
+  ];
+  const POT = {};
+  POTIONS.forEach(([t, n, ic, lv, herb, txt, vals, scope]) => {
+    [0, 1, 2].forEach(k => {
+      const id = 'pot_' + t + (k + 1);
+      item(id, n + ' ' + ['I', 'II', 'III'][k], ic, 3 + k, 20 + lv * (k + 1), 'potion', { potion: t, tier: k, val: vals[k], charges: [30, 50, 80][k], scope, txt: txt.replace('{v}', vals[k]) });
+    });
+    POT[t] = { name: n, lv, herb, scope, txt };
+  });
+
+  // ═════ 信物（裝備）═════
+  const TIER_NAME = ['', '信物復製品', '信物原件', '信物藏品', '傳承信物', '遺產信物', '皇家信物'];
+  const GEAR_SLOTS = { weapon: '主武器', armor: '重裝信物', medic: '醫療信物', vanguard: '先鋒信物', support: '輔助信物', special: '特種信物' };
+  const EQUIP_REQ = [0, 1, 10, 20, 30, 45, 60];
+  const CRAFT_REQ = [0, 1, 10, 25, 40, 60, 80];
+  function gearStats(cls, t) {
+    switch (cls) {
+      case 'WARRIOR': return { slot: 'weapon', style: 'melee', acc: 10 + t * 16, str: 8 + t * 14, skill: 'attack' };
+      case 'SNIPER': return { slot: 'weapon', style: 'ranged', acc: 10 + t * 16, rstr: 8 + t * 13, skill: 'ranged' };
+      case 'CASTER': return { slot: 'weapon', style: 'magic', acc: 10 + t * 16, mdmg: t * 5, skill: 'arts' };
+      case 'TANK': return { slot: 'armor', def: 12 + t * 20, dr: t * 3, skill: 'defence' };
+      case 'MEDIC': return { slot: 'medic', hp: t * 25, regen: t * 10, skill: 'hitpoints' };
+      case 'PIONEER': return { slot: 'vanguard', def: 4 + t * 8, spd: t * 2, skill: 'defence' };
+      case 'SUPPORT': return { slot: 'support', acc: 6 + t * 12, skill: 'attack' };
+      case 'SPECIAL': return { slot: 'special', str: 4 + t * 9, rstr: 4 + t * 9, mdmg: t * 2, skill: 'strength' };
+    }
+  }
+  for (const k in CLS) for (let t = 1; t <= 6; t++) {
+    const g = gearStats(k, t);
+    item('g_' + CLS[k].key + t, CLS[k].name + TIER_NAME[t], 'tier' + t + '_' + CLS[k].key, t, [0, 30, 150, 600, 2400, 9000, 30000][t], 'gear',
+      { gear: Object.assign(g, { tier: t, req: EQUIP_REQ[t], cls: k }) });
+  }
+  // 塔羅
+  const TAROT_NAMES = ['節制', '倒吊人', '隱者', '星', '教宗', '力量', '魔術師', '戰車'];
+
+  // ═════ 技能 ═════
+  const SK = {
+    salvage: { name: '廢墟回收', icon: P('bskill/bskill_recycle_spd_cost1'), type: 'gather', desc: '在荒廢城區回收裝置、燃料與原料。偶爾會找到進貨通行證。' },
+    hunting: { name: '荒野狩獵', icon: P('enemy/enemy_7004_xbdeer'), type: 'gather', desc: '在生息演算的荒野捕獵野獸，取得料理用的肉。' },
+    power: { name: '發電站', icon: P('bskill/bskill_pow_spd1'), type: 'artisan', desc: '燃燒燃料發電。可點燃「無人機加速」提高所有基建技能經驗。' },
+    cooking: { name: '宿舍炊事', icon: P('bskill/bskill_dorm_all1'), type: 'artisan', desc: '把獵物與作物做成作戰時回復生命的料理。等級越高越不容易燒焦。' },
+    mining: { name: '源石採掘', icon: P('bskill/bskill_man_originium1'), type: 'gather', desc: '採集源岩、源石碎片與各類礦物。偶爾挖到珍貴的源石結晶。' },
+    workshop: { name: '加工站', icon: P('bskill/bskill_formula_spd_headb1'), type: 'artisan', desc: '依官方加工站配方把材料加工成高階材料與芯片。' },
+    intel: { name: '情報蒐集', icon: P('bskill/bskill_meet_spd1'), type: 'thieving', desc: '向各地人物打聽情報、順手牽羊。失敗會被識破並暫停一段時間。' },
+    farming: { name: '苗圃種植', icon: P('enemy/enemy_10065_ftzlc_2'), type: 'farming', desc: '在苗圃種下種苗，經過一段時間後收成。與其他動作同時進行。' },
+    crafting: { name: '信物工坊', icon: P('item/tier3_guard'), type: 'artisan', desc: '用材料與芯片打造各職業信物（裝備）。' },
+    refining: { name: '源石精煉', icon: P('item/MTL_DIAMOND_SHD'), type: 'artisan', desc: '把源石碎片精煉成施放源石技藝用的術式結晶。' },
+    pharmacy: { name: '醫療部藥劑', icon: P('item/ap_supply_lt_80'), type: 'artisan', desc: '以藥草調配各種合劑，提供作戰與技能加成。' },
+    training: { name: '戰術演習', icon: P('bskill/bskill_ctrl_train_spd1'), type: 'agility', desc: '建造演習關卡並反覆演練。已建造的關卡提供永久被動效果。' },
+    tarot: { name: '塔羅占卜', icon: P('item/tarot_4'), type: 'astrology', desc: '解讀塔羅牌陣，以流光之沙強化對應技能。' },
+    factory: { name: '製造站', icon: P('bskill/bskill_man_gold1'), type: 'artisan', desc: '生產赤金、作戰記錄、招聘許可與芯片助劑。' },
+    trade: { name: '貿易站', icon: P('bskill/bskill_tra_spd1'), type: 'artisan', desc: '接下訂單，用赤金換取龍門幣。' },
+    recruit: { name: '公開招募', icon: P('bskill/bskill_hire_spd1'), type: 'artisan', desc: '消耗招聘許可招募新幹員。' },
+    attack: { name: '攻擊', icon: P('item/MTL_ASC_GRD1'), type: 'combat', desc: '提高近戰命中率，並決定可裝備的武器。' },
+    strength: { name: '強度', icon: P('item/MTL_ASC_SPC1'), type: 'combat', desc: '提高近戰最大傷害。' },
+    defence: { name: '防禦', icon: P('item/MTL_ASC_TNK1'), type: 'combat', desc: '提高閃避，並決定可裝備的護具。' },
+    hitpoints: { name: '生命', icon: P('item/MTL_ASC_MED1'), type: 'combat', desc: '提高最大生命值（每級 10 點）。' },
+    ranged: { name: '狙擊', icon: P('item/MTL_ASC_SNP1'), type: 'combat', desc: '遠程攻擊的命中與傷害。' },
+    arts: { name: '源石技藝', icon: P('item/MTL_ASC_CST1'), type: 'combat', desc: '施放源石技藝，需要消耗術式結晶。' },
+    command: { name: '指揮', icon: P('item/act9d0_token_dogTag'), type: 'combat', desc: '收容識別物取得指揮點數，作戰時啟用戰術。' },
+    bounty: { name: '懸賞', icon: P('item/act5d1_point_conbounty'), type: 'combat', desc: '接取懸賞令獵殺指定敵人，獲得合約賞金，並開放懸賞區域。' },
+  };
+  const NONCOMBAT = Object.keys(SK).filter(k => SK[k].type !== 'combat');
+  const GATHER = ['salvage', 'hunting', 'mining'];
+  const ARTISAN_PRES = ['workshop', 'crafting', 'refining', 'pharmacy', 'cooking'];
+
+  // ═════ 動作 ═════
+  const A = {};
+  function act(skill, o) { (A[skill] = A[skill] || []).push(o); o.skill = skill; if (!o.id) o.id = o.out[0]; return o; }
+  // 廢墟回收（伐木）
+  [['30061', 1, 3, 10], ['fuel1', 5, 3, 13], ['30021', 10, 3.2, 17], ['30031', 15, 3.2, 22], ['30062', 25, 3.6, 32], ['30022', 30, 3.8, 38],
+   ['30032', 40, 4, 50], ['30073', 55, 5, 72], ['30103', 68, 5.5, 95], ['fuel5', 75, 6, 115], ['30063', 85, 6.5, 140]]
+    .forEach(([id, lv, t, xp]) => act('salvage', { lv, time: t, xp, out: [id, 1] }));
+  // 源石採掘
+  [['30011', 1, 3, 7], ['3141', 1, 3, 5], ['30041', 5, 3, 10], ['30051', 12, 3.2, 15], ['3112', 20, 3.5, 22], ['30012', 30, 3.8, 32],
+   ['30083', 40, 4.2, 45], ['30093', 50, 4.6, 58], ['3113', 60, 5, 72], ['30042', 70, 5, 85], ['30013', 85, 6, 120]]
+    .forEach(([id, lv, t, xp]) => act('mining', { lv, time: t, xp, out: [id, 1] }));
+  const GEMS = [['4002', 5, 1], ['rn1', 40, 3], ['rn2', 30, 2], ['rn3', 20, 1], ['3141', 5, 10]];
+  // 荒野狩獵（釣魚）
+  const HUNT_AREAS = [
+    { id: 'h1', name: '荒原', lv: 1, junk: 0.08, special: ['chest', 0.01], beasts: [0, 1, 2] },
+    { id: 'h2', name: '沙海', lv: 25, junk: 0.05, special: ['chest', 0.015], beasts: [3, 4, 5] },
+    { id: 'h3', name: '雪原', lv: 55, junk: 0.03, special: ['garum', 0.004], beasts: [6, 7, 8] },
+  ];
+  BEASTS.forEach(([id, n, ic, beast], i) => {
+    const lv = [1, 10, 20, 30, 40, 50, 60, 70, 85][i];
+    act('hunting', { id, name: beast, icon: P('enemy/' + ic), lv, time: [3, 3.5, 4, 4.5, 5, 5.5, 6, 6.5, 7][i], tmin: [2, 3, 3, 4, 4, 5, 5, 6, 6][i], tmax: [5, 6, 7, 8, 9, 10, 11, 12, 13][i], xp: [10, 18, 26, 36, 46, 58, 70, 84, 110][i], out: [id, 1], area: HUNT_AREAS.find(a => a.beasts.includes(i)).id });
+  });
+  // 宿舍炊事
+  BEASTS.forEach(([rid], i) => act('cooking', { lv: [1, 10, 20, 30, 40, 50, 60, 70, 85][i], time: 3, xp: [10, 18, 26, 36, 46, 58, 70, 84, 110][i], out: ['food' + (i + 1), 1], in: [[rid, 1]], burn: true }));
+  act('cooking', { lv: 5, time: 3, xp: 14, out: ['foodc1', 1], in: [['crop1', 2]], burn: true });
+  act('cooking', { lv: 25, time: 3, xp: 40, out: ['foodc2', 1], in: [['crop2', 2], ['30022', 1]], burn: true });
+  act('cooking', { lv: 45, time: 3, xp: 62, out: ['foodc3', 1], in: [['crop4', 3]], burn: true });
+  act('cooking', { lv: 65, time: 3, xp: 90, out: ['foodc4', 1], in: [['crop4', 2], ['30023', 1]], burn: true });
+  act('cooking', { lv: 90, time: 4, xp: 180, out: ['foodc5', 2], in: [['30024', 1], ['crop4', 3], ['crop5', 2]], burn: true });
+  // 發電站（生火）
+  [['fuel1', 1, 2, 10, 0.03], ['3112', 15, 2.5, 25, 0.05], ['3113', 35, 3, 55, 0.07], ['3114', 55, 3.5, 110, 0.09], ['fuel5', 75, 4, 170, 0.12]]
+    .forEach(([id, lv, t, xp, boost]) => act('power', { id: 'burn_' + id, name: '燃燒' + I[id].name, icon: I[id].icon, lv, time: t, xp, out: ['ash', 1], in: [[id, 1]], fuel: id, boost }));
+  // 加工站（鍛造）
+  Object.keys(LINES).forEach((c, i) => act('workshop', { lv: 1 + i * 2, time: 2.5, xp: 8, out: [LINES[c][1], 1], in: [[LINES[c][0], 3]], cat: '基礎' }));
+  Object.keys(LINES).forEach((c, i) => act('workshop', { lv: 20 + i * 3, time: 3, xp: 26, out: [LINES[c][2], 1], in: [[LINES[c][1], c === 'G' ? 5 : 4]], cat: '基礎' }));
+  act('workshop', { lv: 15, time: 3, xp: 20, out: ['3113', 1], in: [['3112', 3]], cat: '基礎' });
+  act('workshop', { lv: 45, time: 3.5, xp: 50, out: ['3114', 1], in: [['3113', 3]], cat: '基礎' });
+  [['30014', 45, [['30013', 4]]], ['30064', 48, [['30063', 1], ['30013', 2], ['30093', 1]]], ['30034', 51, [['30033', 2], ['30053', 1], ['30073', 1]]],
+   ['30024', 54, [['30023', 2], ['30043', 1], ['30053', 1]]], ['30044', 57, [['30043', 2], ['30063', 1], ['30033', 1]]], ['30054', 60, [['30053', 2], ['30023', 1], ['30083', 1]]],
+   ['30074', 63, [['30073', 1], ['30023', 1], ['30103', 1]]], ['30084', 66, [['30083', 2], ['30033', 1], ['30073', 1]]], ['30094', 69, [['30093', 1], ['30043', 1], ['30063', 1]]],
+   ['30104', 72, [['30103', 1], ['30013', 2], ['30053', 1]]]]
+    .forEach(([o, lv, inp]) => act('workshop', { lv, time: 4, xp: 72, out: [o, 1], in: inp, gold: 200, cat: '進階' }));
+  [['30115', 80, [['30014', 1], ['30044', 1], ['30054', 1]]], ['30125', 85, [['30064', 1], ['30074', 2]]], ['30135', 90, [['30084', 1], ['30094', 1], ['30104', 1]]]]
+    .forEach(([o, lv, inp]) => act('workshop', { lv, time: 5, xp: 210, out: [o, 1], in: inp, gold: 400, cat: '高級' }));
+  for (const k in CLS) {
+    const n = CLS[k].n;
+    act('workshop', { lv: 35, time: 4, xp: 45, out: ['32' + n + '2', 1], in: [['32' + n + '1', 2]], gold: 300, cat: '芯片' });
+    act('workshop', { lv: 70, time: 6, xp: 160, out: ['32' + n + '3', 1], in: [['32' + n + '2', 2], ['32001', 1]], gold: 600, cat: '芯片' });
+  }
+  // 信物工坊（工藝／鍛造裝備）
+  const CLS_MATS = { WARRIOR: ['IRON', 'G', '30135'], TANK: ['G', 'BOSS', '30115'], SNIPER: ['RUSH', 'IRON', '30125'], CASTER: ['KETONE', 'STRG', '30125'],
+    MEDIC: ['STRG', 'RUSH', '30115'], PIONEER: ['BOSS', 'STRG', '30115'], SUPPORT: ['KETONE', 'G', '30125'], SPECIAL: ['IRON', 'BOSS', '30135'] };
+  for (const k in CLS) for (let t = 1; t <= 6; t++) {
+    const [a, b, t5] = CLS_MATS[k], n = CLS[k].n, inp = [];
+    if (t <= 4) { inp.push([LINES[a][t - 1], [8, 6, 4, 3][t - 1]], [LINES[b][t - 1], [6, 4, 3, 2][t - 1]]); }
+    if (t === 3) inp.push(['32' + n + '1', 1]);
+    if (t === 4) inp.push(['32' + n + '2', 1]);
+    if (t === 5) inp.push([t5, 2], ['32' + n + '3', 1], [LINES[a][3], 2]);
+    if (t === 6) inp.push([t5, 4], ['32' + n + '3', 2], ['4002', 1]);
+    if (k === 'CASTER') inp.push(['rn' + t, 20]);
+    act('crafting', { id: 'g_' + CLS[k].key + t, lv: CRAFT_REQ[t], time: [3, 4, 5, 6, 8, 10][t - 1], xp: [15, 40, 90, 180, 400, 900][t - 1], out: ['g_' + CLS[k].key + t, 1], in: inp, gold: [100, 500, 2000, 8000, 30000, 100000][t - 1], cat: CLS[k].name });
+  }
+  // 源石精煉（符文）
+  RUNES.forEach(([id], i) => act('refining', { lv: [1, 5, 15, 30, 50, 70][i], time: 2.5, xp: [5, 7, 10, 15, 22, 32][i], out: [id, 1], in: [['3141', 1]], multi: true }));
+  // 醫療部藥劑（草藥學）
+  POTIONS.forEach(([t, n, ic, lv, herb]) => [0, 1, 2].forEach(k => {
+    const base = [['30021', 2], ['30022', 2], ['30023', 1]][k];
+    act('pharmacy', { lv: Math.min(99, lv + k * 15), time: 3, xp: Math.round((10 + lv * 1.2) * (1 + k * 0.8)), out: ['pot_' + t + (k + 1), 1], in: [[herb, k + 1], base], cat: ['I', 'II', 'III'][k] + ' 階' });
+  }));
+  // 製造站
+  act('factory', { lv: 1, time: 6, xp: 10, out: ['3003', 1] });
+  act('factory', { lv: 5, time: 4, xp: 6, out: ['2001', 1] });
+  act('factory', { lv: 18, time: 6, xp: 14, out: ['2002', 1] });
+  act('factory', { lv: 25, time: 8, xp: 30, out: ['7001', 1], in: [['3003', 2], ['30062', 1]] });
+  act('factory', { lv: 35, time: 9, xp: 28, out: ['2003', 1] });
+  act('factory', { lv: 55, time: 12, xp: 50, out: ['2004', 1] });
+  act('factory', { lv: 75, time: 20, xp: 200, out: ['32001', 1], in: [['3003', 10], ['30014', 1]] });
+  // 貿易站
+  [[1, 2, 1000, 8, 12], [20, 3, 1600, 10, 20], [40, 4, 2300, 12, 30], [60, 6, 3600, 15, 48], [80, 8, 5200, 18, 70]]
+    .forEach(([lv, g, money, t, xp], i) => act('trade', { id: 'order' + (i + 1), name: '赤金訂單 ×' + g, icon: P('item/GOLD'), lv, time: t, xp, out: ['GOLD', money], in: [['3003', g]], orundum: lv >= 80 ? [0.1, 20] : null }));
+  // 公開招募
+  act('recruit', { id: 'rec1', name: '公開招募', icon: P('item/TKT_RECRUIT'), lv: 1, time: 30, xp: 40, out: ['OP', 1], in: [['7001', 1]], w: [80, 18, 2, 0] });
+  act('recruit', { id: 'rec2', name: '高級資深招募', icon: P('item/TKT_RECRUIT'), lv: 40, time: 60, xp: 150, out: ['OP', 1], in: [['7001', 3]], w: [35, 45, 17, 3] });
+
+  // ═════ 情報蒐集（盜竊）═════
+  const SEEDS_LOW = ['seed_crop1', 'seed_herb1', 'seed_crop2', 'seed_herb2'];
+  const SEEDS_MID = ['seed_crop3', 'seed_herb3', 'seed_tree1', 'seed_crop4'];
+  const SEEDS_HIGH = ['seed_herb4', 'seed_crop5', 'seed_herb5', 'seed_tree2', 'seed_tree3'];
+  const NPCS = [
+    ['enemy_4005_musqrl', '鼷獸補給員', 1, 5, 20, 10, [...SEEDS_LOW.slice(0, 2), 'lt1']],
+    ['enemy_1116_liprr', '普通囚犯', 6, 9, 35, 25, [...SEEDS_LOW, 'lt1', 'lt2']],
+    ['enemy_1056_ganwar', '打手', 12, 14, 55, 45, [...SEEDS_LOW, 'lt2', 'bone1']],
+    ['enemy_10032_cnvsnp', '禮花零售商', 20, 22, 80, 80, [...SEEDS_LOW, 'seed_crop3', 'lt3']],
+    ['enemy_10044_wintun', '咸鱗汁推薦者', 30, 32, 110, 120, [...SEEDS_MID, 'lt3', 'lt4']],
+    ['enemy_1055_ganman', '西西里人', 40, 44, 150, 180, [...SEEDS_MID, 'lt4', 'lt5']],
+    ['enemy_7074_xbtamr', '流浪馴獸師', 50, 58, 190, 250, [...SEEDS_MID, 'seed_herb4', 'lt5', 'lt6']],
+    ['enemy_1099_nbkght', '無名獨立騎士', 60, 75, 240, 340, [...SEEDS_HIGH, 'lt6', 'lt7']],
+    ['enemy_1060_emouse', '灰尾', 70, 95, 300, 460, [...SEEDS_HIGH, 'lt7', 'lt8']],
+    ['enemy_1296_ymknif', '山海眾散兵', 80, 120, 370, 600, [...SEEDS_HIGH, 'lt8', 'lt9']],
+    ['enemy_1121_lifbos', '重犯', 90, 150, 450, 800, [...SEEDS_HIGH, 'lt9']],
+  ];
+  NPCS.forEach(([ic, n, lv, xp, per, gold, loot], i) => act('intel', { id: 'npc' + (i + 1), name: n, icon: P('enemy/' + ic), lv, time: 3, xp, per, gold, loot, unique: 'lt10', out: ['NPC', 1] }));
+  // 塔羅占卜（占星）
+  const TAROT_SK = [['cooking', 'pharmacy', 'hitpoints'], ['salvage', 'power', 'training'], ['intel', 'tarot', 'refining'], ['hunting', 'farming', 'cooking'],
+    ['recruit', 'trade', 'factory'], ['mining', 'workshop', 'strength'], ['arts', 'refining', 'crafting'], ['attack', 'defence', 'ranged']];
+  const TAROT_UNIQUE = [['dbl', '雙倍機率 +{v}%'], ['pres', '材料保留 +{v}%']];
+  TAROT_NAMES.forEach((n, i) => act('tarot', { id: 'tarot' + (i + 1), name: n, icon: P('item/tarot_' + (i + 1)), lv: [1, 10, 20, 30, 40, 50, 60, 75][i], time: 3, xp: [8, 14, 22, 30, 40, 52, 64, 82][i], out: ['stardust', 1], skills: TAROT_SK[i] }));
+
+  // ═════ 戰術演習（敏捷）═════
+  // 每格兩個選擇；mods 為永久被動
+  const OBST = [
+    [['TR-1 部署訓練', 'bskill_ctrl_train_spd1', 5, 8, 20, { 'int:salvage': 3 }, [['30061', 20]]], ['TR-2 阻擋訓練', 'bskill_ctrl_t_spd', 5, 8, 20, { 'int:mining': 3 }, [['30011', 20]]]],
+    [['TR-3 治療訓練', 'bskill_dorm_all3', 6, 14, 30, { 'regen': 15 }, [['food1', 10]]], ['TR-4 技能訓練', 'bskill_ctrl_sp', 6, 14, 30, { 'xp:cooking': 5 }, [['30021', 30]]]],
+    [['高台射擊場', 'bskill_ctrl_p_spd', 7, 20, 45, { 'acc': 4 }, [['30062', 20]]], ['近戰格鬥場', 'bskill_ctrl_single', 7, 20, 45, { 'maxhit': 3 }, [['30042', 20]]]],
+    [['源石冰晶地帶', 'bskill_ctrl_cost', 8, 28, 70, { 'int:hunting': 4, 'xp:hunting': 3 }, [['3112', 30]]], ['廢棄地鐵站', 'bskill_ctrl_lungmen', 8, 28, 70, { 'stealth': 8 }, [['30022', 20]]]],
+    [['龍門近衛局訓練場', 'bskill_ctrl_leader', 9, 36, 100, { 'eva': 5 }, [['30013', 10]]], ['萊茵生命實驗室', 'bskill_man_exp3', 9, 36, 100, { 'pres:pharmacy': 5, 'xp:pharmacy': 3 }, [['30023', 10]]]],
+    [['企鵝物流倉庫', 'bskill_tra_spd3', 10, 46, 140, { 'gold': 8 }, [['3003', 15]]], ['羅德島甲板', 'bskill_meet_flag_rhodes', 10, 46, 140, { 'xpAll': 3, 'int:training': -3 }, [['30053', 10]]]],
+    [['卡西米爾賽場', 'bskill_ctrl_h_spd', 11, 58, 190, { 'dr': 3 }, [['30043', 12]]], ['敘拉古暗巷', 'bskill_ctrl_psk', 11, 58, 190, { 'stealth': 12, 'gold': -3 }, [['30033', 12]]]],
+    [['炎國山海險道', 'bskill_pow_drone', 12, 70, 250, { 'dbl:all': 2 }, [['30014', 4]]], ['烏薩斯凍原', 'bskill_hire_spd3', 12, 70, 250, { 'hp': 60 }, [['30044', 4]]]],
+    [['伊比利亞海岸', 'bskill_man_spd3', 13, 84, 320, { 'farmYield': 15, 'xp:farming': 5 }, [['30024', 4]]], ['薩爾貢沙漠', 'bskill_ctrl_lda', 13, 84, 320, { 'masteryXP': 5 }, [['30054', 4]]]],
+    [['切爾諾伯格廢墟', 'bskill_dorm_all1', 15, 110, 420, { 'xpAll': 5, 'maxhit': 3 }, [['30115', 2]]], ['卡茲戴爾戰場', 'bskill_ctrl_t_spd', 15, 110, 420, { 'acc': 6, 'eva': 6 }, [['30135', 2]]]],
+  ];
+  const OBSTACLES = OBST.map((pair, slot) => pair.map(([name, ic, t, xp, gold, mods, cost], k) => ({ id: 'ob' + slot + k, slot, name, icon: P('bskill/' + ic), time: t, xp, gold, mods, cost, buildGold: [500, 2000, 6000, 15000, 40000, 90000, 180000, 350000, 600000, 1000000][slot], lv: slot === 0 ? 1 : slot * 10 })));
+
+  // ═════ 源石技藝（法術）═════
+  const SPELLS = [
+    { id: 'sp1', name: '源石衝擊', icon: P('skill/amiya_2'), lv: 1, max: 30, runes: [['rn1', 1]] },
+    { id: 'sp2', name: '灼熱術式', icon: P('skill/lava2_2'), lv: 10, max: 55, runes: [['rn1', 2], ['rn2', 1]] },
+    { id: 'sp3', name: '寒霜之槍', icon: P('skill/skadi_2'), lv: 20, max: 85, runes: [['rn2', 2], ['rn3', 1]] },
+    { id: 'sp4', name: '雷霆鳴響', icon: P('skill/leizi_2'), lv: 30, max: 115, runes: [['rn2', 2], ['rn3', 2]] },
+    { id: 'sp5', name: '天火燎原', icon: P('skill/skfire_2'), lv: 40, max: 150, runes: [['rn3', 3], ['rn4', 1]] },
+    { id: 'sp6', name: '火山', icon: P('skill/amgoat_3'), lv: 55, max: 195, runes: [['rn4', 2], ['rn5', 1]] },
+    { id: 'sp7', name: '灼地', icon: P('skill/ifrit_3'), lv: 70, max: 245, runes: [['rn4', 3], ['rn5', 2]] },
+    { id: 'sp8', name: '黃昏', icon: P('skill/surtr_3'), lv: 85, max: 300, runes: [['rn5', 3], ['rn6', 2]] },
+  ];
+  // ═════ 指揮戰術（祈禱）═════
+  const TACTICS = [
+    { id: 'tc1', name: '鼓舞', icon: P('skill/siege_2'), lv: 1, cost: 1, mods: { acc: 5 }, desc: '命中值 +5%' },
+    { id: 'tc2', name: '堅守', icon: P('skill/nearl_2'), lv: 5, cost: 1, mods: { eva: 5 }, desc: '閃避值 +5%' },
+    { id: 'tc3', name: '強攻', icon: P('skill/chen_3'), lv: 10, cost: 1, mods: { maxhit: 5 }, desc: '最大傷害 +5%' },
+    { id: 'tc4', name: '近戰防護', icon: P('skill/svrash_3'), lv: 20, cost: 2, mods: { prot: 'melee' }, desc: '近戰傷害 −60%' },
+    { id: 'tc5', name: '遠程防護', icon: P('skill/angel_3'), lv: 25, cost: 2, mods: { prot: 'ranged' }, desc: '遠程傷害 −60%' },
+    { id: 'tc6', name: '法術防護', icon: P('skill/mostma_3'), lv: 30, cost: 2, mods: { prot: 'magic' }, desc: '法術傷害 −60%' },
+    { id: 'tc7', name: '戰地急救', icon: P('skill/kalts_2'), lv: 40, cost: 1, mods: { regen: 100 }, desc: '生命回復 +100%' },
+    { id: 'tc8', name: '專注', icon: P('skill/pallas_1'), lv: 50, cost: 2, mods: { acc: 10, maxhit: 8 }, desc: '命中值 +10%、最大傷害 +8%' },
+    { id: 'tc9', name: '戰利品回收', icon: P('skill/gnosis_3'), lv: 60, cost: 2, mods: { gold: 20, loot: 10 }, desc: '龍門幣 +20%、掉落雙倍機率 10%' },
+    { id: 'tc10', name: '源石共鳴', icon: P('skill/mostma_2'), lv: 70, cost: 2, mods: { mdmg: 15 }, desc: '源石技藝傷害 +15%' },
+    { id: 'tc11', name: '凱爾希的指令', icon: P('skill/kalts_3'), lv: 85, cost: 3, mods: { acc: 15, maxhit: 12, eva: 10 }, desc: '命中 +15%、最大傷害 +12%、閃避 +10%' },
+  ];
+
+  // ═════ 敵人 ═════
+  const E = {};
+  function guessType(n) { return /術|巫|法|吟唱|輕語|飄航|血巫|浮海/.test(n) ? 'magic' : /弩|狙|射|炮|投|噴吐|偵察|雞尾酒/.test(n) ? 'ranged' : 'melee'; }
+  function enemy(id, name, lv, opt) {
+    opt = opt || {};
+    const m = opt.boss ? 4 : opt.elite ? 1.6 : 1;
+    E[id] = Object.assign({
+      id, name, lv, icon: P('enemy/' + id), type: opt.type || guessType(name),
+      hp: Math.round((20 + lv * 12) * m),
+      maxHit: Math.round((2 + lv * 2.1) * (opt.boss ? 1.3 : opt.elite ? 1.15 : 1)),
+      acc: Math.round((lv + 8) * (64 + lv * 1.25)),
+      eva: Math.round((lv + 8) * (64 + lv * 1.2) * (opt.elite ? 1.1 : 1)),
+      interval: opt.boss ? 2.8 : 2.6, bone: opt.boss ? 'bone3' : lv >= 40 ? 'bone2' : 'bone1',
+    }, opt);
+  }
+  const AREAS = [];
+  const T = (n) => Object.values(LINES).map(l => l[n - 1]);
+  const L = (ids, w, a, b) => ids.map(id => [id, w, a, b]);
+  function area(id, name, sub, list, loot, rec, extra) {
+    list.forEach(([eid, n, lv, o]) => enemy(eid, n, lv, o));
+    AREAS.push(Object.assign({ id, name, sub, enemies: list.map(x => x[0]), loot, rec, kind: 'main' }, extra || {}));
+  }
+  area('a1', '切爾諾伯格', '序章～第一章', [
+    ['enemy_1007_slime', '源石蟲', 1], ['enemy_1000_gopro', '獵狗', 3], ['enemy_1002_nsabr', '士兵', 5], ['enemy_1003_ncbow', '弩手', 7],
+    ['enemy_1011_wizard', '術師', 10], ['enemy_1015_litamr', '輕甲衛兵', 12], ['enemy_1006_shield', '重裝防禦者', 15, { elite: true }]],
+    [...L(T(1), 20, 1, 2), ...L(T(2), 3, 1, 1), ['3141', 8, 1, 3]], ['2001', 0.15]);
+  area('a2', '龍門外環', '第二～三章', [
+    ['enemy_1027_mob', '暴徒', 17], ['enemy_1028_mocock', '雞尾酒投擲者', 19], ['enemy_1030_wteeth', '拾荒者', 21], ['enemy_1014_rogue', '雙持劍士', 23],
+    ['enemy_1029_shdsbr', '機動盾兵', 26], ['enemy_1032_katar', '拳刃武士', 29], ['enemy_1035_haxe', '武裝人員', 33, { elite: true }]],
+    [...L(T(1), 8, 2, 3), ...L(T(2), 16, 1, 2), ...L(T(3), 2, 1, 1), ['3112', 6, 1, 3]], ['2002', 0.15]);
+  area('a3', '龍門市區', '第四～五章', [
+    ['enemy_1043_zomsbr', '宿主士兵', 35], ['enemy_1037_lunsbr', '特戰士兵', 37], ['enemy_1038_lunmag', '特戰術師', 40], ['enemy_1039_breakr', '破陣者', 43],
+    ['enemy_1045_hammer', '粉碎攻堅手', 47, { elite: true }], ['enemy_1042_frostd', '寒霜', 51, { elite: true, type: 'magic' }]],
+    [...L(T(2), 14, 2, 3), ...L(T(3), 6, 1, 1), ['30073', 4, 1, 1], ['30083', 4, 1, 1]], ['2003', 0.12]);
+  area('a4', '切爾諾伯格核心城', '第六～七章', [
+    ['enemy_1064_snsbr', '雪怪小隊', 53], ['enemy_1065_snwolf', '霜牙', 55], ['enemy_1068_snmage', '雪怪術師', 58], ['enemy_1069_icebrk', '雪怪小隊鑿冰人', 61, { elite: true }],
+    ['enemy_1071_dftman', '薩卡茲刀兵', 64], ['enemy_1072_dlancer', '薩卡茲穿刺手', 67, { elite: true }], ['enemy_1075_dmgswd', '薩卡茲魔劍士', 70, { elite: true }]],
+    [...L(T(3), 10, 1, 2), ['30073', 5, 1, 2], ['30083', 5, 1, 2], ['30093', 5, 1, 1], ['30103', 5, 1, 1], ...L(T(4), 1, 1, 1)], ['2003', 0.2]);
+  area('a5', '烏薩斯', '第八～九章', [
+    ['enemy_1107_uoffcr', '感染者糾察官', 73], ['enemy_1108_uterer', '烏薩斯裂獸', 76], ['enemy_1109_uabone', '烏薩斯突襲弩手', 79], ['enemy_1110_uamord', '烏薩斯著鎧術師', 83],
+    ['enemy_1111_ucommd', '烏薩斯突擊者', 87, { elite: true }], ['enemy_1114_rgrdmn', '薩卡茲宿主百夫長', 91, { elite: true }], ['enemy_1113_empace', '帝國前鋒精銳', 95, { elite: true }]],
+    [...L(T(3), 8, 2, 3), ['30093', 5, 1, 2], ['30103', 5, 1, 2], ...L(T(4), 3, 1, 1), ['30074', 2, 1, 1], ['30084', 2, 1, 1], ['30094', 2, 1, 1], ['30104', 2, 1, 1], ['30115', 0.3, 1, 1], ['30125', 0.3, 1, 1], ['30135', 0.3, 1, 1]], ['2004', 0.15]);
+  // 芯片搜索
+  const chipPairs = [['enemy_1013_airdrp', '空降兵', 30, [1, 7]], ['enemy_1024_mortar', '炮手', 38, [4, 5]], ['enemy_1010_demon', '薩卡茲大劍手', 46, [2, 8]], ['enemy_1022_dmage', '薩卡茲術師', 54, [3, 6]],
+    ['enemy_1013_airdrp_2', '空降組長', 62, [1, 7]], ['enemy_1024_mortar_2', '炮擊組長', 66, [4, 5]], ['enemy_1010_demon_2', '薩卡茲大劍組長', 70, [2, 8]], ['enemy_1022_dmage_2', '薩卡茲術師組長', 74, [3, 6]]];
+  chipPairs.forEach(([id, n, lv, pr]) => {
+    const hi = lv >= 60, loot = [];
+    pr.forEach(c => { loot.push(['32' + c + '1', hi ? 10 : 14, 1, hi ? 2 : 1]); if (hi) loot.push(['32' + c + '2', 4, 1, 1]); });
+    loot.push(['32001', hi ? 0.6 : 0.3, 1, 1]);
+    enemy(id, n, lv, { loot, dropRate: 0.45, elite: hi });
+  });
+  AREAS.push({ id: 'chip', name: '芯片搜索', sub: 'PR 系列：各敵人掉落兩種職業芯片', enemies: chipPairs.map(x => x[0]), kind: 'main' });
+  // 強敵（單體首領，可反覆挑戰）
+  [['enemy_1001_bigbo', '大鮑勃', 18], ['enemy_1511_mdrock', '泥岩', 48], ['enemy_1513_dekght', '腐敗騎士', 62], ['enemy_1509_mousek', '「鼠王」', 74]].forEach(([id, n, lv], i) => {
+    const loot = [...L(lv < 30 ? T(2) : lv < 55 ? T(3) : T(4), 10, 1, 2)];
+    for (let c = 1; c <= 8; c++) loot.push(['32' + c + (lv < 50 ? '1' : '2'), 1.2, 1, 1]);
+    enemy(id, n, lv, { boss: true, loot, dropRate: 1, orundum: [5 + i * 5, 15 + i * 10] });
+  });
+  AREAS.push({ id: 'elite', name: '強敵', sub: '可反覆挑戰的首領，掉落芯片與合成玉', enemies: ['enemy_1001_bigbo', 'enemy_1511_mdrock', 'enemy_1513_dekght', 'enemy_1509_mousek'], kind: 'main' });
+  // 懸賞區域
+  area('s1', '深海禁區', '懸賞 Lv20 開放：海嗣棲息地', [
+    ['enemy_1147_dshond', '殼海狂奔者', 45], ['enemy_1148_dssbr', '底海滑動者', 50], ['enemy_1149_dsbow', '脊海噴吐者', 55], ['enemy_1150_dsjely', '浮海飄航者', 60],
+    ['enemy_1151_dslntc', '缽海收割者', 66, { elite: true }], ['enemy_1153_dsexcu', '始海穿刺者', 72, { elite: true }]],
+    [...L(T(3), 10, 2, 3), ...L(T(4), 2, 1, 1), ['30115', 0.4, 1, 1], ['rn4', 6, 3, 8], ['4002', 0.15, 1, 1]], ['2003', 0.25], { kind: 'slayer', slayerLv: 20 });
+  area('s2', '異質裂隙', '懸賞 Lv50 開放：源石異變生物', [
+    ['enemy_1131_sbeast', '變異沙地獸', 62], ['enemy_1132_sarchn', '變異岩蛛', 68], ['enemy_1133_harchn', '變異巨岩蛛', 76, { elite: true }],
+    ['enemy_1187_krghd', '爪獸', 82], ['enemy_10127_rkmbst', '異質裂獸', 90, { elite: true }]],
+    [...L(T(4), 6, 1, 2), ['30115', 1.2, 1, 1], ['30125', 1.2, 1, 1], ['30135', 1.2, 1, 1], ['rn5', 6, 3, 8], ['4002', 0.3, 1, 1]], ['2004', 0.25], { kind: 'slayer', slayerLv: 50 });
+  // 首領（地城用）
+  const BOSSES = [['enemy_1500_skulsr', '碎骨', 24], ['enemy_1507_mephi', '梅菲斯特', 36], ['enemy_1508_faust', '浮士德', 44], ['enemy_1505_frstar', '霜星', 56],
+    ['enemy_1502_crowns', '弒君者', 66], ['enemy_1504_cqbw', 'W', 76], ['enemy_1506_patrt', '愛國者', 88], ['enemy_1503_talula', '塔露拉', 99],
+    ['enemy_1556_dsbish', '瑪利圖斯，「海嗣」', 100], ['enemy_1571_mirbst', '狂躁異質裂獸', 105]];
+  BOSSES.forEach(([id, n, lv]) => enemy(id, n, lv, { boss: true, type: { enemy_1507_mephi: 'magic', enemy_1508_faust: 'ranged', enemy_1505_frstar: 'magic', enemy_1504_cqbw: 'ranged', enemy_1503_talula: 'magic', enemy_1556_dsbish: 'magic' }[id] || 'melee' }));
+  const DUNGEONS = [
+    { id: 'd1', name: '切城突圍', icon: P('enemy/enemy_1500_skulsr'), enemies: ['enemy_1007_slime', 'enemy_1002_nsabr', 'enemy_1011_wizard', 'enemy_1006_shield', 'enemy_1500_skulsr'], reward: [...L(T(2), 10, 3, 6), ['3141', 10, 10, 20]], pet: 'char_4000_jnight' },
+    { id: 'd2', name: '龍門暗巷', icon: P('enemy/enemy_1507_mephi'), enemies: ['enemy_1027_mob', 'enemy_1028_mocock', 'enemy_1032_katar', 'enemy_1035_haxe', 'enemy_1507_mephi', 'enemy_1508_faust'], reward: [...L(T(3), 10, 2, 4), ['30073', 5, 2, 3], ['30083', 5, 2, 3]], pet: 'char_4093_frston' },
+    { id: 'd3', name: '冬痕', icon: P('enemy/enemy_1505_frstar'), enemies: ['enemy_1064_snsbr', 'enemy_1065_snwolf', 'enemy_1068_snmage', 'enemy_1069_icebrk', 'enemy_1505_frstar'], reward: [...L(T(3), 8, 3, 5), ...L(T(4), 3, 1, 2), ['rn3', 6, 20, 40]], pet: 'char_4042_lumen' },
+    { id: 'd4', name: '卡茲戴爾殘影', icon: P('enemy/enemy_1504_cqbw'), enemies: ['enemy_1071_dftman', 'enemy_1072_dlancer', 'enemy_1075_dmgswd', 'enemy_1502_crowns', 'enemy_1504_cqbw'], reward: [...L(T(4), 8, 1, 3), ['30115', 1, 1, 1], ['30125', 1, 1, 1], ['30135', 1, 1, 1]], pet: 'char_250_phatom' },
+    { id: 'd5', name: '燃燒的切爾諾伯格', icon: P('enemy/enemy_1503_talula'), enemies: ['enemy_1111_ucommd', 'enemy_1114_rgrdmn', 'enemy_1113_empace', 'enemy_1506_patrt', 'enemy_1503_talula'], reward: [...L(T(4), 6, 2, 4), ['30115', 3, 1, 2], ['30125', 3, 1, 2], ['30135', 3, 1, 2], ['4002', 1, 1, 1]], pet: 'char_003_kalts' },
+    { id: 'd6', name: '深海教會', icon: P('enemy/enemy_1556_dsbish'), slayerLv: 60, enemies: ['enemy_1150_dsjely', 'enemy_1151_dslntc', 'enemy_1153_dsexcu', 'enemy_1556_dsbish'], reward: [['30115', 4, 1, 3], ['30125', 4, 1, 3], ['30135', 4, 1, 3], ['rn6', 6, 20, 50], ['4002', 2, 1, 2]], pet: 'char_4087_ines' },
+    { id: 'd7', name: '異質核心', icon: P('enemy/enemy_1571_mirbst'), slayerLv: 80, enemies: ['enemy_1133_harchn', 'enemy_1187_krghd', 'enemy_10127_rkmbst', 'enemy_1571_mirbst'], reward: [['30115', 4, 2, 4], ['30125', 4, 2, 4], ['30135', 4, 2, 4], ['4002', 3, 1, 3]], pet: 'char_4064_mlynar' },
+  ];
+  DUNGEONS.forEach((d, i) => { d.firstClear = 300 + i * 150; d.prev = i && !d.slayerLv ? DUNGEONS[i - 1].id : null; });
+
+  // ═════ 寵物（技能夥伴）═════
+  const PETS = [
+    ['char_285_medic2', 'Lancet-2', 'salvage', { 'xp:salvage': 5 }], ['char_286_cast3', 'Castle-3', 'mining', { 'xp:mining': 5 }],
+    ['char_376_therex', 'THRM-EX', 'power', { 'xp:power': 5 }], ['char_501_durin', '杜林', 'cooking', { 'burn': 10 }],
+    ['char_4091_ulika', 'U-Official', 'hunting', { 'xp:hunting': 5 }], ['char_4136_phonor', 'PhonoR-0', 'workshop', { 'pres:workshop': 3 }],
+    ['char_499_kaitou', '折光', 'intel', { 'stealth': 10 }], ['char_4106_bryota', '蒼苔', 'farming', { 'farmYield': 10 }],
+    ['char_4045_heidi', '海蒂', 'crafting', { 'pres:crafting': 3 }], ['char_4015_spuria', '空構', 'refining', { 'xp:refining': 5 }],
+    ['char_4123_ela', '艾拉', 'pharmacy', { 'pres:pharmacy': 3 }], ['char_4119_wanqin', '萬頃', 'training', { 'int:training': 5 }],
+    ['char_4010_etlchi', '隱德來希', 'tarot', { 'xp:tarot': 5 }], ['char_291_aglina', '安潔莉娜', 'factory', { 'int:factory': 5 }],
+    ['char_4000_jnight', '正義騎士號', 'dungeon', { 'gold': 5 }], ['char_4093_frston', 'Friston-3', 'dungeon', { 'dr': 2 }],
+    ['char_4042_lumen', '流明', 'dungeon', { 'regen': 20 }], ['char_250_phatom', '傀影', 'dungeon', { 'maxhit': 3 }],
+    ['char_003_kalts', '凱爾希', 'dungeon', { 'acc': 4 }], ['char_4087_ines', '伊內絲', 'dungeon', { 'eva': 4 }],
+    ['char_4064_mlynar', '瑪恩納', 'dungeon', { 'maxhit': 5 }],
+  ].map(([id, name, src, mods]) => ({ id, name, src, mods, icon: P('avatar/' + id) }));
+
+  const CLASS_PASSIVE = {
+    PIONEER: '先鋒：擊破敵人時龍門幣 +25%', WARRIOR: '近衛：最大傷害 +12%', TANK: '重裝：傷害減免額外 +8', SNIPER: '狙擊：攻擊間隔 −15%',
+    CASTER: '術師：命中值 +25%', MEDIC: '醫療：每次攻擊回復 1.5% 最大生命', SUPPORT: '輔助：敵人命中值 −15%', SPECIAL: '特種：12% 機率追加一次攻擊',
+  };
+  const ELITE_GOLD = { 3: [10000], 4: [15000, 60000], 5: [20000, 120000], 6: [30000, 180000] };
+
+  // ═════ 商店 ═════
+  const SHOP = [
+    { id: 'drill', group: '工具', name: '源石鑽頭', desc: '源石採掘間隔 −5%（每級）', icon: P('bskill/bskill_man_originium1'), costs: [3000, 20000, 90000, 350000, 1200000], req: ['mining', [1, 10, 30, 50, 70]] },
+    { id: 'hook', group: '工具', name: '回收鉤爪', desc: '廢墟回收間隔 −5%（每級）', icon: P('bskill/bskill_recycle_spd_cost1'), costs: [3000, 20000, 90000, 350000, 1200000], req: ['salvage', [1, 10, 30, 50, 70]] },
+    { id: 'trap', group: '工具', name: '狩獵陷阱', desc: '荒野狩獵間隔 −5%（每級）', icon: P('enemy/enemy_7004_xbdeer'), costs: [3000, 20000, 90000, 350000, 1200000], req: ['hunting', [1, 10, 30, 50, 70]] },
+    { id: 'kitchen', group: '工具', name: '宿舍廚具', desc: '炊事燒焦 −10%、雙倍 +5%（每級）', icon: P('bskill/bskill_dorm_all1'), costs: [5000, 40000, 200000], req: ['cooking', [1, 25, 50]] },
+    { id: 'workshopLv', group: '工具', name: '加工站升級', desc: '加工時材料保留 +4%（每級）', icon: P('bskill/bskill_formula_spd_headb1'), costs: [8000, 60000, 300000], req: ['workshop', [1, 25, 50]] },
+    { id: 'factoryLv', group: '工具', name: '製造站升級', desc: '製造間隔 −8%（每級）', icon: P('bskill/bskill_man_gold1'), costs: [8000, 60000, 300000], req: ['factory', [1, 25, 50]] },
+    { id: 'tradeLv', group: '工具', name: '貿易站升級', desc: '訂單龍門幣 +8%（每級）', icon: P('bskill/bskill_tra_spd1'), costs: [8000, 60000, 300000], req: ['trade', [1, 25, 50]] },
+    { id: 'bank', group: '一般', name: '倉庫擴充', desc: '倉庫格數 +8（每級）', icon: P('item/AP_BASE'), costs: Array.from({ length: 30 }, (_, i) => Math.round(2000 * Math.pow(1.35, i) / 100) * 100), req: null },
+    { id: 'autoEat', group: '一般', name: '自動進食', desc: '自動進食門檻提高：30% → 45% → 60%', icon: P('item/ap_supply_lt_100_2022_1'), costs: [50000, 400000], req: null },
+    { id: 'autoLoot', group: '一般', name: '自動拾取', desc: '戰利品直接存入倉庫，不需手動拾取', icon: P('item/COIN_FURN'), costs: [80000], req: null },
+    { id: 'squad', group: '一般', name: '編隊擴充', desc: '編隊欄位 +1（基本 4 名）', icon: P('avatar/char_002_amiya'), costs: [50000, 500000], req: null },
+    { id: 'offline', group: '一般', name: '離線作業延長', desc: '離線進度上限 12 小時 → 24 小時', icon: P('item/AP_BASE'), costs: [100000], req: null },
+  ];
+  const BUY = [
+    { id: '7001', price: 5000 }, { id: '32001', price: 25000 }, { id: 'food1', price: 40 }, { id: '3141', price: 8 },
+    { id: 'seed_crop1', price: 30 }, { id: 'seed_herb1', price: 60 }, { id: 'seed_tree1', price: 600 }, { id: 'bone1', price: 30 },
+  ];
+  const BOUNTY_SHOP = [
+    { id: 'autoTask', name: '懸賞自動續約', desc: '完成懸賞後自動接取同難度新任務', icon: P('item/act5d1_point_conbounty'), price: 1000, once: true },
+    { id: '7003', name: '尋訪憑證', price: 600, item: true },
+    { id: '32001', name: '芯片助劑', price: 150, item: true },
+    { id: '4002', name: '至純源石', price: 800, item: true },
+    { id: 'bone3', name: '「勇氣」胸章', price: 60, item: true },
+  ];
+  const SLAYER_TIERS = [
+    { name: '簡易', minLv: 1, maxLv: 30, count: [10, 30], coin: 3, req: 1 },
+    { name: '一般', minLv: 25, maxLv: 60, count: [20, 50], coin: 6, req: 15 },
+    { name: '困難', minLv: 50, maxLv: 85, count: [30, 70], coin: 10, req: 40 },
+    { name: '精英', minLv: 75, maxLv: 120, count: [40, 90], coin: 16, req: 70 },
+  ];
+
+  window.RI = { I, SK, A, E, AREAS, CLS, CLASS_PASSIVE, ELITE_GOLD, SHOP, BUY, CATS, LINES, NONCOMBAT, GATHER, ARTISAN_PRES, GEMS, HUNT_AREAS,
+    FARM, PLOTS, POT, POTIONS, GEAR_SLOTS, OBSTACLES, SPELLS, TACTICS, DUNGEONS, PETS, BOUNTY_SHOP, SLAYER_TIERS, TAROT_UNIQUE };
+})();

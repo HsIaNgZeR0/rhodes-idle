@@ -1,0 +1,908 @@
+// 羅德島放置錄：核心引擎
+(function () {
+  const R = window.RI;
+  const { I, SK, A, E, AREAS, CLS, ELITE_GOLD, SHOP, NONCOMBAT, GATHER, ARTISAN_PRES, GEMS, HUNT_AREAS, FARM, PLOTS, POT, OBSTACLES, SPELLS, TACTICS, DUNGEONS, PETS, BOUNTY_SHOP, SLAYER_TIERS } = R;
+  const OPS = window.RI_OPS;
+  const SAVE_KEY = 'rhodesIdle.save.v2';
+  const VERSION = 2;
+  const MAX_LV = 99;
+
+  // ── 經驗表 ──
+  const XP_TABLE = [0, 0];
+  { let pts = 0; for (let l = 1; l < 120; l++) { pts += Math.floor(l + 300 * Math.pow(2, l / 7)); XP_TABLE[l + 1] = Math.floor(pts / 4); } }
+  function levelOf(xp) { let l = 1; while (l < MAX_LV && xp >= XP_TABLE[l + 1]) l++; return l; }
+  const rnd = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
+  const pickW = (list) => { const tot = list.reduce((s, x) => s + x[1], 0); let r = Math.random() * tot; for (const x of list) if ((r -= x[1]) < 0) return x; return list[list.length - 1]; };
+
+  // ── 狀態 ──
+  function newState() {
+    const skills = {};
+    for (const k in SK) skills[k] = { xp: 0 };
+    skills.hitpoints.xp = XP_TABLE[10];
+    const farm = { open: {}, plots: {} };
+    for (const k in PLOTS) { farm.open[k] = PLOTS[k].free; farm.plots[k] = Array(PLOTS[k].n).fill(null); }
+    return {
+      v: VERSION, created: Date.now(), last: Date.now(),
+      gold: 5000, orundum: 0,
+      bank: { '7001': 3, 'food1': 15, 'g_guard1': 1, 'seed_crop1': 6, 'seed_herb1': 4, 'bone1': 10 },
+      skills, mastery: {}, pool: {},
+      action: null, combat: null, hp: 100,
+      food: 'food1', styles: { melee: 'attack', ranged: 'accurate', magic: 'magic' }, spell: 'sp1',
+      equip: {}, tactics: [], prayer: 0, pot: {},
+      slayer: { task: null, tier: 0 },
+      ops: { char_002_amiya: { lv: 1, elite: 0, pot: 1 } }, squad: ['char_002_amiya'],
+      upgrades: {}, farm, train: { built: {} }, tarot: {}, bonfire: null, pets: {},
+      loot: [], dungeons: {}, kills: {}, found: {}, pity: 0,
+      stats: { actions: 0, kills: 0, deaths: 0, goldEarned: 0, pulls: 0, dungeons: 0, steals: 0, stuns: 0, harvests: 0 },
+      opts: { notifyDrops: true }, milestones: {},
+    };
+  }
+  let S = newState();
+  let clock = Date.now();
+
+  // ── 事件 ──
+  const listeners = [];
+  function emit(type, data) { for (const f of listeners) f(type, data); }
+  let batch = null;
+  function notify(kind, text, icon) { if (batch) { if (kind === 'op' || kind === 'pet') batch.notes.push(text); return; } emit('toast', { kind, text, icon }); }
+
+  // ── 修飾值 ──
+  let modCache = null;
+  function invalidate() { modCache = null; if (P) recalc(); }
+  function addMods(m, src) { for (const k in src) if (typeof src[k] === 'number') m[k] = (m[k] || 0) + src[k]; }
+  function mods() {
+    if (modCache) return modCache;
+    const m = {};
+    for (const slot in S.train.built) { const ob = OBSTACLES[slot].find(o => o.id === S.train.built[slot]); if (ob) addMods(m, ob.mods); }
+    for (const p of PETS) if (S.pets[p.id]) addMods(m, p.mods);
+    for (const a of A.tarot) {
+      const t = S.tarot[a.id]; if (!t) continue;
+      a.skills.forEach((sk, j) => { if (t.s[j]) m['xp:' + sk] = (m['xp:' + sk] || 0) + t.s[j] * 2; if (t.u[0]) m['dbl:' + sk] = (m['dbl:' + sk] || 0) + t.u[0]; if (t.u[1]) m['pres:' + sk] = (m['pres:' + sk] || 0) + t.u[1]; });
+    }
+    m['int:mining'] = (m['int:mining'] || 0) + 5 * upg('drill');
+    m['int:salvage'] = (m['int:salvage'] || 0) + 5 * upg('hook');
+    m['int:hunting'] = (m['int:hunting'] || 0) + 5 * upg('trap');
+    m['int:factory'] = (m['int:factory'] || 0) + 8 * upg('factoryLv');
+    m['pres:workshop'] = (m['pres:workshop'] || 0) + 4 * upg('workshopLv');
+    m['burn'] = (m['burn'] || 0) + 10 * upg('kitchen');
+    m['dbl:cooking'] = (m['dbl:cooking'] || 0) + 5 * upg('kitchen');
+    return (modCache = m);
+  }
+  const mod = (k) => mods()[k] || 0;
+
+  // ── 倉庫 ──
+  function have(id) { return id === 'GOLD' ? S.gold : (S.bank[id] || 0); }
+  function bankMax() { return 40 + upg('bank') * 8; }
+  function bankUsed() { return Object.keys(S.bank).length; }
+  function canAdd(id) { return id === 'GOLD' || S.bank[id] > 0 || bankUsed() < bankMax(); }
+  function add(id, n) {
+    if (!n) return true;
+    if (id === 'GOLD') { S.gold += n; if (n > 0) { S.stats.goldEarned += n; if (batch) batch.gold += n; } return true; }
+    if (n > 0 && !canAdd(id)) return false;
+    S.bank[id] = (S.bank[id] || 0) + n;
+    if (S.bank[id] <= 0) delete S.bank[id];
+    if (n > 0) { S.found[id] = true; if (batch) batch.items[id] = (batch.items[id] || 0) + n; }
+    return true;
+  }
+  function addOrundum(n) { S.orundum += n; if (batch) batch.orundum += n; }
+  function upg(id) { return S.upgrades[id] || 0; }
+
+  // ── 經驗與精通 ──
+  function skillLv(k) { return levelOf(S.skills[k].xp); }
+  function xpMult(k) {
+    let p = mod('xp:' + k);
+    if (SK[k].type !== 'combat') { p += mod('xpAll'); if (bonfireOn()) p += S.bonfire.boost * 100; p += potVal('xp', k); }
+    return 1 + p / 100;
+  }
+  function addXP(k, xp, raw) {
+    const before = skillLv(k);
+    xp = raw ? xp : xp * xpMult(k);
+    S.skills[k].xp += xp;
+    if (batch) batch.xp[k] = (batch.xp[k] || 0) + xp;
+    const after = skillLv(k);
+    if (after > before) {
+      notify('lv', SK[k].name + ' 升到 ' + after + ' 級', SK[k].icon);
+      for (let l = before + 1; l <= after; l++) if (l % 10 === 0 && !S.milestones[k + l]) { S.milestones[k + l] = 1; addOrundum(50); notify('lv', SK[k].name + ' 達到 ' + l + ' 級：合成玉 +50', 'assets/item/DIAMOND_SHD.png'); }
+      if (SK[k].type === 'combat') invalidate();
+    }
+  }
+  const mKey = (skill, id) => skill + ':' + id;
+  function masteryXP(skill, id) { return S.mastery[mKey(skill, id)] || 0; }
+  function masteryLv(skill, id) { return levelOf(masteryXP(skill, id)); }
+  function poolMax(skill) { return (A[skill] || []).length * 50000 || 1; }
+  function poolPct(skill) { return (S.pool[skill] || 0) / poolMax(skill); }
+  function poolCP(skill, i) { return poolPct(skill) >= [0.1, 0.25, 0.5, 0.95][i]; }
+  const POOL_CP = ['精通經驗 +5%', '動作間隔 −3%', '雙倍機率 +5%', '材料保留／額外產出 +10%'];
+  function addMastery(skill, id, timeSec) {
+    const k = mKey(skill, id);
+    let x = timeSec * 2.5 * (1 + skillLv(skill) / 10) * (1 + (mod('masteryXP') + (poolCP(skill, 0) ? 5 : 0)) / 100);
+    const before = levelOf(S.mastery[k] || 0);
+    S.mastery[k] = (S.mastery[k] || 0) + x;
+    S.pool[skill] = Math.min(poolMax(skill), (S.pool[skill] || 0) + x * 0.25);
+    if (!batch && levelOf(S.mastery[k]) > before && levelOf(S.mastery[k]) % 10 === 0) emit('mastery', { skill, id });
+  }
+  function spendPool(skill, id, levels) {
+    const k = mKey(skill, id);
+    let n = 0;
+    while (n < levels) {
+      const lv = levelOf(S.mastery[k] || 0); if (lv >= MAX_LV) break;
+      const need = XP_TABLE[lv + 1] - (S.mastery[k] || 0);
+      if ((S.pool[skill] || 0) < need) break;
+      S.pool[skill] -= need; S.mastery[k] = XP_TABLE[lv + 1]; n++;
+    }
+    if (!n) notify('warn', '精通池經驗不足'); else save();
+    emit('refresh');
+  }
+
+  // ── 合劑 ──
+  function potScopeFor(type) { return POT[type].scope; }
+  function potVal(type, skill) {
+    const scope = POT[type].scope;
+    const p = S.pot[scope]; if (!p) return 0;
+    const it = I[p.id]; if (it.potion !== type) return 0;
+    if (skill && !potApplies(scope, skill)) return 0;
+    return it.val;
+  }
+  function potApplies(scope, skill) {
+    if (scope === 'combat') return skill === 'combat';
+    if (scope === 'gather') return GATHER.includes(skill);
+    if (scope === 'artisan') return ARTISAN_PRES.includes(skill);
+    if (scope === 'skill') return SK[skill] && SK[skill].type !== 'combat';
+    return scope === skill;
+  }
+  function usePotion(id) {
+    const it = I[id]; if (!it || !it.potion || have(id) < 1) return;
+    add(id, -1);
+    S.pot[it.scope] = { id, charges: it.charges };
+    notify('lv', '使用 ' + it.name, it.icon); emit('refresh'); save();
+  }
+  function chargePot(skill) {
+    for (const scope in S.pot) {
+      if (!potApplies(scope, skill)) continue;
+      const p = S.pot[scope];
+      if (--p.charges <= 0) {
+        if (have(p.id) > 0) { add(p.id, -1); p.charges = I[p.id].charges; }
+        else { delete S.pot[scope]; notify('warn', I[p.id].name + ' 已用完'); }
+      }
+    }
+  }
+
+  // ── 寵物 ──
+  function rollPet(src, chanceMul) {
+    const pet = PETS.find(p => p.src === src && !S.pets[p.id]);
+    if (!pet) return;
+    if (Math.random() < chanceMul) { S.pets[pet.id] = true; invalidate(); notify('pet', '夥伴加入：' + pet.name + '！', pet.icon); }
+  }
+  function rollPetById(id, chance) { const pet = PETS.find(p => p.id === id); if (pet && !S.pets[id] && Math.random() < chance) { S.pets[id] = true; invalidate(); notify('pet', '夥伴加入：' + pet.name + '！', pet.icon); } }
+
+  // ── 技能動作 ──
+  function findAct(skill, id) { return (A[skill] || []).find(a => a.id === id); }
+  function actInterval(a) {
+    let t = a.time;
+    const ml = masteryLv(a.skill, a.id);
+    let red = Math.min(9, Math.floor(ml / 10)) + mod('int:' + a.skill) + (poolCP(a.skill, 1) ? 3 : 0);
+    t *= 1 - Math.min(60, red) / 100;
+    return Math.max(0.5, t) * 1000;
+  }
+  function huntInterval(a) {
+    const t = rnd(a.tmin * 10, a.tmax * 10) / 10;
+    return actInterval(Object.assign({}, a, { time: t }));
+  }
+  function doubleChance(a) {
+    let c = masteryLv(a.skill, a.id) * 0.2 + (masteryLv(a.skill, a.id) >= 99 ? 5 : 0) + mod('dbl:' + a.skill) + mod('dbl:all') + (poolCP(a.skill, 2) ? 5 : 0);
+    if (GATHER.includes(a.skill)) c += potVal('gather', a.skill);
+    return Math.min(100, c) / 100;
+  }
+  function presChance(a) {
+    let c = mod('pres:' + a.skill) + (poolCP(a.skill, 3) ? 10 : 0) + (masteryLv(a.skill, a.id) >= 50 ? 5 : 0);
+    if (ARTISAN_PRES.includes(a.skill)) c += potVal('art', a.skill);
+    return Math.min(80, c) / 100;
+  }
+  function burnChance(a) {
+    const lvDiff = skillLv('cooking') - a.lv;
+    let c = Math.max(0, 30 - lvDiff * 0.6) * (1 - (mod('burn') + potVal('cook', 'cooking')) / 100);
+    return Math.max(0, c) / 100;
+  }
+  function stealthOf(a) { return 40 + skillLv('intel') * 1.5 + masteryLv('intel', a.id) * 0.6 + mod('stealth') + potVal('thief', 'intel'); }
+  function stealChance(a) { return Math.min(0.98, (100 + stealthOf(a)) / (100 + a.per)); }
+  function canDo(a, quiet) {
+    if (skillLv(a.skill) < a.lv) return false;
+    if (a.gold && S.gold < a.gold) return false;
+    for (const [id, n] of a.in || []) if (have(id) < n) return false;
+    if (a.skill === 'hunting') { const ar = HUNT_AREAS.find(x => x.id === a.area); if (skillLv('hunting') < ar.lv) return false; }
+    return true;
+  }
+  function startSkill(skill, id) {
+    if (skill === 'training') return startTraining();
+    const a = findAct(skill, id);
+    if (!a) return;
+    if (S.action && S.action.skill === skill && S.action.id === id) { stopAction(); return; }
+    if (!canDo(a)) { notify('warn', skillLv(skill) < a.lv ? '等級不足' : '材料不足'); return; }
+    stopAction(true);
+    S.action = { skill, id, progress: 0, iv: skill === 'hunting' ? huntInterval(a) : actInterval(a) };
+    emit('action');
+  }
+  function stopAction(silent) {
+    S.combat = null; S.action = null;
+    if (!silent) emit('action');
+  }
+  function produce(id, n) {
+    if (!add(id, n)) { notify('warn', '倉庫已滿：無法存放 ' + I[id].name); return false; }
+    return true;
+  }
+  function completeSkill(a) {
+    if (!canDo(a)) return 'mat';
+    const sk = a.skill, ivSec = S.action.iv / 1000;
+    // 情報蒐集
+    if (sk === 'intel') {
+      if (Math.random() > stealChance(a)) { S.stats.stuns++; S.action.stun = 3000; chargePot('intel'); return 'stun'; }
+      S.stats.steals++;
+      add('GOLD', rnd(1, a.gold));
+      if (Math.random() < 0.7) { const id = a.loot[Math.floor(Math.random() * a.loot.length)]; if (!produce(id, I[id].cat === 'seed' ? rnd(1, 3) : 1)) return 'full'; }
+      if (Math.random() < 1 / 800 && produce(a.unique, 1)) notify('op', '取得稀有情報：' + I[a.unique].name, I[a.unique].icon);
+      addXP(sk, a.xp); addMastery(sk, a.id, ivSec); chargePot('intel'); rollPet(sk, ivSec / 60000 * (1 + skillLv(sk) / 99));
+      S.stats.actions++;
+      return 'ok';
+    }
+    const pres = a.in && Math.random() < presChance(a);
+    if (!pres) { for (const [id, n] of a.in || []) add(id, -n); if (a.gold) add('GOLD', -a.gold); }
+    let mult = Math.random() < doubleChance(a) ? 2 : 1;
+    const [oid, q] = a.out;
+    if (oid === 'GOLD') {
+      add('GOLD', Math.round(q * (1 + 0.08 * upg('tradeLv')) * mult));
+      if (a.orundum && Math.random() < a.orundum[0]) addOrundum(a.orundum[1]);
+    } else if (oid === 'OP') {
+      recruitRoll(a);
+    } else if (sk === 'hunting') {
+      const ar = HUNT_AREAS.find(x => x.id === a.area);
+      if (Math.random() < ar.junk) { if (!produce('junk1', 1)) return 'full'; }
+      else if (!produce(oid, q * mult + (poolCP(sk, 3) && Math.random() < 0.1 ? 1 : 0))) return 'full';
+      if (Math.random() < ar.special[1]) produce(ar.special[0], 1);
+    } else if (a.burn && Math.random() < burnChance(a)) {
+      if (!produce('burnt', 1)) return 'full';
+      mult = 0;
+    } else if (sk === 'power') {
+      if (Math.random() < 0.4 && !produce('ash', 1)) return 'full';
+    } else if (sk === 'tarot') {
+      if (!produce('stardust', mult)) return 'full';
+      if (Math.random() < 0.02) produce('golddust', 1);
+    } else {
+      let n = q * mult;
+      if (a.multi) n += Math.floor(Math.max(0, skillLv(sk) - a.lv) / 20);
+      if (GATHER.includes(sk) && poolCP(sk, 3) && Math.random() < 0.1) n++;
+      if (!produce(oid, n)) return 'full';
+    }
+    if (sk === 'mining' && Math.random() < 0.01) { const g = pickW(GEMS); produce(g[0], g[2]); }
+    if (sk === 'salvage' && Math.random() < 0.005) produce('nest', 1);
+    addXP(sk, a.xp * (a.burn && !mult ? 0.2 : 1));
+    addMastery(sk, a.id, ivSec);
+    chargePot(sk);
+    rollPet(sk, ivSec / 60000 * (1 + skillLv(sk) / 99));
+    S.stats.actions++;
+    if (!batch) emit('done', { skill: sk, id: a.id });
+    return 'ok';
+  }
+  function advanceSkill(dt) {
+    if (S.action.skill === 'training') return advanceTraining(dt);
+    const a = findAct(S.action.skill, S.action.id);
+    if (!a) { stopAction(); return; }
+    if (S.action.stun) { const s = Math.min(dt, S.action.stun); S.action.stun -= s; dt -= s; if (S.action.stun > 0) return; S.action.stun = 0; }
+    S.action.progress += dt;
+    while (S.action && S.action.progress >= S.action.iv) {
+      S.action.progress -= S.action.iv;
+      const r = completeSkill(a);
+      if (r === 'mat') { notify('warn', '材料不足，已停止'); stopAction(); return; }
+      if (r === 'full') { notify('warn', '倉庫已滿，已停止'); stopAction(); return; }
+      S.action.iv = a.skill === 'hunting' ? huntInterval(a) : actInterval(a);
+      if (r === 'stun') { S.action.progress = 0; if (!batch) emit('stun'); return; }
+      if (!canDo(a)) { notify('warn', '材料用完，已停止'); stopAction(); return; }
+    }
+  }
+
+  // ── 發電站：無人機加速 ──
+  function bonfireOn() { return S.bonfire && S.bonfire.until > clock; }
+  function lightBonfire(actId) {
+    const a = findAct('power', actId);
+    if (!a || skillLv('power') < a.lv) return;
+    if (have(a.fuel) < 10) { notify('warn', '需要 10 個' + I[a.fuel].name); return; }
+    add(a.fuel, -10);
+    S.bonfire = { until: clock + 10 * 60000, boost: a.boost, fuel: a.fuel };
+    invalidate(); notify('lv', '無人機加速啟動：基建技能經驗 +' + Math.round(a.boost * 100) + '%，持續 10 分鐘', I[a.fuel].icon);
+    emit('refresh'); save();
+  }
+
+  // ── 戰術演習 ──
+  function courseList() { return Object.keys(S.train.built).map(Number).sort((a, b) => a - b).map(s => OBSTACLES[s].find(o => o.id === S.train.built[s])); }
+  function buildObstacle(id) {
+    const ob = OBSTACLES.flat().find(o => o.id === id);
+    if (skillLv('training') < ob.lv) { notify('warn', '戰術演習等級不足'); return; }
+    if (S.train.built[ob.slot] === id) return;
+    if (S.gold < ob.buildGold || !ob.cost.every(([m, n]) => have(m) >= n)) { notify('warn', '建造材料不足'); return; }
+    add('GOLD', -ob.buildGold); ob.cost.forEach(([m, n]) => add(m, -n));
+    S.train.built[ob.slot] = id; invalidate();
+    notify('lv', '建造完成：' + ob.name, ob.icon); emit('refresh'); save();
+  }
+  function destroyObstacle(slot) { delete S.train.built[slot]; invalidate(); if (S.action && S.action.skill === 'training') stopAction(); emit('refresh'); save(); }
+  function startTraining() {
+    if (S.action && S.action.skill === 'training') { stopAction(); return; }
+    if (!courseList().length) { notify('warn', '請先建造至少一個演習關卡'); return; }
+    stopAction(true);
+    const ob = courseList()[0];
+    S.action = { skill: 'training', id: 'course', idx: 0, progress: 0, iv: obInterval(ob) };
+    emit('action');
+  }
+  function obInterval(ob) { return actInterval({ skill: 'training', id: ob.id, time: ob.time }); }
+  function advanceTraining(dt) {
+    const list = courseList();
+    if (!list.length) { stopAction(); return; }
+    S.action.progress += dt;
+    while (S.action && S.action.progress >= S.action.iv) {
+      S.action.progress -= S.action.iv;
+      const ob = list[S.action.idx % list.length];
+      addXP('training', ob.xp); add('GOLD', ob.gold); addMastery('training', ob.id, S.action.iv / 1000);
+      rollPet('training', S.action.iv / 60000);
+      S.stats.actions++;
+      S.action.idx = (S.action.idx + 1) % list.length;
+      S.action.iv = obInterval(list[S.action.idx]);
+      if (!batch) emit('done', { skill: 'training', id: ob.id });
+    }
+  }
+
+  // ── 塔羅占卜 ──
+  function tarotState(id) { return S.tarot[id] || (S.tarot[id] = { s: [0, 0, 0], u: [0, 0] }); }
+  function tarotCost(kind, lv) { return kind === 's' ? 20 * (lv + 1) * (lv + 1) : 3 * (lv + 1) * (lv + 1); }
+  function tarotUpgrade(id, kind, j) {
+    const t = tarotState(id), lv = t[kind][j];
+    if (lv >= 5) return;
+    const a = findAct('tarot', id);
+    if (skillLv('tarot') < a.lv) { notify('warn', '塔羅占卜等級不足'); return; }
+    const need = Math.ceil((lv + 1) * 10);
+    if (masteryLv('tarot', id) < need) { notify('warn', '需要該牌的精通等級 ' + need); return; }
+    const cur = kind === 's' ? 'stardust' : 'golddust', c = tarotCost(kind, lv);
+    if (have(cur) < c) { notify('warn', I[cur].name + '不足'); return; }
+    add(cur, -c); t[kind][j]++; invalidate(); emit('refresh'); save();
+  }
+
+  // ── 苗圃 ──
+  function plotUnlockCost(type) { const i = S.farm.open[type] - PLOTS[type].free; return { gold: Math.round(5000 * Math.pow(3, i)), lv: Math.min(90, (i + 1) * 15) }; }
+  function unlockPlot(type) {
+    if (S.farm.open[type] >= PLOTS[type].n) return;
+    const c = plotUnlockCost(type);
+    if (skillLv('farming') < c.lv) { notify('warn', '苗圃種植需達 ' + c.lv + ' 級'); return; }
+    if (S.gold < c.gold) { notify('warn', '龍門幣不足'); return; }
+    S.gold -= c.gold; S.farm.open[type]++; emit('refresh'); save();
+  }
+  function plant(type, idx, cropId, compost) {
+    const c = FARM.find(f => f.id === cropId);
+    if (!c || c.type !== type || S.farm.plots[type][idx]) return;
+    if (skillLv('farming') < c.lv) { notify('warn', '苗圃種植等級不足'); return; }
+    if (have(c.seed) < c.seedQty) { notify('warn', '需要 ' + c.seedQty + ' 個' + I[c.seed].name); return; }
+    const useC = compost && have('compost') > 0;
+    add(c.seed, -c.seedQty); if (useC) add('compost', -1);
+    S.farm.plots[type][idx] = { crop: cropId, t0: Date.now(), compost: useC };
+    addXP('farming', c.xp * 0.5);
+    emit('refresh'); save();
+  }
+  function plotReady(p) { const c = FARM.find(f => f.id === p.crop); return Date.now() - p.t0 >= c.time; }
+  function harvest(type, idx) {
+    const p = S.farm.plots[type][idx]; if (!p || !plotReady(p)) return null;
+    const c = FARM.find(f => f.id === p.crop);
+    S.farm.plots[type][idx] = null;
+    if (!p.compost && Math.random() < 0.2) { notify('warn', c.name + ' 枯萎了……（使用堆肥可避免）'); emit('refresh'); save(); return 0; }
+    const yieldP = 1 + (mod('farmYield') + potVal('farm', 'farming') + (p.compost ? 50 : 0) + skillLv('farming') * 0.5) / 100;
+    let n = c.type === 'tree' ? c.prod[1] : (c.type === 'allot' ? rnd(5, 12) : rnd(3, 8));
+    n = Math.max(1, Math.round(n * yieldP));
+    if (!add(c.prod[0], n)) { S.farm.plots[type][idx] = p; notify('warn', '倉庫已滿'); return null; }
+    chargePot('farming');
+    addXP('farming', c.xp * n * 0.6); S.stats.harvests++;
+    rollPet('farming', c.time / 3600000 * 0.05);
+    notify('drop', '收成 ' + I[c.prod[0]].name + ' ×' + n, I[c.prod[0]].icon);
+    emit('refresh'); save();
+    return n;
+  }
+  function harvestAll() { for (const t in PLOTS) S.farm.plots[t].forEach((p, i) => { if (p && plotReady(p)) harvest(t, i); }); }
+  function makeCompost(n) { n = Math.min(n, Math.floor(have('ash') / 10)); if (n <= 0) { notify('warn', '需要 10 個爐渣'); return; } add('ash', -10 * n); add('compost', n); emit('refresh'); save(); }
+
+  // ── 招募／尋訪 ──
+  const POOL = { 3: [], 4: [], 5: [], 6: [] };
+  for (const id in OPS) if (id !== 'char_002_amiya') POOL[OPS[id].r].push(id);
+  function gainOp(id) {
+    const o = OPS[id];
+    let msg;
+    if (!S.ops[id]) { S.ops[id] = { lv: 1, elite: 0, pot: 1 }; msg = '新幹員加入：' + o.name; }
+    else if (S.ops[id].pot < 6) { S.ops[id].pot++; msg = o.name + ' 潛能提升至 ' + S.ops[id].pot; }
+    else { const g = { 3: 10, 4: 30, 5: 120, 6: 300 }[o.r]; addOrundum(g); msg = o.name + '（潛能已滿）轉為合成玉 ' + g; }
+    invalidate();
+    notify('op', msg, 'assets/avatar/' + id + '.png');
+    return msg;
+  }
+  function pickRarity(w) { const tot = w.reduce((a, b) => a + b, 0); let r = Math.random() * tot; for (let i = 0; i < w.length; i++) if ((r -= w[i]) < 0) return i + 3; return 3; }
+  function recruitRoll(a) {
+    const lv = skillLv('recruit'), w = a.w.slice();
+    w[1] += lv * 0.15; w[2] += lv * 0.05; w[3] += lv * 0.01;
+    const list = POOL[pickRarity(w)];
+    gainOp(list[Math.floor(Math.random() * list.length)]);
+  }
+  function gachaOnce() {
+    S.stats.pulls++;
+    const six = 2 + Math.max(0, S.pity - 49) * 2, roll = Math.random() * 100;
+    const r = roll < six ? 6 : roll < six + 8 ? 5 : roll < six + 58 ? 4 : 3;
+    S.pity = r === 6 ? 0 : S.pity + 1;
+    const list = POOL[r], id = list[Math.floor(Math.random() * list.length)];
+    const isNew = !S.ops[id];
+    gainOp(id);
+    return { id, r, isNew };
+  }
+  function gacha(n) {
+    const useT = Math.min(have('7003'), n), cost = (n - useT) * 600;
+    if (S.orundum < cost) { notify('warn', '合成玉不足'); return null; }
+    add('7003', -useT); S.orundum -= cost;
+    const res = []; for (let i = 0; i < n; i++) res.push(gachaOnce());
+    save(); return res;
+  }
+
+  // ── 幹員 ──
+  function opStats(id) {
+    const o = OPS[id], st = S.ops[id], ph = o.ph[st.elite];
+    const t = ph.max > 1 ? (st.lv - 1) / (ph.max - 1) : 0, [a0, a1] = ph.a, pb = 1 + (st.pot - 1) * 0.03;
+    return { hp: Math.round((a0[0] + (a1[0] - a0[0]) * t) * pb), atk: Math.round((a0[1] + (a1[1] - a0[1]) * t) * pb), def: Math.round((a0[2] + (a1[2] - a0[2]) * t) * pb), bat: ph.bat };
+  }
+  function lvCost(id) { const st = S.ops[id]; const exp = Math.floor(100 + 6 * Math.pow(st.lv, 1.35) * (1 + st.elite)); return { exp, gold: Math.floor(exp * 0.6) }; }
+  function expAvail() { return ['2001', '2002', '2003', '2004'].reduce((s, id) => s + have(id) * I[id].exp, 0); }
+  function spendExp(st, need) {
+    let buf = st.xpBuf || 0;
+    for (const id of ['2001', '2002', '2003', '2004']) while (buf < need && have(id) > 0) { add(id, -1); buf += I[id].exp; }
+    if (buf < need) { st.xpBuf = buf; return false; }
+    st.xpBuf = buf - need; return true;
+  }
+  function levelUp(id, times) {
+    const st = S.ops[id], o = OPS[id];
+    let n = 0;
+    while (n < times && st.lv < o.ph[st.elite].max) {
+      const c = lvCost(id);
+      if (S.gold < c.gold || (st.xpBuf || 0) + expAvail() < c.exp) break;
+      spendExp(st, c.exp); add('GOLD', -c.gold); st.lv++; n++;
+    }
+    if (!n) notify('warn', st.lv >= o.ph[st.elite].max ? '已達目前精英階段等級上限' : '作戰記錄或龍門幣不足');
+    invalidate(); emit('refresh'); save();
+    return n;
+  }
+  function eliteCost(id) { const st = S.ops[id], o = OPS[id], next = o.ph[st.elite + 1]; return next ? { gold: ELITE_GOLD[o.r][st.elite], mats: next.cost } : null; }
+  function canElite(id) { const st = S.ops[id], o = OPS[id], c = eliteCost(id); return !!c && st.lv >= o.ph[st.elite].max && S.gold >= c.gold && c.mats.every(([m, n]) => have(m) >= n); }
+  function elite(id) {
+    if (!canElite(id)) { notify('warn', '條件不足：需滿級並備齊材料'); return; }
+    const st = S.ops[id], c = eliteCost(id);
+    add('GOLD', -c.gold); c.mats.forEach(([m, n]) => add(m, -n)); st.elite++; st.lv = 1;
+    notify('op', OPS[id].name + ' 晉升至精英階段 ' + st.elite, 'assets/avatar/' + id + '.png');
+    invalidate(); emit('refresh'); save();
+  }
+  function squadSlots() { return 4 + upg('squad'); }
+  function setSquad(list) { S.squad = list.filter(id => S.ops[id]).slice(0, squadSlots()); invalidate(); emit('refresh'); save(); }
+
+  // ── 裝備 ──
+  function equip(id) {
+    const it = I[id]; if (!it || !it.gear || have(id) < 1) return;
+    const g = it.gear;
+    if (skillLv(g.skill) < g.req) { notify('warn', '需要' + SK[g.skill].name + ' ' + g.req + ' 級'); return; }
+    const old = S.equip[g.slot];
+    add(id, -1);
+    if (old && !add(old, 1)) { add(id, 1); notify('warn', '倉庫已滿'); return; }
+    S.equip[g.slot] = id; invalidate(); emit('refresh'); save();
+  }
+  function unequip(slot) { const id = S.equip[slot]; if (!id) return; if (!add(id, 1)) { notify('warn', '倉庫已滿'); return; } delete S.equip[slot]; invalidate(); emit('refresh'); save(); }
+  function combatType() { const w = S.equip.weapon; return w ? I[w].gear.style : 'melee'; }
+
+  // ── 作戰數值 ──
+  let P = null;
+  function eqSum() {
+    const s = { acc: 0, str: 0, rstr: 0, mdmg: 0, def: 0, dr: 0, hp: 0, regen: 0, spd: 0 };
+    for (const slot in S.equip) { const g = I[S.equip[slot]].gear; for (const k in s) s[k] += g[k] || 0; }
+    return s;
+  }
+  function tacticMods() { const m = {}; S.tactics.forEach(t => { const tc = TACTICS.find(x => x.id === t); for (const k in tc.mods) if (typeof tc.mods[k] === 'number') m[k] = (m[k] || 0) + tc.mods[k]; }); return m; }
+  function recalc() {
+    let hp = 0, atk = 0, def = 0;
+    S.squad.forEach(id => { const s = opStats(id); hp += s.hp; atk += s.atk; def += s.def; });
+    const leader = S.squad[0] ? OPS[S.squad[0]].cls : null;
+    const eq = eqSum(), tm = tacticMods(), type = combatType(), st = S.styles[type];
+    const lv = k => skillLv(k);
+    const atkB = Math.floor(atk / 16), defB = Math.floor(def / 8), hpB = Math.floor(hp / 40);
+    const accP = 1 + (mod('acc') + (tm.acc || 0) + potVal('acc', 'combat')) / 100;
+    const hitP = 1 + (mod('maxhit') + (tm.maxhit || 0) + potVal('str', 'combat')) / 100;
+    const evaP = 1 + (mod('eva') + (tm.eva || 0) + potVal('def', 'combat')) / 100;
+    let acc, maxHit, interval = 2400, xpTo;
+    const meleeHit = (eff, b) => Math.floor(10 * (1.3 + eff / 10 + b / 80 + eff * b / 640));
+    if (type === 'melee') {
+      acc = (lv('attack') + 8 + (st === 'attack' ? 3 : 0)) * (64 + eq.acc + atkB);
+      maxHit = meleeHit(lv('strength') + 8 + (st === 'strength' ? 3 : 0), eq.str + Math.floor(atkB / 2));
+      xpTo = st;
+    } else if (type === 'ranged') {
+      acc = (lv('ranged') + 8 + (st === 'accurate' ? 3 : 0)) * (64 + eq.acc + atkB);
+      maxHit = meleeHit(lv('ranged') + 8, eq.rstr + Math.floor(atkB / 2));
+      interval = st === 'rapid' ? 2200 : 2600;
+      xpTo = st === 'long' ? 'ranged+defence' : 'ranged';
+    } else {
+      const sp = SPELLS.find(s => s.id === S.spell) || SPELLS[0];
+      acc = (lv('arts') + 8 + 3) * (64 + eq.acc + atkB);
+      maxHit = Math.floor(sp.max * (1 + (eq.mdmg + (tm.mdmg || 0)) / 100) * (1 + lv('arts') / 200) * (1 + atkB / 400));
+      interval = 3000;
+      xpTo = st === 'defmagic' ? 'arts+defence' : 'arts';
+    }
+    acc *= accP; maxHit = Math.floor(maxHit * hitP);
+    const evaMelee = (lv('defence') + 8 + ((type === 'melee' && st === 'defence') || st === 'long' || st === 'defmagic' ? 3 : 0)) * (64 + eq.def + defB) * evaP;
+    const evaMagic = (Math.floor(lv('defence') * 0.3 + lv('arts') * 0.7) + 8) * (64 + Math.floor(eq.def / 2) + defB) * evaP;
+    let dr = eq.dr + Math.floor(def / 80) + mod('dr') + potVal('dr', 'combat');
+    if (leader === 'WARRIOR') maxHit = Math.floor(maxHit * 1.12);
+    if (leader === 'TANK') dr += 8;
+    if (leader === 'SNIPER') interval *= 0.85;
+    if (leader === 'CASTER') acc *= 1.25;
+    interval *= 1 - eq.spd / 100;
+    dr = Math.min(75, dr);
+    const maxHp = lv('hitpoints') * 10 + eq.hp + hpB + mod('hp');
+    const regenMul = 1 + (eq.regen + mod('regen') + (tm.regen || 0)) / 100;
+    P = { type, style: st, xpTo, maxHp, acc: Math.floor(acc), evaMelee: Math.floor(evaMelee), evaMagic: Math.floor(evaMagic), maxHit: Math.max(1, maxHit), dr, interval, leader, atk, def, hp, regenMul, eq, tm };
+    if (S.hp > maxHp) S.hp = maxHp;
+    return P;
+  }
+  function getP() { return P || recalc(); }
+  function hitChance(acc, eva) { return acc < eva ? 0.5 * acc / eva : 1 - 0.5 * eva / acc; }
+  const BEATS = { melee: 'ranged', ranged: 'magic', magic: 'melee' };
+  function triangle(pt, et) { return BEATS[pt] === et ? 1 : BEATS[et] === pt ? -1 : 0; }
+  function playerHitChance(e) {
+    const p = getP();
+    const eva = e.eva * (p.type === 'magic' ? (e.type === 'magic' ? 1.15 : 0.9) : 1);
+    return hitChance(p.acc, eva);
+  }
+  function enemyHitChance(e) {
+    const p = getP();
+    const acc = e.acc * (p.leader === 'SUPPORT' ? 0.85 : 1);
+    return hitChance(acc, e.type === 'magic' ? p.evaMagic : p.evaMelee);
+  }
+  function enemyMaxHit(e) {
+    const p = getP(), tri = triangle(p.type, e.type);
+    let m = e.maxHit * (1 - p.dr / 100) * (tri > 0 ? 0.8 : tri < 0 ? 1.2 : 1);
+    if (p.tm && S.tactics.some(t => TACTICS.find(x => x.id === t).mods.prot === e.type)) m *= 0.4;
+    return Math.max(1, Math.floor(m));
+  }
+  function playerMaxHit(e) { const p = getP(), tri = triangle(p.type, e.type); return Math.max(1, Math.floor(p.maxHit * (tri > 0 ? 1.1 : tri < 0 ? 0.85 : 1))); }
+
+  // ── 作戰流程 ──
+  function areaOf(eid) { return AREAS.find(a => a.enemies.includes(eid)); }
+  function canFight(eid) {
+    const ar = areaOf(eid);
+    if (ar && ar.slayerLv && skillLv('bounty') < ar.slayerLv) return '需要懸賞 ' + ar.slayerLv + ' 級';
+    return null;
+  }
+  function beginCombat(c) {
+    stopAction(true); invalidate(); recalc();
+    if (S.hp <= 0) S.hp = P.maxHp;
+    S.action = { combat: true };
+    S.combat = c;
+    spawn(c);
+    emit('action');
+  }
+  function spawn(c) { const e = E[c.enemy]; c.ehp = e.hp; c.pT = P.interval; c.eT = e.interval * 1000; c.spawn = 0; }
+  function startCombat(eid) {
+    const why = canFight(eid); if (why) { notify('warn', why); return; }
+    if (combatType() === 'magic' && !hasRunes()) { notify('warn', '術式結晶不足，無法施放源石技藝'); return; }
+    beginCombat({ enemy: eid, log: [] });
+  }
+  function dungeonUnlocked(d) { if (d.slayerLv && skillLv('bounty') < d.slayerLv) return false; return !d.prev || (S.dungeons[d.prev] || 0) > 0; }
+  function startDungeon(did) {
+    const d = DUNGEONS.find(x => x.id === did);
+    if (!dungeonUnlocked(d)) { notify('warn', d.slayerLv ? '需要懸賞 ' + d.slayerLv + ' 級' : '需先通關前一個地城'); return; }
+    beginCombat({ enemy: d.enemies[0], dungeon: did, idx: 0, log: [] });
+  }
+  function autoEatThreshold() { return [0.3, 0.45, 0.6][upg('autoEat')]; }
+  function autoEat() {
+    const f = S.food;
+    while (S.hp < P.maxHp * autoEatThreshold() && f && have(f) > 0) { add(f, -1); S.hp = Math.min(P.maxHp, S.hp + I[f].heal); }
+  }
+  function eat() {
+    const f = S.food;
+    if (!f || have(f) <= 0) { notify('warn', '沒有可食用的料理'); return; }
+    getP(); add(f, -1); S.hp = Math.min(P.maxHp, S.hp + I[f].heal); emit('hp');
+  }
+  function clog(c, t) { if (batch) return; c.log.unshift(t); if (c.log.length > 7) c.log.pop(); }
+  function spell() { return SPELLS.find(s => s.id === S.spell) || SPELLS[0]; }
+  function hasRunes() { return spell().runes.every(([id, n]) => have(id) >= n); }
+  function tacticCost() { return S.tactics.reduce((s, t) => s + TACTICS.find(x => x.id === t).cost, 0); }
+  function giveCombatXP(d) {
+    const to = P.xpTo;
+    if (to.includes('+')) { const [a, b] = to.split('+'); addXP(a, d * 0.2); addXP(b, d * 0.2); } else addXP(to, d * 0.4);
+    addXP('hitpoints', d * 0.133);
+    if (S.tactics.length) addXP('command', d * 0.05);
+  }
+  function playerAttack(c, e) {
+    if (P.type === 'magic') {
+      if (!hasRunes()) { notify('warn', '術式結晶用完，作戰停止'); stopAction(); return false; }
+      spell().runes.forEach(([id, n]) => add(id, -n));
+    }
+    if (S.tactics.length) {
+      const cost = tacticCost();
+      if (S.prayer < cost) { S.tactics = []; invalidate(); recalc(); notify('warn', '指揮點數耗盡，戰術已解除'); }
+      else S.prayer -= cost;
+    }
+    if (Math.random() < playerHitChance(e)) {
+      const dmg = rnd(1, playerMaxHit(e));
+      const d = Math.min(dmg, c.ehp);
+      c.ehp -= dmg; giveCombatXP(d);
+      clog(c, '你造成 ' + dmg + ' 點傷害');
+      if (!batch) emit('hit', { who: 'p', dmg });
+    } else { clog(c, '你的攻擊被閃避'); if (!batch) emit('hit', { who: 'p', dmg: 0 }); }
+    if (P.leader === 'MEDIC') S.hp = Math.min(P.maxHp, S.hp + P.maxHp * 0.015);
+    chargePot('combat');
+    return true;
+  }
+  function addLoot(id, n) {
+    if (upg('autoLoot') && add(id, n)) return;
+    const s = S.loot.find(x => x[0] === id);
+    if (s) s[1] += n; else if (S.loot.length < 50) S.loot.push([id, n]);
+    if (batch) batch.loot = true;
+  }
+  function lootAll() { S.loot = S.loot.filter(([id, n]) => !add(id, n)); if (S.loot.length) notify('warn', '倉庫已滿，部分戰利品未能拾取'); emit('refresh'); save(); }
+  function killEnemy(c, e) {
+    S.kills[e.id] = (S.kills[e.id] || 0) + 1; S.stats.kills++;
+    let g = Math.floor(e.lv * (3 + Math.random() * 6) * (e.boss ? 4 : 1) * (1 + (mod('gold') + (P.tm.gold || 0)) / 100));
+    if (P.leader === 'PIONEER') g = Math.floor(g * 1.25);
+    add('GOLD', g);
+    addLoot(e.bone, 1);
+    const drops = [];
+    if (!c.dungeon) {
+      const ar = areaOf(e.id);
+      const loot = e.loot || (ar && ar.loot);
+      const rate = e.dropRate != null ? e.dropRate : 0.75;
+      if (loot && Math.random() < rate) {
+        const [id, , a, b] = pickW(loot);
+        let n = rnd(a, b); if (Math.random() < (P.tm.loot || 0) / 100) n *= 2;
+        addLoot(id, n); drops.push([id, n]);
+      }
+      if (ar && ar.rec && Math.random() < ar.rec[1]) { addLoot(ar.rec[0], 1); drops.push([ar.rec[0], 1]); }
+      if (e.orundum) addOrundum(rnd(e.orundum[0], e.orundum[1]));
+    }
+    // 懸賞
+    const t = S.slayer.task;
+    if (t && t.enemy === e.id) {
+      t.left--; add('bounty', SLAYER_TIERS[t.tier].coin); addXP('bounty', e.hp / 10);
+      rollPet('bounty', 0.0005);
+      if (t.left <= 0) {
+        add('bounty', SLAYER_TIERS[t.tier].coin * 5);
+        notify('lv', '懸賞完成！賞金 +' + SLAYER_TIERS[t.tier].coin * 5, I.bounty.icon);
+        S.slayer.task = null;
+        if (upg('autoTask')) newTask(t.tier, true);
+      }
+    }
+    if (!batch && S.opts.notifyDrops) drops.forEach(([id, n]) => notify('drop', I[id].name + ' ×' + n, I[id].icon));
+    clog(c, '擊破 ' + e.name + '，龍門幣 +' + g);
+    // 地城
+    if (c.dungeon) {
+      const d = DUNGEONS.find(x => x.id === c.dungeon);
+      c.idx++;
+      if (c.idx >= d.enemies.length) {
+        S.dungeons[d.id] = (S.dungeons[d.id] || 0) + 1; S.stats.dungeons++;
+        if (S.dungeons[d.id] === 1) { addOrundum(d.firstClear); add('7003', 1); notify('op', '首次通關「' + d.name + '」！合成玉 +' + d.firstClear + '、尋訪憑證 ×1', d.icon); }
+        const [id, , a, b] = pickW(d.reward); const n = rnd(a, b); addLoot(id, n);
+        addOrundum(rnd(20, 60));
+        notify('lv', '「' + d.name + '」通關：' + I[id].name + ' ×' + n, d.icon);
+        rollPetById(d.pet, 0.04);
+        c.idx = 0;
+      }
+      c.enemy = d.enemies[c.idx];
+    }
+    c.spawn = 1500;
+  }
+  function advanceCombat(dt) {
+    const c = S.combat;
+    if (!c) { stopAction(); return; }
+    if (!P) recalc();
+    while (dt > 0 && S.action && S.combat) {
+      const e = E[c.enemy];
+      if (c.spawn > 0) {
+        const s = Math.min(dt, c.spawn); c.spawn -= s; dt -= s; regen(s);
+        if (c.spawn <= 0) spawn(c);
+        continue;
+      }
+      const step = Math.min(dt, c.pT, c.eT);
+      c.pT -= step; c.eT -= step; dt -= step; regen(step);
+      if (c.pT <= 0) {
+        if (!playerAttack(c, e)) return;
+        if (P.leader === 'SPECIAL' && c.ehp > 0 && Math.random() < 0.12) playerAttack(c, e);
+        c.pT += P.interval;
+        if (c.ehp <= 0) { killEnemy(c, e); continue; }
+      }
+      if (c.eT <= 0) {
+        c.eT += e.interval * 1000;
+        if (Math.random() < enemyHitChance(e)) {
+          const dmg = rnd(1, enemyMaxHit(e));
+          S.hp -= dmg; clog(c, e.name + ' 造成 ' + dmg + ' 點傷害');
+          if (!batch) emit('hit', { who: 'e', dmg });
+          autoEat();
+          if (S.hp <= 0) {
+            S.stats.deaths++; S.hp = P.maxHp; S.loot = [];
+            notify('warn', '作戰失敗：被 ' + e.name + ' 擊退，戰利品遺失');
+            if (batch) batch.died = e.name;
+            stopAction(); return;
+          }
+        } else { clog(c, e.name + ' 的攻擊被閃避'); if (!batch) emit('hit', { who: 'e', dmg: 0 }); }
+      }
+    }
+  }
+  let regenAcc = 0;
+  function regen(ms) {
+    regenAcc += ms;
+    while (regenAcc >= 10000) {
+      regenAcc -= 10000; const p = getP();
+      const mul = p.regenMul * (S.action && S.action.combat ? potVal('regen', 'combat') || 1 : 1);
+      S.hp = Math.min(p.maxHp, S.hp + Math.max(1, Math.floor(p.maxHp * 0.01 * mul)));
+    }
+  }
+
+  // ── 懸賞 ──
+  function combatLevel() {
+    const l = k => skillLv(k);
+    const base = 0.25 * (l('defence') + l('hitpoints') + Math.floor(l('command') / 2));
+    return Math.floor(base + Math.max(0.325 * (l('attack') + l('strength')), 0.325 * Math.floor(l('ranged') * 1.5), 0.325 * Math.floor(l('arts') * 1.5)));
+  }
+  function newTask(tier, quiet) {
+    const t = SLAYER_TIERS[tier];
+    if (combatLevel() < t.req) { notify('warn', '戰鬥等級需達 ' + t.req); return; }
+    const cands = AREAS.filter(a => a.kind === 'main' || (a.kind === 'slayer' && skillLv('bounty') >= a.slayerLv)).flatMap(a => a.enemies).filter(id => { const e = E[id]; return e.lv >= t.minLv && e.lv <= t.maxLv && !e.boss; });
+    if (!cands.length) return;
+    const eid = cands[Math.floor(Math.random() * cands.length)];
+    S.slayer.task = { enemy: eid, left: rnd(t.count[0], t.count[1]), tier };
+    S.slayer.tier = tier;
+    if (!quiet) notify('lv', '新懸賞：擊破 ' + E[eid].name + ' ×' + S.slayer.task.left, E[eid].icon);
+    emit('refresh'); save();
+  }
+  function buyBounty(id) {
+    const b = BOUNTY_SHOP.find(x => x.id === id);
+    if (b.once && upg(id)) return;
+    if (have('bounty') < b.price) { notify('warn', '合約賞金不足'); return; }
+    add('bounty', -b.price);
+    if (b.item) add(b.id, 1); else S.upgrades[id] = 1;
+    emit('refresh'); save();
+  }
+
+  // ── 指揮 ──
+  function bury(id, n) {
+    const it = I[id]; n = Math.min(n, have(id)); if (!it.prayer || n <= 0) return;
+    add(id, -n); S.prayer += it.prayer * n; addXP('command', it.cmdXp * n);
+    rollPet('command', n * 0.0002);
+    emit('refresh'); save();
+  }
+  function toggleTactic(id) {
+    const tc = TACTICS.find(x => x.id === id);
+    const i = S.tactics.indexOf(id);
+    if (i >= 0) S.tactics.splice(i, 1);
+    else { if (skillLv('command') < tc.lv) { notify('warn', '指揮等級不足'); return; } if (S.prayer <= 0) { notify('warn', '沒有指揮點數，請先收容識別物'); return; } S.tactics.push(id); }
+    invalidate(); emit('refresh'); save();
+  }
+
+  // ── 倉庫使用 ──
+  function useItem(id) {
+    const it = I[id]; if (!it || have(id) < 1) return;
+    if (it.use === 'orundum180') { add(id, -1); addOrundum(180); notify('lv', '合成玉 +180', I['4002'].icon); }
+    else if (it.use === 'openNest') {
+      add(id, -1); const lv = skillLv('farming');
+      const pool = FARM.filter(f => f.lv <= lv + 10);
+      const f = pool[Math.floor(Math.random() * pool.length)], n = rnd(1, 4); add(f.seed, n);
+      notify('drop', I[f.seed].name + ' ×' + n, I[f.seed].icon);
+    } else if (it.use === 'openChest') {
+      add(id, -1); const pool = [...Object.values(R.LINES).map(l => l[1]), ...Object.values(R.LINES).map(l => l[2]), '30073', '30083', '30093', '30103'];
+      const m = pool[Math.floor(Math.random() * pool.length)], n = rnd(1, 3); add(m, n);
+      notify('drop', I[m].name + ' ×' + n, I[m].icon);
+    } else if (it.potion) usePotion(id);
+    else if (it.prayer) bury(id, 1);
+    emit('refresh'); save();
+  }
+
+  // ── 主迴圈 ──
+  function step(dt) {
+    if (!S.action) { regen(dt); return; }
+    if (S.action.combat) advanceCombat(dt); else advanceSkill(dt);
+  }
+  function advance(dt) { while (dt > 0) { const s = Math.min(dt, 1000); clock += s; step(s); dt -= s; } }
+  function tick() {
+    const now = Date.now();
+    const dt = now - S.last;
+    S.last = now;
+    if (dt <= 0) return;
+    if (dt > 60000) { runOffline(dt); return; }
+    advance(dt);
+  }
+  function offlineCap() { return (upg('offline') ? 24 : 12) * 3600 * 1000; }
+  function runOffline(dt) {
+    const capped = Math.min(dt, offlineCap());
+    const before = S.action ? JSON.parse(JSON.stringify(S.action)) : null;
+    batch = { gold: 0, orundum: 0, items: {}, xp: {}, notes: [], died: null, loot: false };
+    clock = Date.now() - capped;
+    invalidate(); recalc();
+    const t0 = performance.now();
+    advance(capped);
+    clock = Date.now();
+    const res = batch; batch = null;
+    res.ms = dt; res.capped = capped < dt; res.calc = Math.round(performance.now() - t0); res.action = before;
+    emit('offline', res); emit('action'); save();
+  }
+
+  // ── 商店 ──
+  function shopCost(u) { const n = upg(u.id); return n < u.costs.length ? u.costs[n] : null; }
+  function shopReqOk(u) { if (!u.req) return true; return skillLv(u.req[0]) >= u.req[1][upg(u.id)]; }
+  function buyUpgrade(id) {
+    const u = SHOP.find(x => x.id === id), c = shopCost(u);
+    if (c == null) return;
+    if (!shopReqOk(u)) { notify('warn', '技能等級不足'); return; }
+    if (S.gold < c) { notify('warn', '龍門幣不足'); return; }
+    S.gold -= c; S.upgrades[id] = upg(id) + 1;
+    notify('lv', '購買：' + u.name + ' ' + S.upgrades[id] + ' 級', u.icon);
+    invalidate(); save(); emit('refresh');
+  }
+  function buyItem(id, n) {
+    const b = R.BUY.find(x => x.id === id), cost = b.price * n;
+    if (S.gold < cost) { notify('warn', '龍門幣不足'); return; }
+    if (!canAdd(id)) { notify('warn', '倉庫已滿'); return; }
+    S.gold -= cost; add(id, n); save(); emit('refresh');
+  }
+  function sell(id, n) {
+    n = Math.min(n, have(id));
+    if (n <= 0) return;
+    add(id, -n); add('GOLD', (I[id].sell || 0) * n);
+    emit('refresh'); save();
+  }
+
+  // ── 存檔 ──
+  function save() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); } catch (e) { } }
+  function migrate(o) {
+    const base = newState();
+    for (const k in base) if (o[k] === undefined) o[k] = base[k];
+    for (const k in SK) if (!o.skills[k]) o.skills[k] = { xp: 0 };
+    for (const k in PLOTS) { if (!o.farm.plots[k]) { o.farm.plots[k] = Array(PLOTS[k].n).fill(null); o.farm.open[k] = PLOTS[k].free; } }
+    for (const k in base.stats) if (o.stats[k] === undefined) o.stats[k] = 0;
+    return o;
+  }
+  function load() {
+    let raw = null;
+    try { raw = localStorage.getItem(SAVE_KEY); } catch (e) { }
+    if (!raw) { S = newState(); invalidate(); S.hp = recalc().maxHp; return false; }
+    try { S = migrate(JSON.parse(raw)); } catch (e) { console.error(e); S = newState(); }
+    invalidate(); recalc(); clock = Date.now();
+    return true;
+  }
+  function exportSave() { return btoa(unescape(encodeURIComponent(JSON.stringify(S)))); }
+  function importSave(str) {
+    const o = JSON.parse(decodeURIComponent(escape(atob(str.trim()))));
+    if (!o || !o.skills || !o.bank) throw new Error('格式錯誤');
+    S = migrate(o); S.last = Date.now(); invalidate(); recalc(); save(); emit('reload');
+  }
+  function reset() { S = newState(); invalidate(); S.hp = recalc().maxHp; save(); emit('reload'); }
+
+  function completion() {
+    const ids = Object.keys(I), en = Object.keys(E);
+    const items = ids.filter(id => S.found[id]).length / ids.length;
+    const sk = Object.keys(SK).reduce((s, k) => s + skillLv(k), 0) / (Object.keys(SK).length * MAX_LV);
+    let mt = 0, mn = 0; for (const s in A) for (const a of A[s]) { mt += masteryLv(s, a.id); mn += MAX_LV; }
+    const mastery = mt / mn;
+    const mons = en.filter(id => S.kills[id]).length / en.length;
+    const pets = PETS.filter(p => S.pets[p.id]).length / PETS.length;
+    const ops = Object.keys(S.ops).length / Object.keys(OPS).length;
+    return { items, sk, mastery, mons, pets, ops, total: (items + sk + mastery + mons + pets + ops) / 6 };
+  }
+
+  window.G = {
+    get S() { return S; }, get P() { return getP(); }, get clock() { return clock; },
+    XP_TABLE, MAX_LV, levelOf, skillLv, masteryLv, masteryXP, have, upg, mods, mod, bankMax, bankUsed,
+    poolMax, poolPct, poolCP, POOL_CP, spendPool,
+    on: f => listeners.push(f), emit, notify,
+    findAct, actInterval, doubleChance, presChance, burnChance, stealChance, canDo, startSkill, stopAction, xpMult,
+    lightBonfire, bonfireOn, courseList, buildObstacle, destroyObstacle, tarotState, tarotCost, tarotUpgrade,
+    plotUnlockCost, unlockPlot, plant, plotReady, harvest, harvestAll, makeCompost,
+    startCombat, startDungeon, dungeonUnlocked, canFight, eat, playerHitChance, enemyHitChance, enemyMaxHit, playerMaxHit, recalc, triangle, combatType, combatLevel,
+    autoEatThreshold, lootAll, newTask, buyBounty, bury, toggleTactic, tacticCost, hasRunes, spell, equip, unequip, eqSum, useItem, usePotion, potVal,
+    opStats, lvCost, levelUp, eliteCost, canElite, elite, squadSlots, setSquad, expAvail, gacha,
+    shopCost, shopReqOk, buyUpgrade, buyItem, sell, canAdd,
+    tick, save, load, exportSave, importSave, reset, completion, offlineCap,
+    setStyle(s) { S.styles[combatType()] = s; invalidate(); emit('refresh'); save(); },
+    setSpell(id) { const sp = SPELLS.find(x => x.id === id); if (skillLv('arts') < sp.lv) { notify('warn', '源石技藝等級不足'); return; } S.spell = id; invalidate(); emit('refresh'); save(); },
+    setFood(id) { S.food = id; emit('refresh'); save(); },
+  };
+})();

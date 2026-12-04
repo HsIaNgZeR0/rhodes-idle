@@ -1,0 +1,11 @@
+{
+  "name": "羅德島放置錄",
+  "short_name": "羅德島放置",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#16171b",
+  "theme_color": "#16171b",
+  "icons": [
+    { "src": "assets/avatar/char_002_amiya.png", "sizes": "180x180", "type": "image/png" }
+  ]
+}

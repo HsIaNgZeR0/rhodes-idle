@@ -97,7 +97,7 @@
   item('junk3', '卷宗管理員的鑰匙', 'act13side_token_key', 1, 1, 'misc', { desc: '釣魚時釣到的雜物：不知道是哪扇門的鑰匙。' });
   item('junk4', '寵物營養罐頭', 'act13mini_token_can', 1, 1, 'misc', { desc: '釣魚時釣到的雜物：泡過水的罐頭。' });
   item('junk5', '「小心地滑」', 'act1break_milestone_point', 1, 1, 'misc', { desc: '釣魚時釣到的雜物：普通的標識牌。' });
-  item('garum', '鹽鱗咸鱗汁', 'act39side_token_garum', 5, 2500, 'loot', { desc: '鹽漠海盜的日常飲品，也是他們認可的硬通貨。釣魚的特殊收穫（對應原作「海盜遺失的戒指」）。' });
+  item('garum', '鹽鱗咸鱗汁', 'act39side_token_garum', 5, 2500, 'loot', { desc: '鹽漠海盜的日常飲品，也是他們認可的硬通貨。釣魚的特殊收穫（對應原作「海盜遺失的戒指」），也是咸鱗汁推薦者的專屬掉落。' });
   item('fpass', '參賽認證', 'act1multi_token_cap', 4, 1500, 'misc', { desc: '在倉庫中使用：取得水上賽道的參賽資格（解鎖釣場）。釣魚的特殊收穫。', use: 'unlockFish', area: 'f7' });
   item('fpost', '奇景明信片', 'act15d5_token_postcard', 4, 50, 'misc', { desc: '在倉庫中使用：照著明信片上的取景地找到秘密釣場。釣魚的特殊收穫。', use: 'unlockFish', area: 'f8' });
 
@@ -167,7 +167,7 @@
     ['cook', '八味草花露', 'ap_supply_lt_100_2026_2', 20, 'herb2', '燒焦機率 −{v}%', [30, 50, 75], 'cooking'],
     ['regen', '急性感染抑制劑', 'act1mainss_token_medi', 25, 'herb3', '生命回復速度 ×{v}', [2, 3, 4], 'combat'],
     ['art', '工匠專注劑', 'act19side_token_reagents', 30, 'herb4', '加工／工坊／精煉／藥劑／炊事 材料保留 +{v}%', [5, 10, 15], 'artisan'],
-    ['thief', '辣瓶樹水', 'act16mini_token_sap', 35, 'herb4', '情報蒐集成功率 +{v}%', [8, 14, 20], 'intel'],
+    ['thief', '辣瓶樹水', 'act16mini_token_sap', 35, 'herb4', '情報蒐集隱匿值 +{v}', [15, 25, 40], 'intel'],
     ['farm', '改性植物激素', 'avatar/trap_104_dplant', 40, 'herb5', '收成數量 +{v}%', [10, 20, 30], 'farming'],
     ['dr', '源石抑制合劑', 'ap_supply_lt_100', 50, 'herb5', '傷害減免 +{v}', [3, 5, 8], 'combat'],
     ['xp', '理智濃縮液', 'ap_supply_lt_120', 65, 'herb5', '非戰鬥技能經驗 +{v}%', [3, 5, 8], 'skill'],
@@ -343,20 +343,41 @@
   const SEEDS_LOW = ['seed_crop1', 'seed_herb1', 'seed_crop2', 'seed_herb2'];
   const SEEDS_MID = ['seed_crop3', 'seed_herb3', 'seed_tree1', 'seed_crop4'];
   const SEEDS_HIGH = ['seed_herb4', 'seed_crop5', 'seed_herb5', 'seed_tree2', 'seed_tree3'];
+  // 對象專屬掉落（梅沃爾：每個對象各有專屬物品；第一個對象沒有，比照 Man）
+  item('nu_iron', '工廠鐵片', 'act15d0_token_ironSheet', 3, 0, 'misc', { use: 'purse', goldR: [400, 1500], desc: '囚犯之間流通的「貨幣」。在倉庫中使用：換成 400～1,500 龍門幣。普通囚犯的專屬掉落。' });
+  item('nu_spirit', '新釀烈刀子', 'act23side_token_spirit', 4, 1800, 'loot', { desc: '玉門特產的高純度烈酒。打手的專屬掉落，可賣出換取龍門幣。' });
+  item('nu_fire', '狂歡煙花桶', 'randomMaterial_act38side', 4, 0, 'misc', { use: 'openChest', desc: '可在倉庫中打開，獲得隨機材料。禮花零售商的專屬掉落。' });
+  item('nu_compass', '鏽蝕的羅盤', 'act17side_token_compass', 4, 3500, 'loot', { desc: '舊時代伊比利亞航海者的羅盤。流浪馴獸師的專屬掉落。' });
+  item('nu_key', '制式器械零件', 'act12mini_token_component', 5, 6000, 'loot', { desc: '騎士團淘汰的武器零件，在卡西米爾的連鎖超市可以回收。無名獨立騎士的專屬掉落。' });
+  item('nu_aid', '應急救援包', 'randomMaterial_act46side', 5, 0, 'misc', { use: 'openChest', desc: '可在倉庫中打開，獲得隨機材料。灰尾的專屬掉落。' });
+  item('nu_tea', '罐裝晌午茶', 'act15side_token_tea', 5, 9000, 'loot', { desc: '尚蜀的特色罐裝飲料。山海眾散兵的專屬掉落。' });
+  item('nu_coin', '賞金獵人金幣', '1stact', 6, 0, 'misc', { use: 'purse', goldR: [8000, 25000], desc: '賞金獵人迷信的幸運金幣。在倉庫中使用：換成 8,000～25,000 龍門幣。重犯的專屬掉落。' });
+  // 區域專屬掉落（梅沃爾：每件 1/500，精通池 95% 時 ×3）
+  item('au_medal', '終極企鵝勳章', 'act5d0_point_medal', 5, 4000, 'loot', { desc: '由大帝本人頒發的純金勳章。龍門外環的區域專屬掉落。' });
+  item('au_crate', '羅德島補給箱', 'itempack_main_1', 4, 0, 'misc', { use: 'openChest', desc: '可在倉庫中打開，獲得隨機材料。敘拉古街區的區域專屬掉落。' });
+  item('au_model', '騎士領紀念模型', 'act13side_token_model', 5, 8000, 'loot', { desc: '騎士之國的縮影。卡西米爾荒野的區域專屬掉落。' });
+  item('au_purse', '「神秘動物的口袋」', 'randomMaterial_message4', 5, 0, 'misc', { use: 'purse', goldR: [5000, 20000], desc: '毛茸茸的背包口袋。在倉庫中使用：換成 5,000～20,000 龍門幣。暗巷黑市的區域專屬掉落。' });
+  // [圖, 名稱, 等級, 經驗, 察覺（比照梅沃爾同等級對象）, 龍門幣上限, 一般掉落, 專屬掉落, 區域]
   const NPCS = [
-    ['enemy_4005_musqrl', '鼷獸補給員', 1, 5, 20, 10, [...SEEDS_LOW.slice(0, 2), 'lt1']],
-    ['enemy_1116_liprr', '普通囚犯', 6, 9, 35, 25, [...SEEDS_LOW, 'lt1', 'lt2']],
-    ['enemy_1056_ganwar', '打手', 12, 14, 55, 45, [...SEEDS_LOW, 'lt2', 'bone1']],
-    ['enemy_10032_cnvsnp', '禮花零售商', 20, 22, 80, 80, [...SEEDS_LOW, 'seed_crop3', 'lt3']],
-    ['enemy_10044_wintun', '咸鱗汁推薦者', 30, 32, 110, 120, [...SEEDS_MID, 'lt3', 'lt4']],
-    ['enemy_1055_ganman', '西西里人', 40, 44, 150, 180, [...SEEDS_MID, 'lt4', 'lt5']],
-    ['enemy_7074_xbtamr', '流浪馴獸師', 50, 58, 190, 250, [...SEEDS_MID, 'seed_herb4', 'lt5', 'lt6']],
-    ['enemy_1099_nbkght', '無名獨立騎士', 60, 75, 240, 340, [...SEEDS_HIGH, 'lt6', 'lt7']],
-    ['enemy_1060_emouse', '灰尾', 70, 95, 300, 460, [...SEEDS_HIGH, 'lt7', 'lt8']],
-    ['enemy_1296_ymknif', '山海眾散兵', 80, 120, 370, 600, [...SEEDS_HIGH, 'lt8', 'lt9']],
-    ['enemy_1121_lifbos', '重犯', 90, 150, 450, 800, [...SEEDS_HIGH, 'lt9']],
+    ['enemy_4005_musqrl', '鼷獸補給員', 1, 5, 110, 10, [...SEEDS_LOW.slice(0, 2), 'lt1'], null, 'ia1'],
+    ['enemy_1116_liprr', '普通囚犯', 6, 9, 140, 25, [...SEEDS_LOW, 'lt1', 'lt2'], 'nu_iron', 'ia1'],
+    ['enemy_1056_ganwar', '打手', 12, 14, 220, 45, [...SEEDS_LOW, 'lt2', 'bone1'], 'nu_spirit', 'ia1'],
+    ['enemy_10032_cnvsnp', '禮花零售商', 20, 22, 265, 80, [...SEEDS_LOW, 'seed_crop3', 'lt3'], 'nu_fire', 'ia2'],
+    ['enemy_10044_wintun', '咸鱗汁推薦者', 30, 32, 300, 120, [...SEEDS_MID, 'lt3', 'lt4'], 'garum', 'ia2'],
+    ['enemy_1055_ganman', '西西里人', 40, 44, 420, 180, [...SEEDS_MID, 'lt4', 'lt5'], 'nest', 'ia2'],
+    ['enemy_7074_xbtamr', '流浪馴獸師', 50, 58, 450, 250, [...SEEDS_MID, 'seed_herb4', 'lt5', 'lt6'], 'nu_compass', 'ia3'],
+    ['enemy_1099_nbkght', '無名獨立騎士', 60, 75, 480, 340, [...SEEDS_HIGH, 'lt6', 'lt7'], 'nu_key', 'ia3'],
+    ['enemy_1060_emouse', '灰尾', 70, 95, 600, 460, [...SEEDS_HIGH, 'lt7', 'lt8'], 'nu_aid', 'ia4'],
+    ['enemy_1296_ymknif', '山海眾散兵', 80, 120, 715, 600, [...SEEDS_HIGH, 'lt8', 'lt9'], 'nu_tea', 'ia4'],
+    ['enemy_1121_lifbos', '重犯', 90, 150, 820, 800, [...SEEDS_HIGH, 'lt9'], 'nu_coin', 'ia4'],
   ];
-  NPCS.forEach(([ic, n, lv, xp, per, gold, loot], i) => act('intel', { id: 'npc' + (i + 1), name: n, icon: P('enemy/' + ic), lv, time: 3, xp, per, gold, loot, unique: 'lt10', out: ['NPC', 1] }));
+  NPCS.forEach(([ic, n, lv, xp, per, gold, loot, unique, area], i) => act('intel', { id: 'npc' + (i + 1), name: n, icon: P('enemy/' + ic), lv, time: 3, xp, per, gold, loot, unique, area, out: ['NPC', 1] }));
+  const INTEL_AREAS = [
+    { id: 'ia1', name: '龍門外環', lv: 1, uniques: ['au_medal'] },
+    { id: 'ia2', name: '敘拉古街區', lv: 20, uniques: ['au_crate'] },
+    { id: 'ia3', name: '卡西米爾荒野', lv: 50, uniques: ['au_model'] },
+    { id: 'ia4', name: '暗巷黑市', lv: 70, uniques: ['au_purse', 'lt10'] },
+  ];
   // 塔羅占卜（占星）
   const TAROT_SK = [['cooking', 'pharmacy', 'hitpoints'], ['salvage', 'power', 'training'], ['intel', 'tarot', 'refining'], ['hunting', 'farming', 'cooking'],
     ['recruit', 'trade', 'factory'], ['mining', 'workshop', 'strength'], ['arts', 'refining', 'crafting'], ['attack', 'defence', 'ranged']];
@@ -646,6 +667,6 @@
   ['farming', ...Object.keys(A)].forEach(k => { if (SK[k] && !I['mtok_' + k]) item('mtok_' + k, SK[k].name + '精通代幣', 'MTL_SKILL2', 3, 0, 'misc', { mtok: k, use: 'mtok', desc: '使用後「' + SK[k].name + '」精通池增加上限的 0.1%。' }); });
   BOUNTY_SHOP.push({ id: 'autoFight', name: '自動懸賞作戰', desc: '自動接取的新懸賞會直接切換為作戰目標（地城中不會切換；可在懸賞頁關閉）', icon: P('item/1stact'), price: 3000, once: true });
   window.RI = { I, SK, A, E, AREAS, CLS, CLASS_PASSIVE, ELITE_GOLD, SHOP, BUY, CATS, LINES, NONCOMBAT, GATHER, ARTISAN_PRES, GEMS, HUNT_AREAS, FISH_SPECIAL, FISH_JUNK,
-    FARM, PLOTS, POT, POTIONS, GEAR_SLOTS, OBSTACLES, SPELLS, TACTICS, DUNGEONS, PETS, BOUNTY_SHOP, SLAYER_TIERS, TAROT_UNIQUE,
+    FARM, PLOTS, INTEL_AREAS, POT, POTIONS, GEAR_SLOTS, OBSTACLES, SPELLS, TACTICS, DUNGEONS, PETS, BOUNTY_SHOP, SLAYER_TIERS, TAROT_UNIQUE,
     FAM, SYNERGY, TOWN_RES, TOWN_B, TOWN_DONATE, TOWN_TRADE, TOWN_TASKS };
 })();

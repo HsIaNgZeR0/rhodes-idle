@@ -127,8 +127,9 @@
   function poolCP(skill, i) { return poolPct(skill) >= [0.1, 0.25, 0.5, 0.95][i]; }
   const POOL_CP = ['精通經驗 +5%', '動作間隔 −3%', '雙倍機率 +5%', '材料保留／額外產出 +10%'];
   const POOL_CP_FARM = ['精通經驗 +5%', '作物不會枯萎', '收成數量 +5%', '收成數量 +10%'];
+  const POOL_CP_INTEL = ['隱匿值 +30、技能經驗 +3%', '動作間隔 −0.2 秒、精通經驗 +3%', '龍門幣 +100%', '隱匿值 +100、區域專屬掉落機率 ×3'];
   const POOL_CP_FISH = ['精通經驗 +5%', '不再釣到雜物', '雙倍機率 +5%', '釣到特殊收穫時，25% 機率再得一件'];
-  function poolCPText(skill) { return skill === 'hunting' ? POOL_CP_FISH : skill === 'farming' ? POOL_CP_FARM : POOL_CP; }
+  function poolCPText(skill) { return skill === 'intel' ? POOL_CP_INTEL : skill === 'hunting' ? POOL_CP_FISH : skill === 'farming' ? POOL_CP_FARM : POOL_CP; }
   // 梅沃爾精通經驗：[(已解鎖項目 × 總精通/最大總精通) + (項目精通等級 × 項目數/10)] × 動作秒數 × 0.5 × (1 + 加成)
   const mTotCache = {};
   function masteryTotals(skill) {
@@ -140,7 +141,7 @@
   }
   function addMastery(skill, id, timeSec) {
     const k = mKey(skill, id), T = masteryTotals(skill), ml = masteryLv(skill, id);
-    const x = (T.unlocked * T.tot / (T.n * MAX_LV) + ml * T.n / 10) * timeSec * 0.5 * (1 + (mod('masteryXP') + (poolCP(skill, 0) ? 5 : 0)) / 100);
+    const x = (T.unlocked * T.tot / (T.n * MAX_LV) + ml * T.n / 10) * timeSec * 0.5 * (1 + (mod('masteryXP') + (skill === 'intel' ? (poolCP(skill, 1) ? 3 : 0) : poolCP(skill, 0) ? 5 : 0)) / 100);
     const before = ml;
     S.mastery[k] = (S.mastery[k] || 0) + x;
     S.pool[skill] = Math.min(poolMax(skill), (S.pool[skill] || 0) + x * (skillLv(skill) >= 99 ? 0.5 : 0.25));
@@ -213,6 +214,8 @@
   function actInterval(a) {
     let t = a.time;
     const ml = masteryLv(a.skill, a.id);
+    // 梅沃爾盜竊：基礎 3 秒，對象精通 50 −0.2 秒、精通池 25% −0.2 秒，其餘為百分比縮減
+    if (a.skill === 'intel') { t -= (ml >= 50 ? 0.2 : 0) + (poolCP('intel', 1) ? 0.2 : 0); t *= 1 - Math.min(60, mod('int:intel')) / 100; return Math.max(0.5, t) * 1000; }
     let red = Math.min(9, Math.floor(ml / 10)) + mod('int:' + a.skill) + (poolCP(a.skill, 1) && a.skill !== 'hunting' ? 3 : 0);
     t *= 1 - Math.min(60, red) / 100;
     return Math.max(0.5, t) * 1000;
@@ -252,12 +255,15 @@
     let c = Math.max(0, 30 - masteryLv('cooking', a.id) * 0.6) * (1 - (mod('burn') + potVal('cook', 'cooking')) / 100);
     return Math.max(0, c) / 100;
   }
-  function stealthOf(a) { return 40 + skillLv('intel') * 1.5 + masteryLv('intel', a.id) * 0.6 + mod('stealth') + potVal('thief', 'intel'); }
+  // 梅沃爾隱匿值：技能等級 + 對象精通等級（精通 99 再 +75）+ 精通池 10% +30 / 95% +100 + 其他加成
+  function stealthOf(a) { const ml = masteryLv('intel', a.id); return skillLv('intel') + ml + (ml >= 99 ? 75 : 0) + (poolCP('intel', 0) ? 30 : 0) + (poolCP('intel', 3) ? 100 : 0) + mod('stealth') + potVal('thief', 'intel'); }
+  function areaUniqueChance() { return (poolCP('intel', 3) ? 3 : 1) / 500; }
+  function stealGold(a) { return 1 + masteryLv('intel', a.id) / 100 + (poolCP('intel', 2) ? 1 : 0) + mod('gold') / 100; }
   // 梅沃爾：min(1, (100+隱匿)/(100+察覺))，隱匿 ≥ 察覺即必定成功
   function stealChance(a) { return Math.min(1, (100 + stealthOf(a)) / (100 + a.per)); }
   // 梅沃爾：專屬物品機率 (100+隱匿)/(10000×察覺)；物品加倍 min(1, 隱匿/(4×察覺))，與其他雙倍來源相加
   function uniqueChance(a) { return (100 + stealthOf(a)) / (10000 * a.per); }
-  function stealDoubleChance(a) { return Math.min(1, stealthOf(a) / (4 * a.per) + doubleChance(a)); }
+  function stealDoubleChance(a) { return Math.min(1, stealthOf(a) / (4 * a.per) + (mod('dbl:intel') + mod('dbl:all')) / 100); }
   function canDo(a, quiet) {
     if (skillLv(a.skill) < a.lv) return false;
     if (a.gold && S.gold < a.gold) return false;
@@ -290,11 +296,13 @@
     if (sk === 'intel') {
       if (Math.random() > stealChance(a)) { S.stats.stuns++; S.action.stun = 3000; chargePot('intel'); return 'stun'; }
       S.stats.steals++;
-      add('GOLD', rnd(1, a.gold));
+      add('GOLD', Math.round(rnd(1, a.gold) * stealGold(a)));
       const mul = Math.random() < stealDoubleChance(a) ? 2 : 1;
       if (Math.random() < 0.75) { const id = a.loot[Math.floor(Math.random() * a.loot.length)]; if (!produce(id, (I[id].cat === 'seed' ? rnd(1, 3) : 1) * mul)) return 'full'; }
-      if (Math.random() < uniqueChance(a) && produce(a.unique, mul)) notify('op', '取得稀有情報：' + I[a.unique].name, I[a.unique].icon);
-      addXP(sk, a.xp); addMastery(sk, a.id, ivSec); rollToken(sk); chargePot('intel'); useSummonFor('intel'); rollPet(sk, ivSec * skillLv(sk) / 25e6);
+      if (a.unique && Math.random() < uniqueChance(a) && produce(a.unique, 1)) notify('op', '取得專屬掉落：' + I[a.unique].name, I[a.unique].icon);
+      const ar = R.INTEL_AREAS.find(x => x.id === a.area);
+      if (ar) for (const u of ar.uniques) if (Math.random() < areaUniqueChance() && produce(u, 1)) notify('op', '取得區域專屬掉落：' + I[u].name, I[u].icon);
+      addXP(sk, a.xp * (poolCP('intel', 0) ? 1.03 : 1)); addMastery(sk, a.id, ivSec); rollToken(sk); chargePot('intel'); useSummonFor('intel'); rollPet(sk, ivSec * skillLv(sk) / 25e6);
       S.stats.actions++;
       return 'ok';
     }
@@ -1095,6 +1103,8 @@
       add(id, -1); const pool = [...Object.values(R.LINES).map(l => l[1]), ...Object.values(R.LINES).map(l => l[2]), '30073', '30083', '30093', '30103'];
       const m = pool[Math.floor(Math.random() * pool.length)], n = rnd(1, 3); add(m, n);
       notify('drop', I[m].name + ' ×' + n, I[m].icon);
+    } else if (it.use === 'purse') {
+      add(id, -1); const g = rnd(it.goldR[0], it.goldR[1]); add('GOLD', g); notify('drop', '龍門幣 +' + g.toLocaleString(), 'assets/item/GOLD.png');
     } else if (it.use === 'unlockFish') unlockFish(id);
     else if (it.potion) usePotion(id);
     else if (it.prayer) bury(id, 1);
@@ -1215,7 +1225,7 @@
     XP_TABLE, MAX_LV, levelOf, skillLv, masteryLv, masteryXP, have, upg, mods, mod, bankMax, bankUsed,
     poolMax, poolPct, poolCP, POOL_CP, poolCPText, spendPool, fishRoll, fishAreaOpen,
     on: f => listeners.push(f), emit, notify,
-    findAct, actInterval, doubleChance, presChance, burnChance, stealChance, uniqueChance, stealDoubleChance, canDo, startSkill, stopAction, xpMult,
+    findAct, actInterval, doubleChance, presChance, burnChance, stealChance, uniqueChance, stealDoubleChance, areaUniqueChance, stealGold, stealthOf, canDo, startSkill, stopAction, xpMult,
     lightBonfire, bonfireOn, courseList, buildObstacle, destroyObstacle, tarotState, tarotCost, tarotUpgrade,
     plotUnlockCost, unlockPlot, plant, plotReady, harvest, harvestAll, makeCompost,
     startCombat, startDungeon, dungeonUnlocked, canFight, eat, playerHitChance, enemyHitChance, enemyMaxHit, playerMaxHit, recalc, triangle, combatType, combatLevel,

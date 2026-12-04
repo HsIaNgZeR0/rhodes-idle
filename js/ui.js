@@ -183,7 +183,12 @@
       body = `<div class="card"><b>無人機加速</b>${bf}<div class="row" style="margin-top:8px">${acts.map(a => `<button class="btn sm" data-act="bonfire" data-id="${a.id}" ${G.skillLv('power') < a.lv ? 'disabled' : ''}>${ic(a.fuel, null, 's')} ${I[a.fuel].name}×10（+${Math.round(a.boost * 100)}%）</button>`).join('')}</div></div>
         <div class="acts">${acts.map(a => actCard(a)).join('')}</div>`;
     } else if (k === 'intel') {
-      body = `<div class="acts">${acts.map(a => actCard(a, { extra: G.skillLv(k) >= a.lv ? `<div class="meta">成功率 <b class="${G.stealChance(a) > 0.8 ? 'ok' : ''}">${pct(G.stealChance(a))}</b>・物品加倍 ${pct(G.stealDoubleChance(a))}・稀有情報 ${(G.uniqueChance(a) * 100).toFixed(3)}%・龍門幣 1～${a.gold}・可能取得：</div><div class="ins">${a.loot.map(id => ic(id, null, 's')).join('')}</div>` : '' })).join('')}</div>`;
+      const auc = G.areaUniqueChance();
+      body = R.INTEL_AREAS.map(ar => {
+        const list = acts.filter(a => a.area === ar.id), open = G.skillLv(k) >= ar.lv;
+        return `<div class="sec-h">${ar.name}<small>Lv ${ar.lv}・區域專屬掉落（每件 ${(auc * 100).toFixed(1)}%）${ar.uniques.map(u => ic(u, null, 's')).join('')}</small></div>
+          <div class="acts">${list.map(a => actCard(a, { extra: G.skillLv(k) >= a.lv ? `<div class="meta">察覺 ${a.per}・隱匿 ${Math.round(G.stealthOf(a))}・成功率 <b class="${G.stealChance(a) > 0.8 ? 'ok' : ''}">${pct(G.stealChance(a))}</b>・物品加倍 ${pct(G.stealDoubleChance(a))}・龍門幣 1～${Math.round(a.gold * G.stealGold(a))}${a.unique ? `・專屬 ${(G.uniqueChance(a) * 100).toFixed(3)}%` : ''}</div><div class="ins">${a.loot.map(id => ic(id, null, 's')).join('')}${a.unique ? '<span class="dim small">｜專屬</span>' + ic(a.unique, null, 's') : ''}</div>` : '' })).join('')}</div>`;
+      }).join('') + `<div class="card small dim"><b>情報蒐集（比照梅沃爾盜竊）</b>：成功率 =（100＋隱匿）÷（100＋察覺）。隱匿 = 技能等級＋對象精通等級（精通 99 再 +75）＋加成。<br>精通每級龍門幣 +1%；精通 50 動作間隔 −0.2 秒。專屬掉落機率 =（100＋隱匿）÷（10000×察覺）；區域專屬掉落每件 1/500，精通池 95% 時 ×3。</div>`;
     } else if (k === 'workshop' || k === 'crafting' || k === 'pharmacy') {
       const cats = [...new Set(acts.map(a => a.cat))];
       body = tabsHtml(k, cats) + (k === 'crafting' ? '<div class="dim small" style="margin-bottom:8px">模組即裝備：在倉庫點選後可裝備，提供作戰數值。主武器（近衛／狙擊／術師模組）決定攻擊類型。</div>' : '') +

@@ -11,7 +11,7 @@
   const pct = v => (v * 100).toFixed(1).replace(/\.0$/, '') + '%';
   function ic(id, q, size) {
     const it = I[id]; if (!it) return '';
-    return `<span class="ic r${it.r} ${size || ''}${it.cat === 'seed' ? ' seed' : ''}" title="${esc(it.name)}"><img src="${it.icon}" alt="${esc(it.name)}" loading="lazy">${q != null ? `<span class="q">${fmt(q)}</span>` : ''}</span>`;
+    return `<span class="ic r${it.r} ${size || ''}${it.cat === 'seed' ? ' seed' : ''}" title="${esc(it.name)}"><img src="${it.icon}" alt="${esc(it.name)}" loading="lazy">${it.potion ? `<span class="tier">${['I', 'II', 'III'][it.tier]}</span>` : ''}${q != null ? `<span class="q">${fmt(q)}</span>` : ''}</span>`;
   }
   const stars = r => `<span class="stars r${r}">${'★'.repeat(r)}</span>`;
   const TYPE_NAME = { melee: '近戰', ranged: '遠程', magic: '法術' };

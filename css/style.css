@@ -232,7 +232,11 @@ select { min-height: 40px; background: #111215; color: var(--text); border: 1px 
 .aic { width: 48px; height: 48px; object-fit: contain; background: #111215; flex: none; }
 .big-ic { width: 72px; height: 72px; object-fit: contain; background: #111215; }
 .atkbar { background: var(--blue) !important; } .atkbar.e { background: #e0884b !important; }
-.ic.seed::after { content: "苗"; position: absolute; left: -2px; top: -2px; font-size: 9px; background: var(--green); color: #111; padding: 0 2px; }
+.ic.seed { box-shadow: inset 0 -3px 0 var(--green); }
+.ic.seed img { transform: scale(.74) translate(14%, 14%); }
+.ic.seed::after { content: "種苗"; position: absolute; left: -2px; top: -2px; font-size: 10px; line-height: 14px; background: var(--green); color: #111; padding: 0 3px; font-weight: bold; }
+.ic .tier { position: absolute; left: -2px; top: -2px; font-size: 10px; line-height: 14px; background: var(--acc, #ffcf3f); color: #111; padding: 0 3px; font-weight: bold; font-family: serif; }
+.ic.s .tier, .ic.s.seed::after { font-size: 8px; line-height: 11px; padding: 0 2px; }
 .ic.empty { background: #111215; border: 1px dashed var(--line2); }
 .plots { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 8px; margin-bottom: 6px; }
 .plot { background: var(--panel); border: 1px solid var(--line); padding: 8px; display: flex; flex-direction: column; gap: 6px; min-height: 96px; }

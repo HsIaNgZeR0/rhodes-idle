@@ -121,7 +121,7 @@
   const CROPS = [
     // [作物id, 名稱, 圖, 類別, 等級, 生長分鐘, 經驗, 種苗售價]
     ['crop1', '稻穀', 'avatar/trap_544_xb2fmr', 'allot', 1, 5, 8],
-    ['crop2', '亞麻', 'avatar/trap_547_xb2fmf2', 'allot', 15, 10, 16],
+    ['crop2', '亞麻', 'avatar/trap_545_xb2fmf', 'allot', 15, 10, 16],
     ['crop3', '閃亮果實', 'avatar/trap_173_slfrut', 'allot', 30, 15, 28],
     ['crop4', '奇異黑光果實', 'avatar/trap_174_smfrut', 'allot', 50, 20, 45],
     ['crop5', '好看的蘑菇', 'act12d6_token_mushroom', 'allot', 70, 25, 70],
@@ -134,11 +134,12 @@
     ['tree2', '自由的樹', 'enemy/enemy_10152_nstree', 'tree', 40, 180, 350],
     ['tree3', '巨蕈', 'avatar/trap_015_tree', 'tree', 65, 360, 800],
   ];
+  const SEED_IC = { crop1: 'avatar/trap_546_xb2fmr2', crop2: 'avatar/trap_547_xb2fmf2' }; // 官方幼苗圖
   const FARM = [];
   CROPS.forEach(([id, n, ic, type, lv, min, xp], i) => {
     const isTree = type === 'tree';
     if (!isTree) item(id, n, ic, Math.min(5, 1 + Math.floor(lv / 18)), 4 + Math.floor(lv / 3), type === 'herb' ? 'herb' : 'crop');
-    item('seed_' + id, n + '種苗', ic, Math.min(5, 1 + Math.floor(lv / 18)), 2 + Math.floor(lv / 4), 'seed', { seedOf: id });
+    item('seed_' + id, n + '種苗', SEED_IC[id] || ic, Math.min(5, 1 + Math.floor(lv / 18)), 2 + Math.floor(lv / 4), 'seed', { seedOf: id });
     const prod = isTree ? (id === 'tree1' ? ['3112', 12] : id === 'tree2' ? ['3113', 10] : ['3114', 8]) : [id, 1];
     FARM.push({ id, name: n, icon: I['seed_' + id].icon, type, lv, time: min * 60000, xp, seed: 'seed_' + id, seedQty: type === 'allot' ? 3 : type === 'herb' ? 2 : 1, prod });
   });
@@ -218,23 +219,23 @@
   // ═════ 技能 ═════
   const SK = {
     salvage: { name: '廢墟回收', icon: P('bskill/bskill_recycle_spd_cost1'), type: 'gather', desc: '在荒廢城區回收裝置、燃料與原料。偶爾會找到進貨通行證。' },
-    hunting: { name: '釣魚', icon: P('enemy/enemy_7066_xbpffr'), type: 'gather', desc: '在各地水域捕撈水棲生物。每次捕獲間隔在最短～最長之間隨機；可能釣到雜物或特殊收穫。' },
+    hunting: { name: '釣魚', icon: P('enemy/enemy_1016_diaman'), type: 'gather', desc: '在各地水域捕撈水棲生物。每次捕獲間隔在最短～最長之間隨機；可能釣到雜物或特殊收穫。' },
     power: { name: '發電站', icon: P('bskill/bskill_pow_spd1'), type: 'artisan', desc: '燃燒燃料發電。可點燃「無人機加速」提高所有基建技能經驗。' },
     cooking: { name: '宿舍炊事', icon: P('bskill/bskill_dorm_cook'), type: 'artisan', desc: '把漁獲與作物做成作戰時回復生命的料理。等級越高越不容易燒焦。' },
     mining: { name: '源石採掘', icon: P('bskill/bskill_man_originium1'), type: 'gather', desc: '採集源岩、源石碎片與各類礦物。偶爾挖到珍貴的源石結晶。' },
     workshop: { name: '加工站', icon: P('bskill/bskill_ws_p2'), type: 'artisan', desc: '依官方加工站配方把材料加工成高階材料與芯片。' },
     intel: { name: '情報蒐集', icon: P('bskill/bskill_meet_spd1'), type: 'thieving', desc: '向各地人物打聽情報、順手牽羊。失敗會被識破並暫停一段時間。' },
-    farming: { name: '苗圃種植', icon: P('avatar/trap_400_xbfarm'), type: 'farming', desc: '在苗圃種下種苗，經過一段時間後收成。與其他動作同時進行。' },
+    farming: { name: '苗圃種植', icon: P('avatar/trap_1514_lhpad'), type: 'farming', desc: '在苗圃種下種苗，經過一段時間後收成。與其他動作同時進行。' },
     crafting: { name: '模組工坊', icon: P('bskill/bskill_ws_device'), type: 'artisan', desc: '用材料與芯片打造各職業模組（裝備）。' },
     refining: { name: '源石精煉', icon: P('bskill/bskill_ws_Crystalline'), type: 'artisan', desc: '把源石碎片精煉成施放源石技藝用的術式結晶。' },
     pharmacy: { name: '醫療部藥劑', icon: P('skill/skcom_heal_up'), type: 'artisan', desc: '以藥草調配各種合劑，提供作戰與技能加成。' },
     training: { name: '戰術演習', icon: P('bskill/bskill_ctrl_train_spd1'), type: 'agility', desc: '建造演習關卡並反覆演練。已建造的關卡提供永久被動效果。' },
-    tarot: { name: '塔羅占卜', icon: P('item/tarot_4'), type: 'astrology', desc: '解讀塔羅牌陣，以流光之沙強化對應技能。' },
+    tarot: { name: '塔羅占卜', icon: P('bskill/bskill_meet_spd3'), type: 'astrology', desc: '解讀塔羅牌陣，以流光之沙強化對應技能。' },
     factory: { name: '製造站', icon: P('bskill/bskill_man_gold1'), type: 'artisan', desc: '生產赤金、作戰記錄、招聘許可與芯片助劑。' },
     trade: { name: '貿易站', icon: P('bskill/bskill_tra_spd1'), type: 'artisan', desc: '接下訂單，用赤金換取龍門幣。' },
     recruit: { name: '公開招募', icon: P('bskill/bskill_hire_spd1'), type: 'artisan', desc: '消耗招聘許可招募新幹員。' },
-    summon: { name: '召喚協議', icon: P('avatar/token_10002_kalts_mon3tr'), type: 'artisan', desc: '以憑證與材料簽訂召喚協議。裝備在兩個召喚欄位後，召喚物會協助作戰或基建工作，每次協助消耗 1 次協議並給予經驗。' },
-    town: { name: '城鎮建設', icon: P('avatar/trap_591_xb2orm'), type: 'township', desc: '在荒野建立生息演算據點。每 5 分鐘演算一次：居民生產資源、繳納稅金，並為羅德島提供永久加成。離線時照常演算。' },
+    summon: { name: '召喚協議', icon: P('skill/kalts_2'), type: 'artisan', desc: '以憑證與材料簽訂召喚協議。裝備在兩個召喚欄位後，召喚物會協助作戰或基建工作，每次協助消耗 1 次協議並給予經驗。' },
+    town: { name: '城鎮建設', icon: P('avatar/trap_592_xb2orm2'), type: 'township', desc: '在荒野建立生息演算據點。每 5 分鐘演算一次：居民生產資源、繳納稅金，並為羅德島提供永久加成。離線時照常演算。' },
     attack: { name: '攻擊', icon: P('skill/skcom_powerstrike'), type: 'combat', desc: '提高近戰命中率，並決定可裝備的武器。' },
     strength: { name: '強度', icon: P('skill/skcom_atk_up'), type: 'combat', desc: '提高近戰最大傷害。' },
     defence: { name: '防禦', icon: P('skill/skcom_def_up'), type: 'combat', desc: '提高閃避，並決定可裝備的護具。' },
@@ -242,7 +243,7 @@
     ranged: { name: '狙擊', icon: P('skill/aprl_1'), type: 'combat', desc: '遠程攻擊的命中與傷害。' },
     arts: { name: '源石技藝', icon: P('skill/skcom_magic_rage'), type: 'combat', desc: '施放源石技藝，需要消耗術式結晶。' },
     command: { name: '指揮', icon: P('skill/skcom_charge_cost'), type: 'combat', desc: '收容識別物取得指揮點數，作戰時啟用戰術。' },
-    bounty: { name: '懸賞', icon: P('item/act5d1_point_conbounty'), type: 'combat', desc: '接取懸賞令獵殺指定敵人，獲得合約賞金，並開放懸賞區域。' },
+    bounty: { name: '懸賞', icon: P('item/1stact'), type: 'combat', desc: '接取懸賞令獵殺指定敵人，獲得合約賞金，並開放懸賞區域。' },
   };
   const NONCOMBAT = Object.keys(SK).filter(k => SK[k].type !== 'combat');
   const GATHER = ['salvage', 'hunting', 'mining'];
@@ -511,13 +512,13 @@
 
   // ═════ 商店 ═════
   const SHOP = [
-    { id: 'drill', group: '工具', name: '源石鑽頭', desc: '源石採掘間隔 −5%（每級）', icon: P('bskill/bskill_man_originium1'), costs: [3000, 20000, 90000, 350000, 1200000], req: ['mining', [1, 10, 30, 50, 70]] },
-    { id: 'hook', group: '工具', name: '回收鉤爪', desc: '廢墟回收間隔 −5%（每級）', icon: P('bskill/bskill_recycle_spd_cost1'), costs: [3000, 20000, 90000, 350000, 1200000], req: ['salvage', [1, 10, 30, 50, 70]] },
+    { id: 'drill', group: '工具', name: '源石鑽頭', desc: '源石採掘間隔 −5%（每級）', icon: P('bskill/bskill_man_limit_cost5'), costs: [3000, 20000, 90000, 350000, 1200000], req: ['mining', [1, 10, 30, 50, 70]] },
+    { id: 'hook', group: '工具', name: '回收鉤爪', desc: '廢墟回收間隔 −5%（每級）', icon: P('bskill/bskill_recycle_spd_cost4'), costs: [3000, 20000, 90000, 350000, 1200000], req: ['salvage', [1, 10, 30, 50, 70]] },
     { id: 'trap', group: '工具', name: '蟹籠', desc: '釣魚捕獲間隔 −5%（每級；第 7 級 −10%，合計 −40%）', icon: P('avatar/trap_555_xb2cbp'), costs: [100, 1000, 5000, 20000, 75000, 300000, 2000000], req: ['hunting', [1, 10, 20, 35, 50, 60, 80]] },
-    { id: 'kitchen', group: '工具', name: '宿舍廚具', desc: '炊事燒焦 −10%、雙倍 +5%（每級）', icon: P('bskill/bskill_dorm_cook'), costs: [5000, 40000, 200000], req: ['cooking', [1, 25, 50]] },
-    { id: 'workshopLv', group: '工具', name: '加工站升級', desc: '加工時材料保留 +4%（每級）', icon: P('bskill/bskill_ws_p2'), costs: [8000, 60000, 300000], req: ['workshop', [1, 25, 50]] },
-    { id: 'factoryLv', group: '工具', name: '製造站升級', desc: '製造間隔 −8%（每級）', icon: P('bskill/bskill_man_gold1'), costs: [8000, 60000, 300000], req: ['factory', [1, 25, 50]] },
-    { id: 'tradeLv', group: '工具', name: '貿易站升級', desc: '訂單龍門幣 +8%（每級）', icon: P('bskill/bskill_tra_spd1'), costs: [8000, 60000, 300000], req: ['trade', [1, 25, 50]] },
+    { id: 'kitchen', group: '工具', name: '宿舍廚具', desc: '炊事燒焦 −10%、雙倍 +5%（每級）', icon: P('bskill/bskill_dorm_senshi'), costs: [5000, 40000, 200000], req: ['cooking', [1, 25, 50]] },
+    { id: 'workshopLv', group: '工具', name: '加工站升級', desc: '加工時材料保留 +4%（每級）', icon: P('bskill/bskill_ws_evolve1'), costs: [8000, 60000, 300000], req: ['workshop', [1, 25, 50]] },
+    { id: 'factoryLv', group: '工具', name: '製造站升級', desc: '製造間隔 −8%（每級）', icon: P('bskill/bskill_man_spd1'), costs: [8000, 60000, 300000], req: ['factory', [1, 25, 50]] },
+    { id: 'tradeLv', group: '工具', name: '貿易站升級', desc: '訂單龍門幣 +8%（每級）', icon: P('bskill/bskill_tra_long1'), costs: [8000, 60000, 300000], req: ['trade', [1, 25, 50]] },
     { id: 'bank', group: '一般', name: '倉庫擴充', desc: '倉庫格數 +8（每級）', icon: P('bskill/bskill_man_spd_limit1'), costs: Array.from({ length: 30 }, (_, i) => Math.round(2000 * Math.pow(1.35, i) / 100) * 100), req: null },
     { id: 'autoEat', group: '一般', name: '自動進食', desc: '自動進食門檻提高：30% → 45% → 60%', icon: P('skill/sensi_1'), costs: [50000, 400000], req: null },
     { id: 'autoLoot', group: '一般', name: '自動拾取', desc: '戰利品直接存入倉庫，不需手動拾取', icon: P('bskill/bskill_man_limit_cost1'), costs: [80000], req: null },
@@ -529,7 +530,7 @@
     { id: 'seed_crop1', price: 30 }, { id: 'seed_herb1', price: 60 }, { id: 'seed_tree1', price: 600 }, { id: 'bone1', price: 30 },
   ];
   const BOUNTY_SHOP = [
-    { id: 'autoTask', name: '懸賞自動續約', desc: '完成懸賞後自動接取同難度新任務', icon: P('item/act5d1_point_conbounty'), price: 1000, once: true },
+    { id: 'autoTask', name: '懸賞自動續約', desc: '完成懸賞後自動接取同難度新任務', icon: P('bskill/bskill_tra_spd_limit1'), price: 1000, once: true },
     { id: '7003', name: '尋訪憑證', price: 600, item: true },
     { id: '32001', name: '芯片助劑', price: 150, item: true },
     { id: '4002', name: '至純源石', price: 800, item: true },
@@ -599,7 +600,7 @@
     // id, 名稱, 圖, 城鎮等級, 上限, 需要人手, 每次演算產出, 效果, 對羅德島的永久加成（每座）, 基本造價
     { id: 'dorm', name: '基地建築', ic: 'trap_591_xb2orm', lv: 1, max: 30, w: 0, fx: { house: 8 }, cost: { build: 30, stone: 15, gold: 500 } },
     { id: 'bench', name: '簡約長椅', ic: 'trap_612_xb2obch', lv: 1, max: 10, w: 0, fx: { happy: 2 }, cost: { build: 20, gold: 300 } },
-    { id: 'farm', name: '稻谷種植槽', ic: 'trap_544_xb2fmr', lv: 1, max: 25, w: 2, prod: { food: 10 }, cost: { build: 25, gold: 400 } },
+    { id: 'farm', name: '便攜式種植槽', ic: 'trap_400_xbfarm', lv: 1, max: 25, w: 2, prod: { food: 10 }, cost: { build: 25, gold: 400 } },
     { id: 'wood', name: '木料加工廠', ic: 'trap_567_xb2chm2', lv: 1, max: 25, w: 2, prod: { build: 8 }, cost: { stone: 20, gold: 400 } },
     { id: 'quarry', name: '石料加工廠', ic: 'trap_566_xb2chm', lv: 5, max: 25, w: 2, prod: { stone: 6 }, cost: { build: 30, gold: 600 } },
     { id: 'fountain', name: '澄澈清泉', ic: 'trap_610_xb2ofnt', lv: 8, max: 10, w: 0, fx: { happy: 4 }, cost: { stone: 40, build: 20, gold: 1500 } },
@@ -622,7 +623,7 @@
   const TOWN_TRADE = [['food', 25, 'food1', 1], ['build', 40, '3112', 5], ['stone', 30, '30012', 10], ['metal', 30, '30042', 15], ['med', 25, 'herb3', 25], ['metal', 120, '3003', 30], ['food', 150, 'food6', 40]];
   const TOWN_TASKS = [
     { id: 't1', kind: 'pop', n: 10, txt: '人口達到 10', reward: { gold: 2000, items: [['7001', 1]] } },
-    { id: 't2', kind: 'b', key: 'farm', n: 3, txt: '擁有 3 座稻谷種植槽', reward: { orundum: 50 } },
+    { id: 't2', kind: 'b', key: 'farm', n: 3, txt: '擁有 3 座便攜式種植槽', reward: { orundum: 50 } },
     { id: 't3', kind: 'pop', n: 25, txt: '人口達到 25', reward: { orundum: 100, items: [['sh1', 20]] } },
     { id: 't4', kind: 'happy', n: 20, txt: '幸福度達到 20%', reward: { gold: 8000 } },
     { id: 't5', kind: 'b', key: 'quarry', n: 5, txt: '擁有 5 座石料加工廠', reward: { items: [['sh2', 10]] } },

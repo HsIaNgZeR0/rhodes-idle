@@ -213,6 +213,53 @@
     item('g_' + CLS[k].key + t, nm, 'equip/uniequip_002_' + img, t, [0, 30, 150, 600, 2400, 9000, 30000][t], 'gear',
       { gear: Object.assign(g, { tier: t, req: EQUIP_REQ[t], cls: k }), desc: CLS[k].name + '模組・第 ' + t + ' 階（原型：' + op + '的模組）' });
   }
+  // 梅沃爾 14 欄：主武器＋5 件護具（本作為 5 種模組）＋掛墜、飾品、手套、彈藥、斗篷、消耗品＋2 個召喚欄（召喚頁）
+  Object.assign(GEAR_SLOTS, { amulet: '掛墜', ring: '飾品', gloves: '手套', quiver: '彈藥', cape: '斗篷', consumable: '消耗品' });
+  // 技能斗篷（梅沃爾 Skillcape：技能 99 級，商店 1,000,000）——效果比照原作對應技能
+  const CAPE_FX = {
+    salvage: ['動作間隔 −15%', { 'int:salvage': 15 }], hunting: ['漁獲數量 ×2', { 'mul:hunting': 1 }], power: ['所有技能經驗 +5%', { xpAll: 5 }],
+    cooking: ['炊事必定成功、動作間隔 −15%', { cookSucc: 100, 'int:cooking': 15 }], mining: ['每次採掘額外 +1（不受雙倍影響）', { 'plus:mining': 1 }],
+    workshop: ['材料保留 +15%', { 'pres:workshop': 15 }], intel: ['動作間隔 −0.5 秒、龍門幣 +100%、隱匿值 +150', { 'intSec:intel': 0.5, 'gold:intel': 100, stealth: 150 }],
+    farming: ['收成數量 +25%', { farmYield: 25 }], crafting: ['動作間隔 −0.5 秒', { 'intSec:crafting': 0.5 }],
+    refining: ['雙倍機率 +15%、每次額外 +5 個結晶', { 'dbl:refining': 15, 'plus:refining': 5 }], pharmacy: ['合劑產量 ×2', { 'mul:pharmacy': 1 }],
+    training: ['演習關卡建造費用 −20%', { trainCost: 20 }], tarot: ['流光之沙 +1', { 'plus:tarot': 1 }], factory: ['動作間隔 −15%', { 'int:factory': 15 }],
+    trade: ['雙倍機率 +15%', { 'dbl:trade': 15 }], recruit: ['動作間隔 −15%', { 'int:recruit': 15 }], summon: ['材料保留 +20%、協議數量 +10', { 'pres:summon': 20, 'plus:summon': 10 }],
+    town: ['建築費用 −15%', { townCost: 15 }], attack: ['命中加成 +40', {}, { acc: 40 }], strength: ['近戰力量加成 +20', {}, { str: 20 }],
+    defence: ['防禦加成 +80', {}, { def: 80 }], hitpoints: ['每次回復額外 +10 生命', { regenFlat: 10 }], ranged: ['彈藥保留 +50%', { ammoPres: 50 }],
+    arts: ['術式結晶保留 +30%（本作沒有減免結晶的法杖，改為保留）', { runePres: 30 }], command: ['戰術點數消耗 −50%', { prayCost: 50 }], bounty: ['對懸賞目標傷害 +5%', { slayerDmg: 5 }],
+  };
+  const CAPES = [];
+  for (const k in CAPE_FX) {
+    const [txt, m, st] = CAPE_FX[k];
+    item('cape_' + k, '專精斗篷・' + '{SK}', 'equip/uniequip_003_mostma', 6, 50000, 'gear', { capeOf: k, gear: Object.assign({ slot: 'cape', tier: 6, req: 99, skill: k, mods: m }, st || {}), desc: txt });
+    CAPES.push({ id: 'cape_' + k, skill: k, price: 1000000 });
+  }
+  item('cape_max', '全能專精斗篷', 'equip/uniequip_003_mostma', 6, 500000, 'gear', { capeMax: true, gear: { slot: 'cape', tier: 6, req: 99, skill: 'all', acc: 40, str: 20, def: 80, mods: {} }, desc: '具備所有技能斗篷的效果。需要所有技能 99 級。' });
+  item('cape_comp', '完成度勳章', 'item/itempack_gold_1', 6, 1000000, 'gear', { capeMax: true, gear: { slot: 'cape', tier: 6, req: 0, skill: 'all', acc: 40, str: 20, def: 80, dr: 5, mods: { poolCap: 25 } }, desc: '具備所有技能斗篷的效果，另外精通池上限 +25%、傷害減免 +5%。需要完成度 100%。' });
+  CAPES.push({ id: 'cape_max', skill: 'all', price: 23000000 }, { id: 'cape_comp', skill: 'comp', price: 200000000 });
+  // 技能手套（梅沃爾：購買一次得到 500 次使用；裝備時進行對應技能才消耗）
+  const GLOVES = [
+    ['gl_cook', '炊事手套', 'uniequip_002_sensi', 'cooking', 50000, '炊事成功率 +10%', { cookSucc: 10 }],
+    ['gl_mine', '採掘手套', 'uniequip_002_humus', 'mining', 75000, '採掘產量 ×2', { 'mul:mining': 1 }],
+    ['gl_ws', '加工手套', 'uniequip_002_robrta', 'workshop', 100000, '加工站經驗 +60%', { 'xp:workshop': 60 }],
+    ['gl_intel', '情報手套', 'uniequip_002_chilc', 'intel', 100000, '情報蒐集隱匿值 +75', { stealth: 75 }],
+    ['gl_gem', '礦石分揀手套', 'uniequip_002_rope', 'mining', 500000, '每次採掘必定額外獲得一個隨機礦石結晶', { gemAll: 1 }],
+  ];
+  GLOVES.forEach(([id, n, ic, sk, price, txt, m]) => item(id, n, 'equip/' + ic, 5, 0, 'gear', { glove: sk, gear: { slot: 'gloves', tier: 5, req: 1, skill: sk, mods: m }, desc: txt + '（需有剩餘次數；進行「{SK}」時每次消耗 1 次）。商店每次購買 +500 次。' }));
+  // 掛墜／飾品（梅沃爾由工藝製作首飾；本作在模組工坊製作）
+  const JEWELRY = [
+    ['jw_a1', '魔方掛墜', 'uniequip_002_kafka', 'amulet', 15, { acc: 15, str: 5, rstr: 5 }, [['30052', 4], ['30012', 4]], 2000],
+    ['jw_r1', '香薰耳墜', 'uniequip_002_melnte', 'ring', 25, { regen: 30, hp: 30 }, [['30022', 4], ['30032', 3]], 4000],
+    ['jw_a2', '淡金墜飾', 'uniequip_003_glady', 'amulet', 40, { def: 25, dr: 2 }, [['30043', 3], ['30013', 3], ['30115', 1]], 12000],
+    ['jw_r2', '結晶胸花', 'uniequip_002_hbisc2', 'ring', 55, { acc: 25, mdmg: 8 }, [['30053', 3], ['30125', 1], ['rn4', 30]], 25000],
+    ['jw_r3', '三面的金幣', 'uniequip_002_thorn2', 'ring', 70, { mods: { gold: 15 } }, [['30063', 3], ['30135', 1], ['4002', 1]], 60000],
+    ['jw_a3', '護身符', 'uniequip_003_hsguma', 'amulet', 85, { acc: 30, str: 12, rstr: 12, mdmg: 6, def: 20 }, [['30014', 3], ['30044', 2], ['30135', 2], ['4002', 1]], 150000],
+  ];
+  const JW_TXT = { acc: '命中', str: '近戰力量', rstr: '遠程力量', mdmg: '技藝傷害 %', def: '防禦', dr: '傷害減免 %', hp: '生命', regen: '回復 %' };
+  JEWELRY.forEach(([id, n, ic, slot, lv, st, inp, gold]) => {
+    const txt = Object.keys(st).filter(k => k !== 'mods').map(k => JW_TXT[k] + ' +' + st[k]).concat(st.mods ? ['作戰龍門幣 +' + st.mods.gold + '%'] : []).join('、');
+    item(id, n, 'equip/' + ic, Math.min(6, 2 + Math.floor(lv / 20)), Math.round(gold / 3), 'gear', { gear: Object.assign({ slot, tier: 3, req: 1, skill: 'attack' }, st), desc: GEAR_SLOTS[slot] + '：' + txt });
+  });
   // 塔羅
   const TAROT_NAMES = ['節制', '倒吊人', '隱者', '星', '教宗', '力量', '魔術師', '戰車'];
 
@@ -317,6 +364,7 @@
     if (k === 'CASTER') inp.push(['rn' + t, 20]);
     act('crafting', { id: 'g_' + CLS[k].key + t, lv: CRAFT_REQ[t], time: [3, 4, 5, 6, 8, 10][t - 1], xp: [15, 40, 90, 180, 400, 900][t - 1], out: ['g_' + CLS[k].key + t, 1], in: inp, gold: [100, 500, 2000, 8000, 30000, 100000][t - 1], cat: CLS[k].name });
   }
+  JEWELRY.forEach(([id, , , , lv, , inp, gold]) => act('crafting', { id, lv, time: 4, xp: Math.round(10 + lv * lv / 8), out: [id, 1], in: inp, gold, cat: '首飾' }));
   // 源石精煉（符文）
   RUNES.forEach(([id], i) => act('refining', { lv: [1, 5, 15, 30, 50, 70][i], time: 2.5, xp: [5, 7, 10, 15, 22, 32][i], out: [id, 1], in: [['3141', 1]], multi: true }));
   // 醫療部藥劑（草藥學）
@@ -664,9 +712,10 @@
     { id: 'char_4080_lin', name: '林', src: 'town', mods: { townTax: 10 }, icon: P('avatar/char_4080_lin') });
 
   // 精通代幣（梅沃爾 Mastery Token）：每個有精通的技能一種，使用後精通池 +0.1% 上限
+  for (const id in I) if (I[id].name.includes('{SK}') || (I[id].desc || '').includes('{SK}')) { const k = I[id].capeOf || I[id].glove; I[id].name = I[id].name.replace('{SK}', SK[k].name); I[id].desc = I[id].desc.replace('{SK}', SK[k].name); }
   ['farming', ...Object.keys(A)].forEach(k => { if (SK[k] && !I['mtok_' + k]) item('mtok_' + k, SK[k].name + '精通代幣', 'MTL_SKILL2', 3, 0, 'misc', { mtok: k, use: 'mtok', desc: '使用後「' + SK[k].name + '」精通池增加上限的 0.1%。' }); });
   BOUNTY_SHOP.push({ id: 'autoFight', name: '自動懸賞作戰', desc: '自動接取的新懸賞會直接切換為作戰目標（地城中不會切換；可在懸賞頁關閉）', icon: P('item/1stact'), price: 3000, once: true });
   window.RI = { I, SK, A, E, AREAS, CLS, CLASS_PASSIVE, ELITE_GOLD, SHOP, BUY, CATS, LINES, NONCOMBAT, GATHER, ARTISAN_PRES, GEMS, HUNT_AREAS, FISH_SPECIAL, FISH_JUNK,
-    FARM, PLOTS, INTEL_AREAS, POT, POTIONS, GEAR_SLOTS, OBSTACLES, SPELLS, TACTICS, DUNGEONS, PETS, BOUNTY_SHOP, SLAYER_TIERS, TAROT_UNIQUE,
+    FARM, PLOTS, INTEL_AREAS, CAPES, GLOVES, POT, POTIONS, GEAR_SLOTS, OBSTACLES, SPELLS, TACTICS, DUNGEONS, PETS, BOUNTY_SHOP, SLAYER_TIERS, TAROT_UNIQUE,
     FAM, SYNERGY, TOWN_RES, TOWN_B, TOWN_DONATE, TOWN_TRADE, TOWN_TASKS };
 })();

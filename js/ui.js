@@ -11,7 +11,7 @@
   const pct = v => (v * 100).toFixed(1).replace(/\.0$/, '') + '%';
   function ic(id, q, size) {
     const it = I[id]; if (!it) return '';
-    return `<span class="ic r${it.r} ${size || ''}${it.cat === 'seed' ? ' seed' : ''}" title="${esc(it.name)}"><img src="${it.icon}" alt="${esc(it.name)}" loading="lazy">${it.mtok ? `<img class="ovl" src="${SK[it.mtok].icon}" alt="">` : ''}${it.potion ? `<span class="tier">${['I', 'II', 'III'][it.tier]}</span>` : ''}${q != null ? `<span class="q">${fmt(q)}</span>` : ''}</span>`;
+    return `<span class="ic r${it.r} ${size || ''}${it.cat === 'seed' ? ' seed' : ''}" title="${esc(it.name)}"><img src="${it.icon}" alt="${esc(it.name)}" loading="lazy">${it.mtok || it.capeOf ? `<img class="ovl" src="${SK[it.mtok || it.capeOf].icon}" alt="">` : ''}${it.potion ? `<span class="tier">${['I', 'II', 'III'][it.tier]}</span>` : ''}${q != null ? `<span class="q">${fmt(q)}</span>` : ''}</span>`;
   }
   const stars = r => `<span class="stars r${r}">${'★'.repeat(r)}</span>`;
   const TYPE_NAME = { melee: '近戰', ranged: '遠程', magic: '法術' };
@@ -206,7 +206,10 @@
     const p = [];
     if (g.acc) p.push('命中 +' + g.acc); if (g.str) p.push('近戰強度 +' + g.str); if (g.rstr) p.push('遠程強度 +' + g.rstr); if (g.mdmg) p.push('技藝傷害 +' + g.mdmg + '%');
     if (g.def) p.push('防禦 +' + g.def); if (g.dr) p.push('減傷 +' + g.dr); if (g.hp) p.push('生命 +' + g.hp); if (g.regen) p.push('回復 +' + g.regen + '%'); if (g.spd) p.push('攻速 +' + g.spd + '%');
-    return `${GEAR_SLOTS[g.slot]}${g.style ? '・' + TYPE_NAME[g.style] : ''}・需${SK[g.skill].name} ${g.req}・${p.join('、')}`;
+    const it = I[id], req = g.skill === 'all' ? (g.req ? '需所有技能 99' : '需完成度 100%') : '需' + SK[g.skill].name + ' ' + g.req;
+    if (it.capeOf || it.capeMax || it.glove || (g.mods && it.desc)) p.push(it.desc.replace(/（需有剩餘次數.*$/, ''));
+    if (it.glove) p.push('剩餘 ' + fmt(G.S.gloves[id] || 0) + ' 次');
+    return `${GEAR_SLOTS[g.slot]}${g.style ? '・' + TYPE_NAME[g.style] : ''}・${req}・${p.join('、')}`;
   }
 
   // 召喚協議
@@ -307,7 +310,7 @@
   }
   // 演習
   function renderTraining() {
-    const S = G.S, lv = G.skillLv('training');
+    const S = G.S, lv = G.skillLv('training'), cm = 1 - G.mod('trainCost') / 100;
     let html = `<div class="card"><div class="row" style="justify-content:space-between"><div><b>演習路線</b><div class="dim small">依序演練已建造的關卡；建造後的被動效果永久生效（不需在演習中）。</div></div>
       <button class="btn pri" data-act="train">${S.action && S.action.skill === 'training' ? '停止演習' : '開始演習'}</button></div></div><div class="obst">`;
     OBSTACLES.forEach((pair, slot) => {
@@ -315,7 +318,7 @@
       html += `<div class="oslot ${lv < lockLv ? 'lock' : ''}"><div class="sh">第 ${slot + 1} 關 <small>${lv < lockLv ? '需要 Lv ' + lockLv : built ? '已建造' : '未建造'}</small></div>
         ${pair.map(ob => `<div class="ob ${built === ob.id ? 'on' : ''}"><img src="${ob.icon}" alt=""><div class="info"><b>${ob.name}</b>
           <div class="small dim">${ob.time} 秒・${ob.xp} XP・${ob.gold} 龍門幣</div><div class="small acc">${modText(ob.mods)}</div>
-          ${built === ob.id ? `<button class="btn sm red" data-act="destroy" data-slot="${slot}">拆除</button>` : `<div class="ins">${ob.cost.map(([m, n]) => `<span class="req ${G.have(m) >= n ? '' : 'bad'}">${ic(m, null, 's')}${n}</span>`).join('')}<span class="req ${S.gold >= ob.buildGold ? '' : 'bad'}"><img src="assets/item/GOLD.png" style="width:22px;height:22px" alt="">${fmt(ob.buildGold)}</span></div>
+          ${built === ob.id ? `<button class="btn sm red" data-act="destroy" data-slot="${slot}">拆除</button>` : `<div class="ins">${ob.cost.map(([m, n0]) => { const n = Math.ceil(n0 * cm); return `<span class="req ${G.have(m) >= n ? '' : 'bad'}">${ic(m, null, 's')}${n}</span>`; }).join('')}<span class="req ${S.gold >= Math.ceil(ob.buildGold * cm) ? '' : 'bad'}"><img src="assets/item/GOLD.png" style="width:22px;height:22px" alt="">${fmt(Math.ceil(ob.buildGold * cm))}</span></div>
           <button class="btn sm" data-act="build" data-id="${ob.id}" ${lv < lockLv ? 'disabled' : ''}>${built ? '改建' : '建造'}</button>`}</div></div>`).join('')}</div>`;
     });
     return html + '</div>';
@@ -412,7 +415,7 @@
     const list = Object.keys(S.bank).filter(id => I[id].gear && I[id].gear.slot === slot).sort((a, b) => I[b].gear.tier - I[a].gear.tier);
     openModal(`<h2>${GEAR_SLOTS[slot]}</h2>
       ${S.equip[slot] ? `<div class="card">目前：${ic(S.equip[slot])} ${I[S.equip[slot]].name}<div class="small dim">${gearLine(S.equip[slot])}</div><button class="btn sm" data-act="unequip" data-slot="${slot}">卸下</button></div>` : ''}
-      ${list.length ? list.map(id => `<div class="row card">${ic(id, G.have(id))}<div style="flex:1;min-width:0"><b>${I[id].name}</b><div class="small dim">${gearLine(id)}</div></div><button class="btn sm pri" data-act="equip" data-id="${id}">裝備</button></div>`).join('') : '<div class="dim">倉庫中沒有此欄位的模組。可在「模組工坊」打造。</div>'}
+      ${list.length ? list.map(id => `<div class="row card">${ic(id, G.have(id))}<div style="flex:1;min-width:0"><b>${I[id].name}</b><div class="small dim">${gearLine(id)}</div></div><button class="btn sm pri" data-act="equip" data-id="${id}">裝備</button></div>`).join('') : '<div class="dim">倉庫中沒有此欄位的裝備。' + ({ cape: '技能斗篷可在商店購買（技能 99 級）。', gloves: '技能手套可在商店購買。', amulet: '可在「模組工坊」的「首飾」製作。', ring: '可在「模組工坊」的「首飾」製作。', quiver: '彈藥即將推出。', consumable: '消耗品即將推出。' }[slot] || '可在「模組工坊」打造。') + '</div>'}
       <button class="btn" data-act="close">關閉</button>`);
   }
 
@@ -508,6 +511,12 @@
           ${c == null ? '<span class="ok small">已滿級</span>' : `<button class="btn sm" data-act="buyUp" data-id="${u.id}" ${S.gold < c || !ok ? 'disabled' : ''}>${fmt(c)}</button>`}</div>`;
       }).join('')}</div>`;
     });
+    // 技能斗篷（梅沃爾：技能 99 級，1,000,000）
+    const capeOk = c => c.skill === 'all' ? Object.keys(SK).every(k => G.skillLv(k) >= 99) : c.skill === 'comp' ? G.completion().total >= 1 : G.skillLv(c.skill) >= 99;
+    html += `<div class="sec-h">技能斗篷 <small>技能達 99 級後可購買，裝備在「斗篷」欄</small></div><div class="shop">${R.CAPES.map(c => `<div class="it">${ic(c.id)}<div class="info"><b>${I[c.id].name}</b><div class="d">${I[c.id].desc}</div>${capeOk(c) ? '' : `<div class="small bad">${c.skill === 'all' ? '需要所有技能 99 級' : c.skill === 'comp' ? '需要完成度 100%' : '需要' + SK[c.skill].name + ' Lv 99'}</div>`}</div>
+      <button class="btn sm" data-act="buyCape" data-id="${c.id}" ${S.gold < c.price || !capeOk(c) ? 'disabled' : ''}>${fmt(c.price)}</button></div>`).join('')}</div>`;
+    html += `<div class="sec-h">技能手套 <small>每次購買 +500 次使用・裝備在「手套」欄，進行對應技能時消耗</small></div><div class="shop">${R.GLOVES.map(g => `<div class="it">${ic(g[0])}<div class="info"><b>${I[g[0]].name}</b><div class="d">${g[5]}・剩餘 ${fmt(S.gloves[g[0]] || 0)} 次</div></div>
+      <button class="btn sm" data-act="buyGlove" data-id="${g[0]}" ${S.gold < g[4] ? 'disabled' : ''}>${fmt(g[4])}</button></div>`).join('')}</div>`;
     html += `<div class="sec-h">物資</div><div class="shop">${BUY.map(b => `<div class="it">${ic(b.id)}<div class="info"><b>${I[b.id].name}</b><div class="d">單價 ${fmt(b.price)}・持有 <span data-have="${b.id}">${fmt(G.have(b.id))}</span></div></div>
       <div class="row"><button class="btn sm" data-act="buy" data-id="${b.id}" data-n="1">×1</button><button class="btn sm" data-act="buy" data-id="${b.id}" data-n="10">×10</button></div></div>`).join('')}</div>`;
     return html;
@@ -778,6 +787,8 @@
       case 'use': G.useItem(d.id); if (G.have(d.id) > 0 && !I[d.id].potion) itemModal(d.id); else closeModal(); break;
       case 'setFood': G.setFood(d.id); toast('lv', '已設為作戰料理：' + I[d.id].name, I[d.id].icon); break;
       case 'buyUp': G.buyUpgrade(d.id); break;
+      case 'buyCape': G.buyCape(d.id); break;
+      case 'buyGlove': G.buyGlove(d.id); break;
       case 'buy': G.buyItem(d.id, +d.n); break;
       case 'op': opModal(d.id); return;
       case 'lvup': G.levelUp(d.id, +d.n); opModal(d.id); break;

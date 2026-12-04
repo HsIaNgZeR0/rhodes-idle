@@ -8,7 +8,7 @@
     I[id] = Object.assign({ id, name, icon: icon.includes('/') ? P(icon) : P('item/' + icon), r, sell, cat }, extra || {});
     return I[id];
   }
-  const CATS = { mat: '基礎材料', chip: '芯片', raw: '狩獵所得', food: '料理', fuel: '燃料', rune: '術式結晶', gear: '模組', potion: '合劑', summon: '召喚協議', seed: '種苗', crop: '作物', herb: '藥草', bone: '識別物', exp: '作戰記錄', loot: '情報收藏', misc: '其他' };
+  const CATS = { mat: '基礎材料', chip: '芯片', raw: '漁獲', food: '料理', fuel: '燃料', rune: '術式結晶', gear: '模組', potion: '合劑', summon: '召喚協議', seed: '種苗', crop: '作物', herb: '藥草', bone: '識別物', exp: '作戰記錄', loot: '情報收藏', misc: '其他' };
 
   // ═════ 材料 ═════
   const LINES = { G: ['30011', '30012', '30013', '30014'], BOSS: ['30061', '30062', '30063', '30064'], RUSH: ['30031', '30032', '30033', '30034'], STRG: ['30021', '30022', '30023', '30024'], IRON: ['30041', '30042', '30043', '30044'], KETONE: ['30051', '30052', '30053', '30054'] };
@@ -62,14 +62,44 @@
   const RUNES = [['rn1', '晶化源石', 'act38d1_token_coin', 1], ['rn2', '暗淡的源石', 'main16_fadeoriginium', 2], ['rn3', '晶體元件', 'MTL_SL_OC3', 3], ['rn4', '晶體電路', 'MTL_SL_OC4', 4], ['rn5', '晶體電子單元', 'MTL_SL_OEU', 5], ['rn6', '燒結核凝晶', 'MTL_SL_SHJ', 5]];
   RUNES.forEach(([id, n, ic, r], i) => item(id, n, ic, r, [2, 4, 8, 15, 30, 60][i], 'rune', { desc: '施放源石技藝所需的術式結晶。' }));
 
-  // ═════ 狩獵（生息演算的野獸）═════
-  const BEASTS = [
-    ['raw1', '鼷獸肉', 'enemy_7016_shushu', '荒地鼷獸'], ['raw2', '跳獸肉', 'enemy_7004_xbdeer', '小角跳獸'], ['raw3', '羽獸肉', 'enemy_7064_xbostrch', '啄奔羽獸'],
-    ['raw4', '游砂獸肉', 'enemy_7057_xbrok', '游砂獸'], ['raw5', '岩殼蟹肉', 'enemy_7006_xbcrab', '岩殼蟹'], ['raw6', '噪鱗肉', 'enemy_7066_xbpffr', '噪鱗'],
-    ['raw7', '冰翼獸肉', 'enemy_7077_xbicdg', '冰翼獸'], ['raw8', '苔生獸肉', 'enemy_7005_xbbull', '苔生獸'], ['raw9', '巨翼獸肉', 'enemy_7010_bldrgn', '巨翼獸']];
-  BEASTS.forEach(([id, n, ic], i) => item(id, n, 'enemy/' + ic, Math.min(5, 1 + Math.floor(i / 2)), 3 + i * 6, 'raw'));
-  item('junk1', '絨絨獸的毛', 'act27side_token_fur', 1, 1, 'misc', { desc: '狩獵時的雜物。' });
-  item('garum', '鹽鱗咸鱗汁', 'act39side_token_garum', 5, 2500, 'loot', { desc: '狩獵撼地鹽鱗時極少見的珍品。' });
+  // ═════ 釣魚（水棲生物；等級／捕獲間隔／經驗照搬原作對應魚種）═════
+  // [id, 名稱, 官方敵人圖, 等級, 最短秒, 最長秒, 經驗, 售價, 釣場, 對應原作魚種, 說明]
+  const FISH = [
+    ['raw1', '岩殼蟹', 'enemy_7006_xbcrab', 1, 4, 8, 5, 2, 'f1', 'Shrimp', '外形酷似岩石的蟹類。生息演算中可做成蟹肉料理。'],
+    ['raw2', '噪鱗', 'enemy_7066_xbpffr', 5, 4, 8, 10, 4, 'f2', 'Sardine', '會吐泡泡的鱗獸，水面的氣泡有毒。'],
+    ['raw3', '沼澤鉗獸', 'enemy_1287_ducrb', 8, 3, 8, 12, 5, 'f3', 'Blowfish', '維多利亞南部沼澤大量出沒的鉗獸。'],
+    ['raw4', '鉗獸', 'enemy_1100_scorpn', 20, 4, 10, 20, 9, 'f4', 'Trout', '卡西米爾長河大湖中常見的鉗獸。'],
+    ['raw5', '狂暴沼澤鉗獸', 'enemy_1287_ducrb_2', 30, 3, 10, 25, 16, 'f3', 'Poison Fish', '比一般鉗獸更具攻擊性的沼澤鉗獸。'],
+    ['raw6', '殘暴鉗獸', 'enemy_1100_scorpn_2', 35, 4, 10, 40, 20, 'f4', 'Salmon', '更具攻擊性的雄性鉗獸。'],
+    ['raw7', '結晶岩殼蟹', 'enemy_7006_xbcrab_2', 40, 4, 11, 50, 30, 'f1', 'Lobster', '外殼結了一層透明結晶的岩殼蟹。'],
+    ['raw8', '吉兆飛鱗', 'enemy_10045_parrot', 50, 5, 12, 80, 36, 'f5', 'Swordfish', '繁殖期會躍出鹽層滑翔的雌性飛鱗。'],
+    ['raw9', '暗潮鉗獸', 'enemy_1178_dscorp', 50, 5, 12, 100, 40, 'f4', 'Anglerfish', '逃進城市排水系統、適應黑暗的鉗獸。'],
+    ['raw10', '「鉗鉗生風」', 'enemy_7015_xbcrab2', 60, 5, 12, 120, 55, 'f1', 'Crab', '背上能馱起兩隻岩殼蟹的巨大岩殼蟹。'],
+    ['raw11', '狂噪鱗', 'enemy_7072_xbfrog', 65, 6, 15, 130, 70, 'f2', 'Carp', '在水中很少有人敢挑戰的強悍鱗獸。'],
+    ['raw12', '撼地鹽鱗', 'enemy_10046_pshark', 70, 7, 15, 150, 90, 'f6', 'Shark', '在鹽漠中游動的大型鹽鱗，平常性情溫順。'],
+    ['raw13', '暗潮鉗獸·α', 'enemy_1178_dscorp_2', 75, 8, 15, 300, 80, 'f4', 'Cave Fish', '更適應黑暗、也更殘暴的暗潮鉗獸。'],
+    ['raw14', '噩兆飛鱗', 'enemy_10045_parrot_2', 85, 9, 25, 495, 160, 'f5', 'Manta Ray', '繁殖期會躍出鹽層滑翔的雄性飛鱗。'],
+    ['raw15', '裂地鹽鱗', 'enemy_10046_pshark_2', 95, 10, 25, 575, 190, 'f6', 'Whale', '一擊足以使古老鹽層崩解的大型鹽鱗。'],
+    // 原作「蠻族漁場」：同時獲得強度經驗，無法烹調
+    ['lf1', '引浪獸', 'enemy_4049_muston', 20, 3, 10, 20, 10, 'f7', 'Leaping Trout', '漂浮在水上賽道的悠閒生物。', { str: 10 }],
+    ['lf2', '「水上明珠」引浪獸', 'enemy_4049_muston_2', 35, 3, 12, 40, 20, 'f7', 'Leaping Salmon', '受到驚擾後會用身體攪亂水流。', { str: 15 }],
+    ['lf3', '「超級鉗」鹽水健身客', 'enemy_4048_mubarn_2', 70, 4, 12, 100, 50, 'f7', 'Leaping Broad Fish', '深感自己肢體力量不足的岩殼蟹。', { str: 25 }],
+    // 原作「秘密區域」：恐魚無法食用
+    ['sf1', '掠海漂移體', 'enemy_2025_syufo', 15, 3, 10, 25, 40, 'f8', 'Seahorse', '已初步適應天空環境的恐魚。無法食用，可交給研究部門換取龍門幣。'],
+    ['sf2', '骨海漂流體', 'enemy_2021_syfish', 45, 7, 15, 100, 175, 'f8', 'Skeleton Fish', '從大群骨骸中誕生的恐魚。無法食用，可收容以取得指揮點數。', { bone: true }],
+  ];
+  FISH.forEach(([id, n, ic, lv, , , , sell, , , d, ex]) => item(id, n, 'enemy/' + ic, Math.min(6, 1 + Math.floor(lv / 20)), sell, ex && ex.bone ? 'bone' : 'raw',
+    Object.assign({ desc: d + (/^raw/.test(id) ? '可在宿舍炊事烹調。' : '') }, ex && ex.bone ? { prayer: 6, cmdXp: 25 } : {})));
+  // 雜物（原作 Junk：只給 1 經驗）
+  const FISH_JUNK = ['junk1', 'junk2', 'junk3', 'junk4', 'junk5'];
+  item('junk1', '軟木瓶塞', 'act20mini_token_cork', 1, 1, 'misc', { desc: '釣魚時釣到的雜物：漂在水面的紅酒瓶塞。' });
+  item('junk2', '天空氧氣瓶', 'act47side_token_bottle', 1, 1, 'misc', { desc: '釣魚時釣到的雜物：被丟進水裡的飲料瓶。' });
+  item('junk3', '卷宗管理員的鑰匙', 'act13side_token_key', 1, 1, 'misc', { desc: '釣魚時釣到的雜物：不知道是哪扇門的鑰匙。' });
+  item('junk4', '寵物營養罐頭', 'act13mini_token_can', 1, 1, 'misc', { desc: '釣魚時釣到的雜物：泡過水的罐頭。' });
+  item('junk5', '「小心地滑」', 'act1break_milestone_point', 1, 1, 'misc', { desc: '釣魚時釣到的雜物：普通的標識牌。' });
+  item('garum', '鹽鱗咸鱗汁', 'act39side_token_garum', 5, 2500, 'loot', { desc: '鹽漠海盜的日常飲品，也是他們認可的硬通貨。釣魚的特殊收穫（對應原作「海盜遺失的戒指」）。' });
+  item('fpass', '參賽認證', 'act1multi_token_cap', 4, 1500, 'misc', { desc: '在倉庫中使用：取得水上賽道的參賽資格（解鎖釣場）。釣魚的特殊收穫。', use: 'unlockFish', area: 'f7' });
+  item('fpost', '奇景明信片', 'act15d5_token_postcard', 4, 50, 'misc', { desc: '在倉庫中使用：照著明信片上的取景地找到秘密釣場。釣魚的特殊收穫。', use: 'unlockFish', area: 'f8' });
 
   // ═════ 料理 ═════
   const FOODS = [
@@ -78,6 +108,9 @@
     ['food5', '海底撈麵', 'ap_supply_lt_120_2025_7', 200], ['food6', '冷鏈雪鱗', 'ap_supply_lt_100_2026_3', 250],
     ['food7', '喀蘭炭烤肉排佐松露醬', 'ap_supply_lt_100_2022_3', 300], ['food8', '皇家蓮花餅', 'ap_supply_lt_100_2025_2', 370],
     ['food9', '量大管飽甜品拼盤', 'ap_supply_lt_120_2025_2', 460],
+    ['food10', '木瓜葉餡餅', 'ap_supply_lt_100_2023_5', 100], ['food11', '黑白糯芋糕', 'ap_supply_lt_100_2026_4', 140],
+    ['food12', '金糖年糕', 'ap_supply_lt_100_2023_4', 225], ['food13', '脆殼糖油果', 'ap_supply_lt_100_2024_4', 335],
+    ['food14', '香脆桃酥餅', 'ap_supply_lt_100_2023_2', 415], ['food15', '1101生日糕點', 'ap_supply_lt_120_2025_1', 540],
     ['foodc1', '青菜蘿蔔罐頭', 'ap_supply_lt_100_2022_1', 70], ['foodc2', '午後田園茶點', 'ap_supply_lt_100_2024_3', 150],
     ['foodc3', '摘自畫卷的柿子', 'ap_supply_lt_100_2023_1', 230], ['foodc4', '雷姆必拓西瓜蛋糕', 'ap_supply_lt_100_2022_5', 340],
     ['foodc5', '阿米婭的生日蛋糕', 'ap_supply_lt_120_2024_6', 620]];
@@ -129,7 +162,7 @@
     ['acc', '精準合劑', 'ap_supply_lt_10', 1, 'herb1', '命中值 +{v}%', [10, 15, 22], 'combat'],
     ['str', '強攻合劑', 'ap_supply_lt_60', 5, 'herb2', '最大傷害 +{v}%', [5, 8, 12], 'combat'],
     ['def', '防護合劑', 'ap_supply_lt_80', 10, 'herb3', '閃避值 +{v}%', [10, 15, 22], 'combat'],
-    ['gather', '採集活力劑', 'act23side_token_spirit', 15, 'herb1', '採掘／回收／狩獵雙倍機率 +{v}%', [5, 8, 12], 'gather'],
+    ['gather', '採集活力劑', 'act23side_token_spirit', 15, 'herb1', '採掘／回收／釣魚雙倍機率 +{v}%', [5, 8, 12], 'gather'],
     ['cook', '炊事調味劑', 'act39side_token_garum', 20, 'herb2', '燒焦機率 −{v}%', [30, 50, 75], 'cooking'],
     ['regen', '急性感染抑制劑', 'act1mainss_token_medi', 25, 'herb3', '生命回復速度 ×{v}', [2, 3, 4], 'combat'],
     ['art', '工匠專注劑', 'act19side_token_reagents', 30, 'herb4', '加工／工坊／精煉／藥劑／炊事 材料保留 +{v}%', [5, 10, 15], 'artisan'],
@@ -185,9 +218,9 @@
   // ═════ 技能 ═════
   const SK = {
     salvage: { name: '廢墟回收', icon: P('bskill/bskill_recycle_spd_cost1'), type: 'gather', desc: '在荒廢城區回收裝置、燃料與原料。偶爾會找到進貨通行證。' },
-    hunting: { name: '荒野狩獵', icon: P('enemy/enemy_7004_xbdeer'), type: 'gather', desc: '在生息演算的荒野捕獵野獸，取得料理用的肉。' },
+    hunting: { name: '釣魚', icon: P('enemy/enemy_7066_xbpffr'), type: 'gather', desc: '在各地水域捕撈水棲生物。每次捕獲間隔在最短～最長之間隨機；可能釣到雜物或特殊收穫。' },
     power: { name: '發電站', icon: P('bskill/bskill_pow_spd1'), type: 'artisan', desc: '燃燒燃料發電。可點燃「無人機加速」提高所有基建技能經驗。' },
-    cooking: { name: '宿舍炊事', icon: P('bskill/bskill_dorm_all1'), type: 'artisan', desc: '把獵物與作物做成作戰時回復生命的料理。等級越高越不容易燒焦。' },
+    cooking: { name: '宿舍炊事', icon: P('bskill/bskill_dorm_all1'), type: 'artisan', desc: '把漁獲與作物做成作戰時回復生命的料理。等級越高越不容易燒焦。' },
     mining: { name: '源石採掘', icon: P('bskill/bskill_man_originium1'), type: 'gather', desc: '採集源岩、源石碎片與各類礦物。偶爾挖到珍貴的源石結晶。' },
     workshop: { name: '加工站', icon: P('bskill/bskill_formula_spd_headb1'), type: 'artisan', desc: '依官方加工站配方把材料加工成高階材料與芯片。' },
     intel: { name: '情報蒐集', icon: P('bskill/bskill_meet_spd1'), type: 'thieving', desc: '向各地人物打聽情報、順手牽羊。失敗會被識破並暫停一段時間。' },
@@ -227,18 +260,24 @@
    ['30083', 40, 4.2, 45], ['30093', 50, 4.6, 58], ['3113', 60, 5, 72], ['30042', 70, 5, 85], ['30013', 85, 6, 120]]
     .forEach(([id, lv, t, xp]) => act('mining', { lv, time: t, xp, out: [id, 1] }));
   const GEMS = [['4002', 5, 1], ['rn1', 40, 3], ['rn2', 30, 2], ['rn3', 20, 1], ['3141', 5, 10]];
-  // 荒野狩獵（釣魚）
+  // 釣魚：8 個釣場對應原作 8 個本體釣場（魚／雜物／特殊機率照搬）
   const HUNT_AREAS = [
-    { id: 'h1', name: '荒原', lv: 1, junk: 0.08, special: ['chest', 0.01], beasts: [0, 1, 2] },
-    { id: 'h2', name: '沙海', lv: 25, junk: 0.05, special: ['chest', 0.015], beasts: [3, 4, 5] },
-    { id: 'h3', name: '雪原', lv: 55, junk: 0.03, special: ['garum', 0.004], beasts: [6, 7, 8] },
+    { id: 'f1', name: '荒地淺灘', src: 'Shallow Shores', fish: 0.75, junk: 0.25, special: 0 },
+    { id: 'f2', name: '荒地溪流', src: 'Shrapnel River', fish: 0.80, junk: 0.20, special: 0 },
+    { id: 'f3', name: '維多利亞南部沼澤', src: 'Trench of Despair', fish: 0.70, junk: 0.28, special: 0.02 },
+    { id: 'f4', name: '卡西米爾長河與暗渠', src: 'Lemvor Pier', fish: 0.70, junk: 0.29, special: 0.01 },
+    { id: 'f5', name: '鹽漠航道', src: 'Open Waters', fish: 0.69, junk: 0.29, special: 0.02 },
+    { id: 'f6', name: '鹽漠深層', src: 'Barren Ocean', fish: 0.90, junk: 0.10, special: 0 },
+    { id: 'f7', name: '水上賽道', src: 'Barbarian Fishing', fish: 0.95, junk: 0.05, special: 0, need: 'fpass', note: '同時獲得強度經驗' },
+    { id: 'f8', name: '明信片上的秘境', src: 'Secret Area', fish: 0.95, junk: 0, special: 0.05, need: 'fpost' },
   ];
-  BEASTS.forEach(([id, n, ic, beast], i) => {
-    const lv = [1, 10, 20, 30, 40, 50, 60, 70, 85][i];
-    act('hunting', { id, name: beast, icon: P('enemy/' + ic), lv, time: [3, 3.5, 4, 4.5, 5, 5.5, 6, 6.5, 7][i], tmin: [2, 3, 3, 4, 4, 5, 5, 6, 6][i], tmax: [5, 6, 7, 8, 9, 10, 11, 12, 13][i], xp: [10, 18, 26, 36, 46, 58, 70, 84, 110][i], out: [id, 1], area: HUNT_AREAS.find(a => a.beasts.includes(i)).id });
-  });
-  // 宿舍炊事
-  BEASTS.forEach(([rid], i) => act('cooking', { lv: [1, 10, 20, 30, 40, 50, 60, 70, 85][i], time: 3, xp: [10, 18, 26, 36, 46, 58, 70, 84, 110][i], out: ['food' + (i + 1), 1], in: [[rid, 1]], burn: true }));
+  // 特殊收穫表（原作權重；源石類對應原作寶石）
+  const FISH_SPECIAL = [['rn1', 1000, 1], ['rn2', 800, 1], ['rn3', 700, 1], ['3141', 500, 10], ['4002', 200, 1], ['chest', 125, 1], ['fpass', 25, 1], ['garum', 5, 1], ['fpost', 5, 1]];
+  FISH.forEach(([id, n, ic, lv, tmin, tmax, xp, , area, src, , ex]) =>
+    act('hunting', { id, name: n, icon: P('enemy/' + ic), lv, time: (tmin + tmax) / 2, tmin, tmax, xp, out: [id, 1], area, src, strXp: ex && ex.str || 0 }));
+  // 宿舍炊事：每種可食用漁獲對應一道料理（依回復量排序）
+  const COOK_OF = ['food1', 'food2', 'food10', 'food3', 'food11', 'food4', 'food5', 'food6', 'food12', 'food7', 'food13', 'food8', 'food14', 'food9', 'food15'];
+  FISH.filter(f => /^raw/.test(f[0])).forEach(([rid, , , lv], i) => act('cooking', { lv, time: 3, xp: Math.round(10 + lv * 1.2), out: [COOK_OF[i], 1], in: [[rid, 1]], burn: true }));
   act('cooking', { lv: 5, time: 3, xp: 14, out: ['foodc1', 1], in: [['crop1', 2]], burn: true });
   act('cooking', { lv: 25, time: 3, xp: 40, out: ['foodc2', 1], in: [['crop2', 2], ['30022', 1]], burn: true });
   act('cooking', { lv: 45, time: 3, xp: 62, out: ['foodc3', 1], in: [['crop4', 3]], burn: true });
@@ -453,7 +492,7 @@
   const PETS = [
     ['char_285_medic2', 'Lancet-2', 'salvage', { 'xp:salvage': 5 }], ['char_286_cast3', 'Castle-3', 'mining', { 'xp:mining': 5 }],
     ['char_376_therex', 'THRM-EX', 'power', { 'xp:power': 5 }], ['char_501_durin', '杜林', 'cooking', { 'burn': 10 }],
-    ['char_4091_ulika', 'U-Official', 'hunting', { 'xp:hunting': 5 }], ['char_4136_phonor', 'PhonoR-0', 'workshop', { 'pres:workshop': 3 }],
+    ['char_4091_ulika', 'U-Official', 'hunting', { 'dbl:hunting': 5 }], ['char_4136_phonor', 'PhonoR-0', 'workshop', { 'pres:workshop': 3 }],
     ['char_499_kaitou', '折光', 'intel', { 'stealth': 10 }], ['char_4106_bryota', '蒼苔', 'farming', { 'farmYield': 10 }],
     ['char_4045_heidi', '海蒂', 'crafting', { 'pres:crafting': 3 }], ['char_4015_spuria', '空構', 'refining', { 'xp:refining': 5 }],
     ['char_4123_ela', '艾拉', 'pharmacy', { 'pres:pharmacy': 3 }], ['char_4119_wanqin', '萬頃', 'training', { 'int:training': 5 }],
@@ -474,7 +513,7 @@
   const SHOP = [
     { id: 'drill', group: '工具', name: '源石鑽頭', desc: '源石採掘間隔 −5%（每級）', icon: P('bskill/bskill_man_originium1'), costs: [3000, 20000, 90000, 350000, 1200000], req: ['mining', [1, 10, 30, 50, 70]] },
     { id: 'hook', group: '工具', name: '回收鉤爪', desc: '廢墟回收間隔 −5%（每級）', icon: P('bskill/bskill_recycle_spd_cost1'), costs: [3000, 20000, 90000, 350000, 1200000], req: ['salvage', [1, 10, 30, 50, 70]] },
-    { id: 'trap', group: '工具', name: '狩獵陷阱', desc: '荒野狩獵間隔 −5%（每級）', icon: P('enemy/enemy_7004_xbdeer'), costs: [3000, 20000, 90000, 350000, 1200000], req: ['hunting', [1, 10, 30, 50, 70]] },
+    { id: 'trap', group: '工具', name: '蟹籠', desc: '釣魚捕獲間隔 −5%（每級；第 7 級 −10%，合計 −40%）', icon: P('avatar/trap_555_xb2cbp'), costs: [100, 1000, 5000, 20000, 75000, 300000, 2000000], req: ['hunting', [1, 10, 20, 35, 50, 60, 80]] },
     { id: 'kitchen', group: '工具', name: '宿舍廚具', desc: '炊事燒焦 −10%、雙倍 +5%（每級）', icon: P('bskill/bskill_dorm_all1'), costs: [5000, 40000, 200000], req: ['cooking', [1, 25, 50]] },
     { id: 'workshopLv', group: '工具', name: '加工站升級', desc: '加工時材料保留 +4%（每級）', icon: P('bskill/bskill_formula_spd_headb1'), costs: [8000, 60000, 300000], req: ['workshop', [1, 25, 50]] },
     { id: 'factoryLv', group: '工具', name: '製造站升級', desc: '製造間隔 −8%（每級）', icon: P('bskill/bskill_man_gold1'), costs: [8000, 60000, 300000], req: ['factory', [1, 25, 50]] },
@@ -512,13 +551,13 @@
     // [key, 名稱, 官方召喚物圖, 等級, 協助的技能（combat=作戰）, 被動, 召喚物傷害, 憑證, 數量, 副材料, 數量]
     ['healrb', '醫療探機', 'token_10000_silent_healrb', 1, ['combat'], { regen: 40, hp: 20 }, 0, 'sh1', 6, 'herb1', 2],
     ['otter', '機械水獺', 'token_10004_otter_motter', 5, ['salvage'], { 'dbl:salvage': 5, 'xp:salvage': 3 }, 0, 'sh1', 6, '30061', 6],
-    ['crab', '磐蟹護衛隊', 'token_10014_bstalk_crab', 10, ['combat'], { dr: 3, eva: 4 }, 0, 'sh1', 8, 'raw2', 3],
+    ['crab', '磐蟹護衛隊', 'token_10014_bstalk_crab', 10, ['combat'], { dr: 3, eva: 4 }, 0, 'sh1', 8, 'raw1', 3],
     ['drone', '龍騰.F', 'token_10005_mgllan_drone1', 15, ['combat'], { acc: 6 }, 25, 'sh1', 8, '30041', 5],
     ['bird', '幻影', 'token_10003_cgbird_bird', 20, ['intel'], { stealth: 15, 'xp:intel': 4 }, 0, 'sh2', 5, 'lt2', 1],
-    ['lasher', '發條羽獸', 'token_10036_lasher_mcbird', 25, ['hunting'], { 'int:hunting': 5, 'xp:hunting': 4 }, 0, 'sh2', 5, 'raw3', 3],
+    ['lasher', '發條羽獸', 'token_10036_lasher_mcbird', 25, ['combat'], { acc: 4 }, 40, 'sh2', 5, '30031', 4],
     ['sand', '沙地獸', 'token_10034_ray_sndbst', 30, ['mining'], { 'dbl:mining': 6, 'xp:mining': 3 }, 0, 'sh2', 6, '30012', 3],
     ['doll', '詛咒娃娃', 'token_10006_vodfox_doll', 35, ['combat'], { eva: 8, acc: 3 }, 0, 'sh2', 6, 'rn2', 10],
-    ['tentac', '觸手', 'token_10001_deepcl_tentac', 40, ['combat'], { maxhit: 3 }, 60, 'sh2', 8, 'raw4', 3],
+    ['tentac', '觸手', 'token_10001_deepcl_tentac', 40, ['hunting'], { 'dbl:hunting': 3, 'xp:hunting': 4 }, 0, 'sh2', 8, 'raw4', 3],
     ['crane', '小螺帽', 'token_10045_alanna_crane', 42, ['workshop', 'factory'], { 'pres:workshop': 5, 'int:factory': 5 }, 0, 'sh2', 8, '30042', 3],
     ['dusk', '「小自在」', 'token_10015_dusk_drgn', 45, ['crafting'], { 'pres:crafting': 5, 'xp:crafting': 5 }, 0, 'sh3', 5, '30022', 4],
     ['hypnos', '眠獸', 'token_10021_blkngt_hypnos', 50, ['cooking'], { 'dbl:cooking': 5, 'xp:cooking': 5 }, 0, 'sh3', 5, 'crop4', 4],
@@ -544,7 +583,8 @@
     { a: 'fam_soul1', b: 'fam_soul2', name: '清平逍遙', mods: { xpAll: 3, regen: 30 } },
     { a: 'fam_soul2', b: 'fam_soul3', name: '歲相', mods: { maxhit: 5, eva: 5 } },
     { a: 'fam_healrb', b: 'fam_mon3tr', name: '醫療支援', mods: { regen: 80, dr: 3 } },
-    { a: 'fam_wolf', b: 'fam_tentac', name: '獸群圍獵', mods: { acc: 8 } },
+    { a: 'fam_wolf', b: 'fam_lasher', name: '獸群圍獵', mods: { acc: 8 } },
+    { a: 'fam_otter', b: 'fam_tentac', name: '水岸搜索', mods: { fishSp: 6 } },
     { a: 'fam_otter', b: 'fam_sand', name: '荒野勘探', mods: { 'dbl:mining': 4, 'dbl:salvage': 4 } },
     { a: 'fam_drone', b: 'fam_cannon', name: '火力壓制', mods: { acc: 5, maxhit: 3 } },
   ];
@@ -600,7 +640,7 @@
     { id: 'char_2023_ling', name: '令', src: 'summon', mods: { 'xp:summon': 5 }, icon: P('avatar/char_2023_ling') },
     { id: 'char_4080_lin', name: '林', src: 'town', mods: { townTax: 10 }, icon: P('avatar/char_4080_lin') });
 
-  window.RI = { I, SK, A, E, AREAS, CLS, CLASS_PASSIVE, ELITE_GOLD, SHOP, BUY, CATS, LINES, NONCOMBAT, GATHER, ARTISAN_PRES, GEMS, HUNT_AREAS,
+  window.RI = { I, SK, A, E, AREAS, CLS, CLASS_PASSIVE, ELITE_GOLD, SHOP, BUY, CATS, LINES, NONCOMBAT, GATHER, ARTISAN_PRES, GEMS, HUNT_AREAS, FISH_SPECIAL, FISH_JUNK,
     FARM, PLOTS, POT, POTIONS, GEAR_SLOTS, OBSTACLES, SPELLS, TACTICS, DUNGEONS, PETS, BOUNTY_SHOP, SLAYER_TIERS, TAROT_UNIQUE,
     FAM, SYNERGY, TOWN_RES, TOWN_B, TOWN_DONATE, TOWN_TRADE, TOWN_TASKS };
 })();

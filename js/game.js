@@ -1,7 +1,7 @@
 // 羅德島放置錄：核心引擎
 (function () {
   const R = window.RI;
-  const { I, SK, A, E, AREAS, CLS, ELITE_GOLD, SHOP, NONCOMBAT, GATHER, ARTISAN_PRES, GEMS, HUNT_AREAS, FARM, PLOTS, POT, OBSTACLES, SPELLS, TACTICS, DUNGEONS, PETS, BOUNTY_SHOP, SLAYER_TIERS, FAM, SYNERGY, TOWN_RES, TOWN_B, TOWN_DONATE, TOWN_TRADE, TOWN_TASKS } = R;
+  const { I, SK, A, E, AREAS, CLS, ELITE_GOLD, SHOP, NONCOMBAT, GATHER, ARTISAN_PRES, GEMS, HUNT_AREAS, FISH_SPECIAL, FISH_JUNK, FARM, PLOTS, POT, OBSTACLES, SPELLS, TACTICS, DUNGEONS, PETS, BOUNTY_SHOP, SLAYER_TIERS, FAM, SYNERGY, TOWN_RES, TOWN_B, TOWN_DONATE, TOWN_TRADE, TOWN_TASKS } = R;
   const TOWN_TICK = 5 * 60000;
   const OPS = window.RI_OPS;
   const SAVE_KEY = 'rhodesIdle.save.v2';
@@ -36,7 +36,7 @@
       loot: [], dungeons: {}, kills: {}, found: {}, pity: 0,
       stats: { actions: 0, kills: 0, deaths: 0, goldEarned: 0, pulls: 0, dungeons: 0, steals: 0, stuns: 0, harvests: 0 },
       opts: { notifyDrops: true }, milestones: {},
-      summon: { slots: [null, null] },
+      summon: { slots: [null, null] }, fishUnlock: {},
       town: { last: Date.now(), pop: 6, res: { food: 150, build: 120, stone: 80, metal: 0, med: 0 }, b: { dorm: 1, farm: 1 }, tax: 10, tasks: {}, ticks: 0 },
     };
   }
@@ -64,7 +64,7 @@
     }
     m['int:mining'] = (m['int:mining'] || 0) + 5 * upg('drill');
     m['int:salvage'] = (m['int:salvage'] || 0) + 5 * upg('hook');
-    m['int:hunting'] = (m['int:hunting'] || 0) + 5 * upg('trap');
+    m['int:hunting'] = (m['int:hunting'] || 0) + 5 * upg('trap') + (upg('trap') >= 7 ? 5 : 0);
     m['int:factory'] = (m['int:factory'] || 0) + 8 * upg('factoryLv');
     m['pres:workshop'] = (m['pres:workshop'] || 0) + 4 * upg('workshopLv');
     m['burn'] = (m['burn'] || 0) + 10 * upg('kitchen');
@@ -122,6 +122,8 @@
   function poolPct(skill) { return (S.pool[skill] || 0) / poolMax(skill); }
   function poolCP(skill, i) { return poolPct(skill) >= [0.1, 0.25, 0.5, 0.95][i]; }
   const POOL_CP = ['精通經驗 +5%', '動作間隔 −3%', '雙倍機率 +5%', '材料保留／額外產出 +10%'];
+  const POOL_CP_FISH = ['精通經驗 +5%', '不再釣到雜物', '雙倍機率 +5%', '釣到特殊收穫時，25% 機率再得一件'];
+  function poolCPText(skill) { return skill === 'hunting' ? POOL_CP_FISH : POOL_CP; }
   function addMastery(skill, id, timeSec) {
     const k = mKey(skill, id);
     let x = timeSec * 2.5 * (1 + skillLv(skill) / 10) * (1 + (mod('masteryXP') + (poolCP(skill, 0) ? 5 : 0)) / 100);
@@ -189,16 +191,32 @@
   function actInterval(a) {
     let t = a.time;
     const ml = masteryLv(a.skill, a.id);
-    let red = Math.min(9, Math.floor(ml / 10)) + mod('int:' + a.skill) + (poolCP(a.skill, 1) ? 3 : 0);
+    let red = Math.min(9, Math.floor(ml / 10)) + mod('int:' + a.skill) + (poolCP(a.skill, 1) && a.skill !== 'hunting' ? 3 : 0);
     t *= 1 - Math.min(60, red) / 100;
     return Math.max(0.5, t) * 1000;
+  }
+  // ── 釣魚 ──
+  function fishAreaOpen(id) { const ar = HUNT_AREAS.find(x => x.id === id); return !!ar && (!ar.need || !!S.fishUnlock[id]); }
+  function fishRoll(a) {
+    const ar = HUNT_AREAS.find(x => x.id === a.area), ml = masteryLv('hunting', a.id);
+    const special = Math.min(1, ar.special + ((ml >= 50 ? 3 : 0) + mod('fishSp')) / 100);
+    const junk = ml >= 65 || poolCP('hunting', 1) ? 0 : Math.min(ar.junk, 1 - special);
+    return { special, junk, fish: Math.max(0, 1 - special - junk) };
+  }
+  function unlockFish(id) {
+    const it = I[id]; if (!it || it.use !== 'unlockFish' || have(id) < 1) return;
+    const ar = HUNT_AREAS.find(x => x.id === it.area);
+    if (S.fishUnlock[ar.id]) { notify('warn', ar.name + ' 已經解鎖'); return; }
+    S.fishUnlock[ar.id] = true; add(id, -1);
+    notify('lv', '解鎖釣場：' + ar.name, it.icon);
   }
   function huntInterval(a) {
     const t = rnd(a.tmin * 10, a.tmax * 10) / 10;
     return actInterval(Object.assign({}, a, { time: t }));
   }
   function doubleChance(a) {
-    let c = masteryLv(a.skill, a.id) * 0.2 + (masteryLv(a.skill, a.id) >= 99 ? 5 : 0) + mod('dbl:' + a.skill) + mod('dbl:all') + (poolCP(a.skill, 2) ? 5 : 0);
+    const fish = a.skill === 'hunting';
+    let c = masteryLv(a.skill, a.id) * (fish ? 0.4 : 0.2) + (!fish && masteryLv(a.skill, a.id) >= 99 ? 5 : 0) + mod('dbl:' + a.skill) + mod('dbl:all') + (poolCP(a.skill, 2) ? 5 : 0);
     if (GATHER.includes(a.skill)) c += potVal('gather', a.skill);
     return Math.min(100, c) / 100;
   }
@@ -218,7 +236,7 @@
     if (skillLv(a.skill) < a.lv) return false;
     if (a.gold && S.gold < a.gold) return false;
     for (const [id, n] of a.in || []) if (have(id) < n) return false;
-    if (a.skill === 'hunting') { const ar = HUNT_AREAS.find(x => x.id === a.area); if (skillLv('hunting') < ar.lv) return false; }
+    if (a.skill === 'hunting' && !fishAreaOpen(a.area)) return false;
     return true;
   }
   function startSkill(skill, id) {
@@ -255,7 +273,7 @@
     }
     const pres = a.in && Math.random() < presChance(a);
     if (!pres) { for (const [id, n] of a.in || []) add(id, -n); if (a.gold) add('GOLD', -a.gold); }
-    let mult = Math.random() < doubleChance(a) ? 2 : 1;
+    let mult = Math.random() < doubleChance(a) ? 2 : 1, xpMul = 1;
     const [oid, q] = a.out;
     if (oid === 'GOLD') {
       add('GOLD', Math.round(q * (1 + 0.08 * upg('tradeLv')) * mult));
@@ -263,10 +281,21 @@
     } else if (oid === 'OP') {
       recruitRoll(a);
     } else if (sk === 'hunting') {
-      const ar = HUNT_AREAS.find(x => x.id === a.area);
-      if (Math.random() < ar.junk) { if (!produce('junk1', 1)) return 'full'; }
-      else if (!produce(oid, q * mult + (poolCP(sk, 3) && Math.random() < 0.1 ? 1 : 0))) return 'full';
-      if (Math.random() < ar.special[1]) produce(ar.special[0], 1);
+      // 照原作：一次動作只會得到「魚／雜物／特殊」其中一種
+      const r = fishRoll(a), roll = Math.random();
+      if (roll < r.special) {
+        const g = pickW(FISH_SPECIAL); if (!produce(g[0], g[2])) return 'full';
+        if (!batch) notify('drop', '特殊收穫：' + I[g[0]].name + (g[2] > 1 ? ' ×' + g[2] : ''), I[g[0]].icon);
+        if (poolCP(sk, 3) && Math.random() < 0.25) { const g2 = pickW(FISH_SPECIAL); produce(g2[0], g2[2]); }
+      } else if (roll < r.special + r.junk) {
+        if (!produce(FISH_JUNK[Math.floor(Math.random() * FISH_JUNK.length)], 1)) return 'full';
+        xpMul = 1 / a.xp;
+      } else {
+        let n = q * mult;
+        if (masteryLv(sk, a.id) >= 99) n = Math.max(2, n);
+        if (!produce(oid, n)) return 'full';
+      }
+      if (a.strXp && xpMul === 1) addXP('strength', a.strXp);
     } else if (a.burn && Math.random() < burnChance(a)) {
       if (!produce('burnt', 1)) return 'full';
       mult = 0;
@@ -284,7 +313,7 @@
     }
     if (sk === 'mining' && Math.random() < 0.01) { const g = pickW(GEMS); produce(g[0], g[2]); }
     if (sk === 'salvage' && Math.random() < 0.005) produce('nest', 1);
-    addXP(sk, a.xp * (a.burn && !mult ? 0.2 : 1));
+    addXP(sk, a.xp * (a.burn && !mult ? 0.2 : 1) * xpMul);
     addMastery(sk, a.id, ivSec);
     chargePot(sk);
     useSummonFor(sk);
@@ -947,7 +976,8 @@
       add(id, -1); const pool = [...Object.values(R.LINES).map(l => l[1]), ...Object.values(R.LINES).map(l => l[2]), '30073', '30083', '30093', '30103'];
       const m = pool[Math.floor(Math.random() * pool.length)], n = rnd(1, 3); add(m, n);
       notify('drop', I[m].name + ' ×' + n, I[m].icon);
-    } else if (it.potion) usePotion(id);
+    } else if (it.use === 'unlockFish') unlockFish(id);
+    else if (it.potion) usePotion(id);
     else if (it.prayer) bury(id, 1);
     emit('refresh'); save();
   }
@@ -1048,7 +1078,7 @@
   window.G = {
     get S() { return S; }, get P() { return getP(); }, get clock() { return clock; },
     XP_TABLE, MAX_LV, levelOf, skillLv, masteryLv, masteryXP, have, upg, mods, mod, bankMax, bankUsed,
-    poolMax, poolPct, poolCP, POOL_CP, spendPool,
+    poolMax, poolPct, poolCP, POOL_CP, poolCPText, spendPool, fishRoll, fishAreaOpen,
     on: f => listeners.push(f), emit, notify,
     findAct, actInterval, doubleChance, presChance, burnChance, stealChance, canDo, startSkill, stopAction, xpMult,
     lightBonfire, bonfireOn, courseList, buildObstacle, destroyObstacle, tarotState, tarotCost, tarotUpgrade,

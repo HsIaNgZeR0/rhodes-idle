@@ -77,7 +77,7 @@
       const pp = G.poolPct(k);
       pool = `<div class="pool"><div class="dim small">精通池 <b class="num">${fmt(S.pool[k] || 0)}</b> / ${fmt(G.poolMax(k))}（${pct(pp)}）</div>
         <div class="bar blue"><i style="width:${Math.min(100, pp * 100)}%"></i>${[10, 25, 50, 95].map(x => `<b class="cp" style="left:${x}%"></b>`).join('')}</div>
-        <div class="cps">${G.POOL_CP.map((t, i) => `<span class="${G.poolCP(k, i) ? 'ok' : 'mute'}">${[10, 25, 50, 95][i]}%：${t}</span>`).join('')}</div></div>`;
+        <div class="cps">${G.poolCPText(k).map((t, i) => `<span class="${G.poolCP(k, i) ? 'ok' : 'mute'}">${[10, 25, 50, 95][i]}%：${t}</span>`).join('')}</div></div>`;
     }
     const pots = Object.keys(S.pot).filter(sc => { const it = I[S.pot[sc].id]; return potScopeHit(sc, k); }).map(sc => `<span class="potchip">${ic(S.pot[sc].id, null, 's')}${I[S.pot[sc].id].txt}・剩 ${S.pot[sc].charges} 次</span>`).join('');
     return `<div class="card sk-head-card"><div class="sk-head"><img src="${SK[k].icon}" alt="">
@@ -91,7 +91,7 @@
     if (sc === 'gather') return R.GATHER.includes(k); if (sc === 'artisan') return R.ARTISAN_PRES.includes(k);
     if (sc === 'skill') return SK[k].type !== 'combat'; if (sc === 'combat') return k === 'combat'; return sc === k;
   }
-  const MOD_NAME = { xpAll: '基建技能經驗 +{v}%', gold: '作戰龍門幣 +{v}%', acc: '命中 +{v}%', maxhit: '最大傷害 +{v}%', eva: '閃避 +{v}%', dr: '傷害減免 +{v}', hp: '最大生命 +{v}', regen: '生命回復 +{v}%', stealth: '情報隱匿 +{v}', farmYield: '收成 +{v}%', masteryXP: '精通經驗 +{v}%', burn: '燒焦機率 −{v}%', loot: '掉落 +{v}%', mdmg: '源石技藝傷害 +{v}%', townTax: '城鎮稅收 +{v}%' };
+  const MOD_NAME = { xpAll: '基建技能經驗 +{v}%', gold: '作戰龍門幣 +{v}%', acc: '命中 +{v}%', maxhit: '最大傷害 +{v}%', eva: '閃避 +{v}%', dr: '傷害減免 +{v}', hp: '最大生命 +{v}', regen: '生命回復 +{v}%', stealth: '情報隱匿 +{v}', farmYield: '收成 +{v}%', masteryXP: '精通經驗 +{v}%', burn: '燒焦機率 −{v}%', loot: '掉落 +{v}%', mdmg: '源石技藝傷害 +{v}%', townTax: '城鎮稅收 +{v}%', fishSp: '釣魚特殊收穫機率 +{v}%' };
   function modText(m) {
     return Object.keys(m).map(k => {
       const v = m[k]; let t;
@@ -120,6 +120,7 @@
     if (a.in) extra.push('保留 ' + pct(G.presChance(a)));
     if (a.burn) extra.push('燒焦 ' + pct(G.burnChance(a)));
     if (k === 'intel') extra.push('成功率 ' + pct(G.stealChance(a)));
+    if (k === 'hunting') { const r = G.fishRoll(a); extra.push('漁獲 ' + pct(r.fish), '雜物 ' + pct(r.junk), '特殊 ' + pct(r.special)); }
     return `<div class="card cur-card hl"><div class="cur-act">${a.out && I[a.out[0]] && !a.icon ? ic(a.out[0], G.have(a.out[0]), 'l') : `<img class="big-ic" src="${actIcon(a)}" alt="">`}<div>
       <div class="row" style="justify-content:space-between"><b>${actName(a)}</b><button class="btn sm" data-act="stop">停止</button></div>
       <div class="bar big" style="margin:6px 0"><i data-prog="${k}:${a.id}"></i><span class="lbl" data-stun></span></div>
@@ -167,10 +168,11 @@
         `<div class="acts">${acts.filter(a => a.cat === tab[k]).map(a => actCard(a, { extra: `<div class="meta">${famDesc(FAM[a.id])}</div>` })).join('')}</div>`;
     } else if (k === 'hunting') {
       body = HUNT_AREAS.map(ar => {
-        const lock = G.skillLv('hunting') < ar.lv;
-        return `<div class="sec-h">${ar.name}<small>${lock ? '需要 Lv ' + ar.lv : '雜物 ' + pct(ar.junk) + '・特殊：' + I[ar.special[0]].name + ' ' + pct(ar.special[1])}</small></div>
-          <div class="acts">${acts.filter(a => a.area === ar.id).map(a => actCard(a)).join('')}</div>`;
-      }).join('');
+        const open = G.fishAreaOpen(ar.id), list = acts.filter(a => a.area === ar.id);
+        const info = `漁獲 ${pct(ar.fish)}・雜物 ${pct(ar.junk)}・特殊 ${pct(ar.special)}${ar.note ? '・' + ar.note : ''}`;
+        return `<div class="sec-h">${ar.name}<small>${info}</small></div>
+          ${open ? `<div class="acts">${list.map(a => actCard(a)).join('')}</div>` : `<div class="card dim small">${ic(ar.need, null, 's')} 尚未解鎖：在倉庫使用「${I[ar.need].name}」即可前往（釣魚時的特殊收穫）。可釣到：${list.map(a => a.name + '（Lv ' + a.lv + '）').join('、')}</div>`}`;
+      }).join('') + `<div class="card small dim"><b>釣魚精通</b>：每級雙倍漁獲機率 +0.4%；Lv 50 特殊收穫 +3%；Lv 65 不再釣到雜物；Lv 99 每次至少 2 隻。<br>雜物只給 1 點經驗；特殊收穫給予與該魚種相同的經驗。<br>特殊收穫：${R.FISH_SPECIAL.map(s => ic(s[0], null, 's')).join('')}</div>`;
     } else if (k === 'power') {
       const S = G.S;
       const bf = G.bonfireOn() ? `<div class="acc">無人機加速運作中：基建技能經驗 +${Math.round(S.bonfire.boost * 100)}%，剩餘 <span data-bonfire>${fmtT(S.bonfire.until - G.clock)}</span></div>` : '<div class="dim">尚未啟動無人機加速。消耗 10 個燃料即可啟動 10 分鐘。</div>';
@@ -714,7 +716,7 @@
   const loaded = G.load();
   render();
   if (!loaded) openModal(`<h2>歡迎來到羅德島，博士</h2><p>這是一款明日方舟主題的放置遊戲。選擇左側技能開始採集、加工、作戰；所有動作在離開頁面後仍會依離線時間結算。</p>
-    <ul class="small"><li>先在「廢墟回收」「源石採掘」「荒野狩獵」累積材料。</li><li>「宿舍炊事」做料理，作戰時回復生命。</li><li>到「作戰」頁裝備模組（倉庫已有一件近衛模組「可替換刀具套裝」）、挑戰切爾諾伯格的敵人。</li><li>累積合成玉到「尋訪」招募幹員，編入隊伍提升作戰能力。</li></ul>
+    <ul class="small"><li>先在「廢墟回收」「源石採掘」「釣魚」累積材料。</li><li>「宿舍炊事」做料理，作戰時回復生命。</li><li>到「作戰」頁裝備模組（倉庫已有一件近衛模組「可替換刀具套裝」）、挑戰切爾諾伯格的敵人。</li><li>累積合成玉到「尋訪」招募幹員，編入隊伍提升作戰能力。</li></ul>
     <button class="btn pri" data-act="close">開始</button>`);
   G.tick();
   function frame() { G.tick(); bars(); requestAnimationFrame(frame); }

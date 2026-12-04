@@ -224,7 +224,7 @@
     mining: { name: '源石採掘', icon: P('bskill/bskill_man_originium1'), type: 'gather', desc: '採集源岩、源石碎片與各類礦物。偶爾挖到珍貴的源石結晶。' },
     workshop: { name: '加工站', icon: P('bskill/bskill_ws_p2'), type: 'artisan', desc: '依官方加工站配方把材料加工成高階材料與芯片。' },
     intel: { name: '情報蒐集', icon: P('bskill/bskill_meet_spd1'), type: 'thieving', desc: '向各地人物打聽情報、順手牽羊。失敗會被識破並暫停一段時間。' },
-    farming: { name: '苗圃種植', icon: P('enemy/enemy_10065_ftzlc_2'), type: 'farming', desc: '在苗圃種下種苗，經過一段時間後收成。與其他動作同時進行。' },
+    farming: { name: '苗圃種植', icon: P('avatar/trap_400_xbfarm'), type: 'farming', desc: '在苗圃種下種苗，經過一段時間後收成。與其他動作同時進行。' },
     crafting: { name: '模組工坊', icon: P('bskill/bskill_ws_device'), type: 'artisan', desc: '用材料與芯片打造各職業模組（裝備）。' },
     refining: { name: '源石精煉', icon: P('bskill/bskill_ws_Crystalline'), type: 'artisan', desc: '把源石碎片精煉成施放源石技藝用的術式結晶。' },
     pharmacy: { name: '醫療部藥劑', icon: P('skill/skcom_heal_up'), type: 'artisan', desc: '以藥草調配各種合劑，提供作戰與技能加成。' },

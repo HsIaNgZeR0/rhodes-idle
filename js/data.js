@@ -531,7 +531,7 @@
     { id: 'seed_crop1', price: 30 }, { id: 'seed_herb1', price: 60 }, { id: 'seed_tree1', price: 600 }, { id: 'bone1', price: 30 },
   ];
   const BOUNTY_SHOP = [
-    { id: 'autoTask', name: '懸賞自動續約', desc: '完成懸賞後自動接取同難度新任務', icon: P('bskill/bskill_tra_spd_limit1'), price: 1000, once: true },
+    { id: 'autoTask', name: '懸賞自動續約', desc: '完成懸賞後自動接取同難度新任務', icon: P('item/1stact'), price: 1000, once: true },
     { id: '7003', name: '尋訪憑證', price: 600, item: true },
     { id: '32001', name: '芯片助劑', price: 150, item: true },
     { id: '4002', name: '至純源石', price: 800, item: true },

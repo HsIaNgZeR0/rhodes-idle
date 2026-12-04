@@ -1,7 +1,8 @@
 // 羅德島放置錄：核心引擎
 (function () {
   const R = window.RI;
-  const { I, SK, A, E, AREAS, CLS, ELITE_GOLD, SHOP, NONCOMBAT, GATHER, ARTISAN_PRES, GEMS, HUNT_AREAS, FARM, PLOTS, POT, OBSTACLES, SPELLS, TACTICS, DUNGEONS, PETS, BOUNTY_SHOP, SLAYER_TIERS } = R;
+  const { I, SK, A, E, AREAS, CLS, ELITE_GOLD, SHOP, NONCOMBAT, GATHER, ARTISAN_PRES, GEMS, HUNT_AREAS, FARM, PLOTS, POT, OBSTACLES, SPELLS, TACTICS, DUNGEONS, PETS, BOUNTY_SHOP, SLAYER_TIERS, FAM, SYNERGY, TOWN_RES, TOWN_B, TOWN_DONATE, TOWN_TRADE, TOWN_TASKS } = R;
+  const TOWN_TICK = 5 * 60000;
   const OPS = window.RI_OPS;
   const SAVE_KEY = 'rhodesIdle.save.v2';
   const VERSION = 2;
@@ -35,6 +36,8 @@
       loot: [], dungeons: {}, kills: {}, found: {}, pity: 0,
       stats: { actions: 0, kills: 0, deaths: 0, goldEarned: 0, pulls: 0, dungeons: 0, steals: 0, stuns: 0, harvests: 0 },
       opts: { notifyDrops: true }, milestones: {},
+      summon: { slots: [null, null] },
+      town: { last: Date.now(), pop: 6, res: { food: 150, build: 120, stone: 80, metal: 0, med: 0 }, b: { dorm: 1, farm: 1 }, tax: 10, tasks: {}, ticks: 0 },
     };
   }
   let S = newState();
@@ -66,6 +69,12 @@
     m['pres:workshop'] = (m['pres:workshop'] || 0) + 4 * upg('workshopLv');
     m['burn'] = (m['burn'] || 0) + 10 * upg('kitchen');
     m['dbl:cooking'] = (m['dbl:cooking'] || 0) + 5 * upg('kitchen');
+    // 召喚物與協同
+    const eqF = S.summon.slots.filter(s => s && s.n > 0).map(s => s.id);
+    eqF.forEach(id => addMods(m, FAM[id].mods));
+    SYNERGY.forEach(sy => { if (eqF.includes(sy.a) && eqF.includes(sy.b)) addMods(m, sy.mods); });
+    // 城鎮建築的永久加成
+    TOWN_B.forEach(b => { const n = S.town.b[b.id] || 0; if (n && b.mods) for (const k in b.mods) m[k] = (m[k] || 0) + b.mods[k] * n; });
     return (modCache = m);
   }
   const mod = (k) => mods()[k] || 0;
@@ -240,7 +249,7 @@
       add('GOLD', rnd(1, a.gold));
       if (Math.random() < 0.7) { const id = a.loot[Math.floor(Math.random() * a.loot.length)]; if (!produce(id, I[id].cat === 'seed' ? rnd(1, 3) : 1)) return 'full'; }
       if (Math.random() < 1 / 800 && produce(a.unique, 1)) notify('op', '取得稀有情報：' + I[a.unique].name, I[a.unique].icon);
-      addXP(sk, a.xp); addMastery(sk, a.id, ivSec); chargePot('intel'); rollPet(sk, ivSec / 60000 * (1 + skillLv(sk) / 99));
+      addXP(sk, a.xp); addMastery(sk, a.id, ivSec); chargePot('intel'); useSummonFor('intel'); rollPet(sk, ivSec / 60000 * (1 + skillLv(sk) / 99));
       S.stats.actions++;
       return 'ok';
     }
@@ -269,6 +278,7 @@
     } else {
       let n = q * mult;
       if (a.multi) n += Math.floor(Math.max(0, skillLv(sk) - a.lv) / 20);
+      if (sk === 'summon') n += 5 * Math.floor(Math.max(0, skillLv(sk) - a.lv) / 10) * mult;
       if (GATHER.includes(sk) && poolCP(sk, 3) && Math.random() < 0.1) n++;
       if (!produce(oid, n)) return 'full';
     }
@@ -277,6 +287,7 @@
     addXP(sk, a.xp * (a.burn && !mult ? 0.2 : 1));
     addMastery(sk, a.id, ivSec);
     chargePot(sk);
+    useSummonFor(sk);
     rollPet(sk, ivSec / 60000 * (1 + skillLv(sk) / 99));
     S.stats.actions++;
     if (!batch) emit('done', { skill: sk, id: a.id });
@@ -632,8 +643,153 @@
     } else { clog(c, '你的攻擊被閃避'); if (!batch) emit('hit', { who: 'p', dmg: 0 }); }
     if (P.leader === 'MEDIC') S.hp = Math.min(P.maxHp, S.hp + P.maxHp * 0.015);
     chargePot('combat');
+    famCombat(c);
     return true;
   }
+
+  // ── 召喚協議 ──
+  function useFam(i) {
+    const s = S.summon.slots[i]; if (!s) return;
+    const f = FAM[s.id];
+    s.n--; addXP('summon', f.useXp); addMastery('summon', s.id, 0.4);
+    if (s.n <= 0) { S.summon.slots[i] = null; invalidate(); notify('warn', '召喚協議用完：' + f.name, f.icon); if (!batch) emit('refresh'); }
+  }
+  function useSummonFor(sk) { S.summon.slots.forEach((s, i) => { if (s && FAM[s.id].skills.includes(sk)) useFam(i); }); }
+  function famMaxHit(f) { return Math.floor(f.dmg * (1 + skillLv('summon') / 100)); }
+  function famCombat(c) {
+    S.summon.slots.forEach((s, i) => {
+      if (!s) return; const f = FAM[s.id]; if (!f.combat) return;
+      if (f.dmg && c.ehp > 0) {
+        if (Math.random() < 0.85) { const d = rnd(1, famMaxHit(f)); c.ehp -= d; clog(c, f.name + ' 造成 ' + d + ' 點傷害'); }
+        else clog(c, f.name + ' 的攻擊落空');
+      }
+      useFam(i);
+    });
+  }
+  function equipFam(id, slot) {
+    const n = have(id); if (!FAM[id] || n < 1) return;
+    const other = S.summon.slots[1 - slot];
+    if (other && other.id === id) { notify('warn', '另一個欄位已裝備同一種召喚物'); return; }
+    const cur = S.summon.slots[slot];
+    if (cur && cur.id !== id) add(cur.id, cur.n);
+    add(id, -n);
+    S.summon.slots[slot] = { id, n: n + (cur && cur.id === id ? cur.n : 0) };
+    invalidate(); emit('refresh'); save();
+  }
+  function unequipFam(slot) {
+    const s = S.summon.slots[slot]; if (!s) return;
+    if (!add(s.id, s.n)) { notify('warn', '倉庫已滿'); return; }
+    S.summon.slots[slot] = null; invalidate(); emit('refresh'); save();
+  }
+  function activeSynergies() {
+    const ids = S.summon.slots.filter(Boolean).map(s => s.id);
+    return SYNERGY.filter(sy => ids.includes(sy.a) && ids.includes(sy.b));
+  }
+
+  // ── 城鎮建設 ──
+  const bCount = id => S.town.b[id] || 0;
+  function townCap() { return 1000 + skillLv('town') * 200; }
+  function townStats() {
+    const T = S.town;
+    let house = 10, need = 0, happy = 10, edu = 0, health = 60, power = 0, tax = 0, built = 0;
+    const prod = {}; for (const r in TOWN_RES) prod[r] = 0;
+    TOWN_B.forEach(b => {
+      const n = bCount(b.id); if (!n) return; built += n;
+      need += b.w * n;
+      const fx = b.fx || {};
+      house += (fx.house || 0) * n; happy += (fx.happy || 0) * n; edu += (fx.edu || 0) * n; health += (fx.health || 0) * n; power += (fx.power || 0) * n; tax += (fx.tax || 0) * n;
+    });
+    happy -= T.tax * 1.5;
+    if (T.res.med > 0) health += 10;
+    if (T.res.food <= 0) health -= 40;
+    happy = Math.max(0, Math.min(100, happy)); edu = Math.min(100, edu); health = Math.max(0, Math.min(100, health));
+    const eff = need ? Math.min(1, T.pop / need) : 1;
+    const mult = eff * (1 + happy / 200 + edu / 200 + power / 100);
+    TOWN_B.forEach(b => { const n = bCount(b.id); if (n && b.prod) for (const r in b.prod) prod[r] += b.prod[r] * n * mult; });
+    const use = { food: T.pop * 0.5, med: T.pop * 0.04 };
+    const net = {}; for (const r in TOWN_RES) net[r] = prod[r] - (use[r] || 0);
+    tax += mod('townTax');
+    const gold = Math.round(T.pop * T.tax * (1 + tax / 100));
+    const xp = (10 + T.pop * 3 + built * 2) * (1 + edu / 100);
+    return { house, need, eff, happy, edu, health, power, tax, mult, prod, use, net, gold, xp, built, cap: townCap() };
+  }
+  function townTick() {
+    const T = S.town, st = townStats(), cap = st.cap;
+    for (const r in TOWN_RES) T.res[r] = Math.max(0, Math.min(cap, T.res[r] + st.net[r]));
+    if (T.res.food > 0) { if (T.pop < st.house) T.pop = Math.min(st.house, T.pop + Math.max(1, Math.ceil((st.house - T.pop) * 0.2 * st.health / 100))); }
+    else T.pop = Math.max(1, Math.floor(T.pop * 0.9));
+    if (st.gold > 0) add('GOLD', st.gold);
+    addXP('town', st.xp);
+    rollPet('town', 0.002);
+    T.ticks++;
+  }
+  function townCatchUp() {
+    const T = S.town, now = Date.now();
+    let n = Math.floor((now - T.last) / TOWN_TICK);
+    if (n <= 0) return;
+    T.last += n * TOWN_TICK;
+    n = Math.min(n, Math.floor(offlineCap() / TOWN_TICK));
+    for (let i = 0; i < n; i++) townTick();
+    if (!batch) { emit('town'); save(); }
+  }
+  function townCost(b) {
+    const n = bCount(b.id), c = {};
+    for (const k in b.cost) c[k] = Math.ceil(b.cost[k] * Math.pow(1.18, n));
+    return c;
+  }
+  function townCanPay(c) { for (const k in c) if ((k === 'gold' ? S.gold : S.town.res[k]) < c[k]) return false; return true; }
+  function townBuild(id) {
+    const b = TOWN_B.find(x => x.id === id); if (!b) return;
+    if (skillLv('town') < b.lv) { notify('warn', '城鎮建設等級不足'); return; }
+    if (bCount(id) >= b.max) { notify('warn', '已達建造上限'); return; }
+    const c = townCost(b);
+    if (!townCanPay(c)) { notify('warn', '資源不足'); return; }
+    for (const k in c) { if (k === 'gold') S.gold -= c[k]; else S.town.res[k] -= c[k]; }
+    S.town.b[id] = bCount(id) + 1;
+    addXP('town', 20 + b.lv * 4);
+    if (b.mods) invalidate();
+    emit('refresh'); save();
+  }
+  function townDonate(id, n) {
+    const d = TOWN_DONATE.find(x => x[0] === id); if (!d) return;
+    const [, r, rate] = d, room = townCap() - S.town.res[r];
+    n = Math.min(n, have(id), Math.ceil(room / rate));
+    if (n <= 0) { notify('warn', room <= 0 ? TOWN_RES[r].name + '已達儲存上限' : '倉庫中沒有' + I[id].name); return; }
+    add(id, -n); S.town.res[r] = Math.min(townCap(), S.town.res[r] + n * rate);
+    emit('refresh'); save();
+  }
+  function townTrade(i, n) {
+    const [r, cost, id, lv] = TOWN_TRADE[i];
+    if (skillLv('town') < lv) { notify('warn', '城鎮建設等級不足'); return; }
+    n = Math.min(n, Math.floor(S.town.res[r] / cost));
+    if (n <= 0) { notify('warn', TOWN_RES[r].name + '不足'); return; }
+    if (!add(id, n)) { notify('warn', '倉庫已滿'); return; }
+    S.town.res[r] -= n * cost;
+    emit('refresh'); save();
+  }
+  function taskDone(t) {
+    const T = S.town;
+    if (t.kind === 'pop') return T.pop >= t.n;
+    if (t.kind === 'b') return bCount(t.key) >= t.n;
+    if (t.kind === 'lv') return skillLv('town') >= t.n;
+    const st = townStats();
+    if (t.kind === 'happy') return st.happy >= t.n;
+    if (t.kind === 'edu') return st.edu >= t.n;
+    return false;
+  }
+  function claimTask(id) {
+    const t = TOWN_TASKS.find(x => x.id === id);
+    if (!t || S.town.tasks[id] || !taskDone(t)) return;
+    const rw = t.reward;
+    if (rw.items && rw.items.some(([i]) => !canAdd(i))) { notify('warn', '倉庫已滿'); return; }
+    S.town.tasks[id] = 1;
+    if (rw.gold) add('GOLD', rw.gold);
+    if (rw.orundum) addOrundum(rw.orundum);
+    (rw.items || []).forEach(([i, n]) => add(i, n));
+    notify('lv', '城鎮任務完成：' + t.txt, TOWN_B[0].icon);
+    emit('refresh'); save();
+  }
+  function setTax(v) { S.town.tax = Math.max(0, Math.min(25, v)); emit('refresh'); save(); }
   function addLoot(id, n) {
     if (upg('autoLoot') && add(id, n)) return;
     const s = S.loot.find(x => x[0] === id);
@@ -806,9 +962,9 @@
     const now = Date.now();
     const dt = now - S.last;
     S.last = now;
-    if (dt <= 0) return;
     if (dt > 60000) { runOffline(dt); return; }
-    advance(dt);
+    if (dt > 0) advance(dt);
+    townCatchUp();
   }
   function offlineCap() { return (upg('offline') ? 24 : 12) * 3600 * 1000; }
   function runOffline(dt) {
@@ -819,6 +975,7 @@
     invalidate(); recalc();
     const t0 = performance.now();
     advance(capped);
+    townCatchUp();
     clock = Date.now();
     const res = batch; batch = null;
     res.ms = dt; res.capped = capped < dt; res.calc = Math.round(performance.now() - t0); res.action = before;
@@ -901,6 +1058,8 @@
     opStats, lvCost, levelUp, eliteCost, canElite, elite, squadSlots, setSquad, expAvail, gacha,
     shopCost, shopReqOk, buyUpgrade, buyItem, sell, canAdd,
     tick, save, load, exportSave, importSave, reset, completion, offlineCap,
+    equipFam, unequipFam, activeSynergies, famMaxHit,
+    townStats, townCost, townCanPay, townBuild, townDonate, townTrade, taskDone, claimTask, setTax, townCap, TOWN_TICK,
     setStyle(s) { S.styles[combatType()] = s; invalidate(); emit('refresh'); save(); },
     setSpell(id) { const sp = SPELLS.find(x => x.id === id); if (skillLv('arts') < sp.lv) { notify('warn', '源石技藝等級不足'); return; } S.spell = id; invalidate(); emit('refresh'); save(); },
     setFood(id) { S.food = id; emit('refresh'); save(); },

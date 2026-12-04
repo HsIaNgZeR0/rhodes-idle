@@ -1,7 +1,7 @@
 // 羅德島放置錄：介面
 (function () {
   const R = window.RI, G = window.G, OPS = window.RI_OPS;
-  const { I, SK, A, E, AREAS, CLS, CLASS_PASSIVE, SHOP, BUY, CATS, NONCOMBAT, HUNT_AREAS, FARM, PLOTS, POT, GEAR_SLOTS, OBSTACLES, SPELLS, TACTICS, DUNGEONS, PETS, BOUNTY_SHOP, SLAYER_TIERS, TAROT_UNIQUE } = R;
+  const { I, SK, A, E, AREAS, CLS, CLASS_PASSIVE, SHOP, BUY, CATS, NONCOMBAT, HUNT_AREAS, FARM, PLOTS, POT, GEAR_SLOTS, OBSTACLES, SPELLS, TACTICS, DUNGEONS, PETS, BOUNTY_SHOP, SLAYER_TIERS, TAROT_UNIQUE, FAM, SYNERGY, TOWN_RES, TOWN_B, TOWN_DONATE, TOWN_TRADE, TOWN_TASKS } = R;
   const $ = (s, r) => (r || document).querySelector(s);
   const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -91,7 +91,7 @@
     if (sc === 'gather') return R.GATHER.includes(k); if (sc === 'artisan') return R.ARTISAN_PRES.includes(k);
     if (sc === 'skill') return SK[k].type !== 'combat'; if (sc === 'combat') return k === 'combat'; return sc === k;
   }
-  const MOD_NAME = { xpAll: '基建技能經驗 +{v}%', gold: '作戰龍門幣 +{v}%', acc: '命中 +{v}%', maxhit: '最大傷害 +{v}%', eva: '閃避 +{v}%', dr: '傷害減免 +{v}', hp: '最大生命 +{v}', regen: '生命回復 +{v}%', stealth: '情報隱匿 +{v}', farmYield: '收成 +{v}%', masteryXP: '精通經驗 +{v}%', burn: '燒焦機率 −{v}%', loot: '掉落 +{v}%', mdmg: '源石技藝傷害 +{v}%' };
+  const MOD_NAME = { xpAll: '基建技能經驗 +{v}%', gold: '作戰龍門幣 +{v}%', acc: '命中 +{v}%', maxhit: '最大傷害 +{v}%', eva: '閃避 +{v}%', dr: '傷害減免 +{v}', hp: '最大生命 +{v}', regen: '生命回復 +{v}%', stealth: '情報隱匿 +{v}', farmYield: '收成 +{v}%', masteryXP: '精通經驗 +{v}%', burn: '燒焦機率 −{v}%', loot: '掉落 +{v}%', mdmg: '源石技藝傷害 +{v}%', townTax: '城鎮稅收 +{v}%' };
   function modText(m) {
     return Object.keys(m).map(k => {
       const v = m[k]; let t;
@@ -158,9 +158,14 @@
     if (k === 'farming') return head + renderFarming();
     if (k === 'training') return head + curPanel(k) + renderTraining();
     if (k === 'tarot') return head + curPanel(k) + renderTarot();
+    if (k === 'town') return head + renderTown();
     let body = '';
     const acts = A[k];
-    if (k === 'hunting') {
+    if (k === 'summon') {
+      const cats = [...new Set(acts.map(a => a.cat))];
+      body = famPanel() + tabsHtml(k, cats) + `<div class="dim small" style="margin-bottom:8px">每次簽訂得到 25 次協議（技能等級每高出該協議 10 級，多 5 次）。憑證可在商店購買。作戰召喚物在你每次攻擊時協助（有傷害的會追加攻擊），基建召喚物在對應技能每完成一次動作時協助；每次協助都會給予召喚協議經驗。</div>` +
+        `<div class="acts">${acts.filter(a => a.cat === tab[k]).map(a => actCard(a, { extra: `<div class="meta">${famDesc(FAM[a.id])}</div>` })).join('')}</div>`;
+    } else if (k === 'hunting') {
       body = HUNT_AREAS.map(ar => {
         const lock = G.skillLv('hunting') < ar.lv;
         return `<div class="sec-h">${ar.name}<small>${lock ? '需要 Lv ' + ar.lv : '雜物 ' + pct(ar.junk) + '・特殊：' + I[ar.special[0]].name + ' ' + pct(ar.special[1])}</small></div>
@@ -191,6 +196,75 @@
     if (g.acc) p.push('命中 +' + g.acc); if (g.str) p.push('近戰強度 +' + g.str); if (g.rstr) p.push('遠程強度 +' + g.rstr); if (g.mdmg) p.push('技藝傷害 +' + g.mdmg + '%');
     if (g.def) p.push('防禦 +' + g.def); if (g.dr) p.push('減傷 +' + g.dr); if (g.hp) p.push('生命 +' + g.hp); if (g.regen) p.push('回復 +' + g.regen + '%'); if (g.spd) p.push('攻速 +' + g.spd + '%');
     return `${GEAR_SLOTS[g.slot]}${g.style ? '・' + TYPE_NAME[g.style] : ''}・需${SK[g.skill].name} ${g.req}・${p.join('、')}`;
+  }
+
+  // 召喚協議
+  const famSkills = f => f.skills.map(s => s === 'combat' ? '作戰' : SK[s].name).join('、');
+  function famDesc(f) { return `協助：${famSkills(f)}・<span class="acc">${modText(f.mods)}${f.dmg ? `・追加攻擊最大 ${G.famMaxHit(f)}` : ''}</span>`; }
+  function famPanel() {
+    const S = G.S, act = G.activeSynergies().map(s => s.name);
+    const slot = i => {
+      const s = S.summon.slots[i];
+      if (!s) return `<div class="it"><span class="ic empty"></span><div class="info"><b>欄位 ${i + 1}：空</b><div class="d">從倉庫選擇召喚協議裝備。</div></div><button class="btn sm pri" data-act="famSlot" data-slot="${i}">裝備</button></div>`;
+      const f = FAM[s.id];
+      return `<div class="it"><img src="${f.icon}" alt=""><div class="info"><b>${f.name}</b> <span class="small">剩 <b class="acc">${fmt(s.n)}</b> 次</span><div class="d">${famDesc(f)}</div></div><div class="row"><button class="btn sm" data-act="famSlot" data-slot="${i}">更換</button><button class="btn sm" data-act="famUn" data-slot="${i}">卸下</button></div></div>`;
+    };
+    return `<div class="card"><b>召喚欄位</b><div class="shop" style="margin-top:8px">${slot(0)}${slot(1)}</div>
+      <details style="margin-top:8px"><summary class="small">協同效果（同時裝備兩個指定召喚物）</summary><div class="small">${SYNERGY.map(sy => `<div class="${act.includes(sy.name) ? 'ok' : 'dim'}">${act.includes(sy.name) ? '▶ ' : ''}${sy.name}：${FAM[sy.a].name} ＋ ${FAM[sy.b].name} → ${modText(sy.mods)}</div>`).join('')}</div></details></div>`;
+  }
+  function famModal(slot) {
+    const list = Object.keys(G.S.bank).filter(id => I[id].fam);
+    openModal(`<h2>召喚欄位 ${slot + 1}</h2>${list.length ? list.map(id => `<div class="row card">${ic(id, G.have(id))}<div style="flex:1;min-width:0"><b>${I[id].name}</b><div class="small dim">${famDesc(FAM[id])}</div></div><button class="btn sm pri" data-act="famEq" data-id="${id}" data-slot="${slot}">裝備</button></div>`).join('') : '<div class="dim">倉庫中沒有召喚協議。可在「召喚協議」技能簽訂。</div>'}
+      <button class="btn" data-act="close">關閉</button>`);
+  }
+
+  // 城鎮建設
+  function townCostHtml(c) {
+    return Object.keys(c).map(k => k === 'gold'
+      ? `<span class="req ${G.S.gold >= c[k] ? '' : 'bad'}"><img src="assets/item/GOLD.png" alt="">${fmt(c[k])}</span>`
+      : `<span class="req ${G.S.town.res[k] >= c[k] ? '' : 'bad'}"><img src="${TOWN_RES[k].icon}" alt="">${fmt(c[k])}</span>`).join('');
+  }
+  function bEffect(b) {
+    const p = [];
+    if (b.prod) for (const r in b.prod) p.push(`每次演算 +${b.prod[r]} ${TOWN_RES[r].name}`);
+    const fx = b.fx || {};
+    if (fx.house) p.push('居住上限 +' + fx.house); if (fx.happy) p.push('幸福 +' + fx.happy + '%'); if (fx.edu) p.push('教育 +' + fx.edu + '%');
+    if (fx.health) p.push('健康 +' + fx.health + '%'); if (fx.power) p.push('生產 +' + fx.power + '%'); if (fx.tax) p.push('稅收 +' + fx.tax + '%');
+    if (b.mods) p.push('<span class="acc">羅德島：' + modText(b.mods) + '</span>');
+    if (b.w) p.push('需人手 ' + b.w);
+    return p.join('・') + '（每座）';
+  }
+  function renderTown() {
+    const S = G.S, T = S.town, st = G.townStats(), lv = G.skillLv('town');
+    const sgn = v => (v >= 0 ? '+' : '−') + fmt(Math.abs(v));
+    let html = `<div class="card"><div class="kv town-kv">
+      <span>人口</span><span><b>${fmt(T.pop)}</b> / ${fmt(st.house)}</span>
+      <span>人手需求</span><span>${fmt(st.need)}（效率 <b class="${st.eff < 1 ? 'bad' : 'ok'}">${pct(st.eff)}</b>）</span>
+      <span>幸福</span><span>${Math.round(st.happy)}%</span><span>教育</span><span>${Math.round(st.edu)}%</span>
+      <span>健康</span><span class="${st.health < 50 ? 'bad' : ''}">${Math.round(st.health)}%</span><span>生產倍率</span><span>×${st.mult.toFixed(2)}</span>
+      <span>稅率</span><span><select id="taxSel" aria-label="稅率">${[0, 5, 10, 15, 20, 25].map(v => `<option value="${v}" ${T.tax === v ? 'selected' : ''}>${v}%</option>`).join('')}</select></span>
+      <span>每次稅收</span><span>${fmt(st.gold)} 龍門幣</span>
+      <span>每次經驗</span><span>${fmt(st.xp)}</span><span>下次演算</span><span data-towntick>—</span></div>
+      <div class="small dim" style="margin-top:6px">每 5 分鐘演算一次（離線照算，上限同離線作業）。居民每人每次消耗 0.5 糧食；缺糧時健康大跌、人口流失。稅率越高，幸福越低（每 1% −1.5 幸福）。幸福與教育提高生產。</div></div>
+      <div class="sec-h">資源 <small>儲存上限 ${fmt(st.cap)}（隨等級提升）</small></div>
+      <div class="tres">${Object.keys(TOWN_RES).map(r => `<div class="tr"><img src="${TOWN_RES[r].icon}" alt=""><div><b>${TOWN_RES[r].name}</b><div class="num">${fmt(T.res[r])}</div><div class="small ${st.net[r] < 0 ? 'bad' : 'ok'}">${sgn(st.net[r])}/次</div></div></div>`).join('')}</div>`;
+    html += `<div class="sec-h">建築 <small>已建 ${st.built} 座</small></div><div class="shop">${TOWN_B.map(b => {
+      const n = S.town.b[b.id] || 0, lock = lv < b.lv, full = n >= b.max, c = G.townCost(b);
+      return `<div class="it ${lock ? 'lock' : ''}"><img src="${b.icon}" alt=""><div class="info"><b>${b.name}</b> <span class="small dim">${n}/${b.max}</span><div class="d">${bEffect(b)}</div>
+        ${lock ? `<div class="small bad">需要城鎮建設 Lv ${b.lv}</div>` : full ? '' : `<div class="ins">${townCostHtml(c)}</div>`}</div>
+        ${full ? '<span class="ok small">已滿</span>' : `<button class="btn sm" data-act="townBuild" data-id="${b.id}" ${lock || !G.townCanPay(c) ? 'disabled' : ''}>建造</button>`}</div>`;
+    }).join('')}</div>`;
+    const donate = TOWN_DONATE.filter(([id]) => G.have(id) > 0);
+    html += `<div class="sec-h">物資交流</div><div class="card"><b>捐贈倉庫物資</b> <span class="small dim">把材料轉成城鎮資源</span>
+      ${donate.length ? `<div class="shop" style="margin-top:6px">${donate.map(([id, r, rate]) => `<div class="it">${ic(id, G.have(id))}<div class="info"><b>${I[id].name}</b><div class="d">1 個 → ${rate} ${TOWN_RES[r].name}</div></div><div class="row"><button class="btn sm" data-act="donate" data-id="${id}" data-n="10">×10</button><button class="btn sm" data-act="donate" data-id="${id}" data-n="999999">全部</button></div></div>`).join('')}</div>` : `<div class="small dim">倉庫中沒有可捐贈的物資。可捐：${TOWN_DONATE.map(([id]) => I[id].name).join('、')}</div>`}</div>
+      <div class="card"><b>城鎮物資換購</b> <span class="small dim">用城鎮資源換取倉庫物品</span><div class="shop" style="margin-top:6px">${TOWN_TRADE.map(([r, cost, id, tlv], i) => `<div class="it ${lv < tlv ? 'lock' : ''}">${ic(id)}<div class="info"><b>${I[id].name}</b><div class="d">${cost} ${TOWN_RES[r].name} → 1 個${lv < tlv ? `・<span class="bad">需 Lv ${tlv}</span>` : ''}</div></div><div class="row"><button class="btn sm" data-act="townTrade" data-i="${i}" data-n="1" ${lv < tlv ? 'disabled' : ''}>×1</button><button class="btn sm" data-act="townTrade" data-i="${i}" data-n="10" ${lv < tlv ? 'disabled' : ''}>×10</button></div></div>`).join('')}</div></div>`;
+    const rwText = rw => [rw.orundum ? '合成玉 ' + rw.orundum : '', rw.gold ? '龍門幣 ' + fmt(rw.gold) : '', ...(rw.items || []).map(([id, n]) => I[id].name + ' ×' + n)].filter(Boolean).join('、');
+    html += `<div class="sec-h">城鎮任務 <small>${Object.keys(T.tasks).length}/${TOWN_TASKS.length}</small></div><div class="shop">${TOWN_TASKS.map(t => {
+      const got = T.tasks[t.id], ok = G.taskDone(t);
+      return `<div class="it ${got ? 'done' : ''}"><img src="assets/item/${got ? 'HGG_SHD' : 'REP_COIN'}.png" alt=""><div class="info"><b>${t.txt}</b><div class="d">獎勵：${rwText(t.reward)}</div></div>
+        ${got ? '<span class="ok small">已領取</span>' : `<button class="btn sm ${ok ? 'pri' : ''}" data-act="claim" data-id="${t.id}" ${ok ? '' : 'disabled'}>${ok ? '領取' : '未達成'}</button>`}</div>`;
+    }).join('')}</div>`;
+    return html;
   }
 
   // 苗圃
@@ -293,6 +367,7 @@
       const id = S.equip[s];
       return `<button class="eslot" data-act="slot" data-slot="${s}">${id ? ic(id) : '<span class="ic empty"></span>'}<span class="small">${GEAR_SLOTS[s]}</span><span class="small dim">${id ? I[id].name : '空'}</span></button>`;
     }).join('')}</div>`;
+    html += `<div class="sec-h">召喚物 <small>每次攻擊消耗 1 次協議</small></div>` + famPanel();
     // 戰利品
     html += `<div class="sec-h">戰利品 <small>${S.loot.length}/50 ${G.upg('autoLoot') ? '・已啟用自動拾取' : ''}</small></div>
       <div class="card"><div class="grid-items loot">${S.loot.length ? S.loot.map(([id, n]) => `<div class="slot">${ic(id, n)}</div>`).join('') : '<span class="dim small">尚無戰利品。陣亡時未拾取的戰利品會遺失。</span>'}</div>
@@ -374,8 +449,9 @@
     if (it.potion) btns.push(`<button class="btn pri sm" data-act="use" data-id="${id}">使用（${it.charges} 次）</button>`);
     if (it.prayer) btns.push(`<button class="btn sm" data-act="bury" data-id="${id}" data-n="999999">全部收容</button>`);
     if (it.use) btns.push(`<button class="btn pri sm" data-act="use" data-id="${id}">使用／打開</button>`);
+    if (it.fam) [0, 1].forEach(i => btns.push(`<button class="btn ${i ? '' : 'pri'} sm" data-act="famEq" data-id="${id}" data-slot="${i}">裝備到欄位 ${i + 1}</button>`));
     openModal(`<div class="row">${ic(id, null, 'l')}<div><h2 style="margin:0">${it.name}</h2><div class="dim small">${CATS[it.cat] || ''}・持有 ${fmt(n)}・單價 ${fmt(it.sell)} 龍門幣</div></div></div>
-      ${it.desc ? `<p class="dim">${it.desc}</p>` : ''}${it.heal ? `<p>回復生命 ${it.heal}</p>` : ''}${it.gear ? `<p class="small">${gearLine(id)}</p>` : ''}${it.potion ? `<p class="small acc">${it.txt}</p>` : ''}
+      ${it.desc ? `<p class="dim">${it.desc}</p>` : ''}${it.heal ? `<p>回復生命 ${it.heal}</p>` : ''}${it.gear ? `<p class="small">${gearLine(id)}</p>` : ''}${it.potion ? `<p class="small acc">${it.txt}</p>` : ''}${it.fam ? `<p class="small">${famDesc(FAM[id])}</p>` : ''}
       ${uses.length ? `<details><summary class="small">用途（${uses.length}）</summary><div class="small dim">${uses.slice(0, 40).join('<br>')}</div></details>` : ''}
       <div class="row" style="margin:10px 0">${btns.join('')}</div>
       ${it.sell ? `<div class="row"><span class="small">出售：</span><button class="btn sm" data-act="sell" data-id="${id}" data-n="1">1</button><button class="btn sm" data-act="sell" data-id="${id}" data-n="10">10</button><button class="btn sm" data-act="sell" data-id="${id}" data-n="${Math.max(0, n - 1)}">保留 1</button><button class="btn sm red" data-act="sell" data-id="${id}" data-n="${n}">全部（${fmt(n * it.sell)}）</button></div>` : ''}
@@ -519,6 +595,7 @@
       if (left <= 0 && !el.dataset.done) { el.dataset.done = 1; rerender(); }
     });
     const bf = $('[data-bonfire]'); if (bf) { const l = S.bonfire ? S.bonfire.until - G.clock : 0; if (l <= 0) rerender(); else bf.textContent = fmtT(l); }
+    const tt = $('[data-towntick]'); if (tt) tt.textContent = fmtT(S.town.last + G.TOWN_TICK - Date.now());
     const cl = $('#clog'); if (cl && S.combat) cl.innerHTML = S.combat.log.map(t => `<div>${esc(t)}</div>`).join('');
     // 作戰中敵人切換時重繪
     if (S.combat) { const key = S.combat.enemy + ':' + (S.combat.idx || 0); if (page === 'combat' && key !== lastCombatKey) { lastCombatKey = key; rerender(); } }
@@ -562,6 +639,7 @@
     if (e.target.id === 'foodSel') G.setFood(e.target.value);
     if (e.target.id === 'optDrops') { G.S.opts.notifyDrops = e.target.checked; G.save(); }
     if (e.target.id === 'useCompost') tab.compost = e.target.checked;
+    if (e.target.id === 'taxSel') G.setTax(+e.target.value);
   });
   document.addEventListener('click', e => {
     const b = e.target.closest('[data-act]'); if (!b || b.disabled) return;
@@ -611,6 +689,13 @@
       case 'close': closeModal(); break;
       case 'export': { const t = $('#expTxt'); t.value = G.exportSave(); t.select(); try { navigator.clipboard.writeText(t.value); toast('lv', '已複製存檔文字'); } catch (er) { } break; }
       case 'import': try { G.importSave($('#impTxt').value); toast('lv', '匯入成功'); } catch (er) { toast('warn', '匯入失敗：' + er.message); } break;
+      case 'famSlot': famModal(+d.slot); return;
+      case 'famEq': G.equipFam(d.id, +d.slot); closeModal(); break;
+      case 'famUn': G.unequipFam(+d.slot); break;
+      case 'townBuild': G.townBuild(d.id); break;
+      case 'donate': G.townDonate(d.id, +d.n); break;
+      case 'townTrade': G.townTrade(+d.i, +d.n); break;
+      case 'claim': G.claimTask(d.id); break;
       case 'reset': if (confirm('確定要刪除這台裝置上的存檔並重新開始？此動作無法復原。')) G.reset(); break;
     }
     if (!['close'].includes(d.act)) rerender();
@@ -621,6 +706,7 @@
     if (type === 'toast') { toast(data.kind, data.text, data.icon); if (data.kind === 'lv' || data.kind === 'pet') rerender(); }
     else if (type === 'action' || type === 'refresh' || type === 'reload' || type === 'mastery') rerender();
     else if (type === 'offline') offlineModal(data);
+    else if (type === 'town') { if (page === 'skill:town') rerender(); }
     else if (type === 'hit' && page === 'combat') { const el = document.getElementById(data.who === 'p' ? 'fE' : 'fP'); if (el && data.dmg) { el.classList.remove('shake'); void el.offsetWidth; el.classList.add('shake'); } }
   });
 

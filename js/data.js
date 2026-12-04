@@ -8,7 +8,7 @@
     I[id] = Object.assign({ id, name, icon: icon.includes('/') ? P(icon) : P('item/' + icon), r, sell, cat }, extra || {});
     return I[id];
   }
-  const CATS = { mat: '基礎材料', chip: '芯片', raw: '狩獵所得', food: '料理', fuel: '燃料', rune: '術式結晶', gear: '信物', potion: '合劑', seed: '種苗', crop: '作物', herb: '藥草', bone: '識別物', exp: '作戰記錄', loot: '情報收藏', misc: '其他' };
+  const CATS = { mat: '基礎材料', chip: '芯片', raw: '狩獵所得', food: '料理', fuel: '燃料', rune: '術式結晶', gear: '信物', potion: '合劑', summon: '召喚協議', seed: '種苗', crop: '作物', herb: '藥草', bone: '識別物', exp: '作戰記錄', loot: '情報收藏', misc: '其他' };
 
   // ═════ 材料 ═════
   const LINES = { G: ['30011', '30012', '30013', '30014'], BOSS: ['30061', '30062', '30063', '30064'], RUSH: ['30031', '30032', '30033', '30034'], STRG: ['30021', '30022', '30023', '30024'], IRON: ['30041', '30042', '30043', '30044'], KETONE: ['30051', '30052', '30053', '30054'] };
@@ -190,6 +190,8 @@
     factory: { name: '製造站', icon: P('bskill/bskill_man_gold1'), type: 'artisan', desc: '生產赤金、作戰記錄、招聘許可與芯片助劑。' },
     trade: { name: '貿易站', icon: P('bskill/bskill_tra_spd1'), type: 'artisan', desc: '接下訂單，用赤金換取龍門幣。' },
     recruit: { name: '公開招募', icon: P('bskill/bskill_hire_spd1'), type: 'artisan', desc: '消耗招聘許可招募新幹員。' },
+    summon: { name: '召喚協議', icon: P('avatar/token_10002_kalts_mon3tr'), type: 'artisan', desc: '以憑證與材料簽訂召喚協議。裝備在兩個召喚欄位後，召喚物會協助作戰或基建工作，每次協助消耗 1 次協議並給予經驗。' },
+    town: { name: '城鎮建設', icon: P('avatar/trap_591_xb2orm'), type: 'township', desc: '在荒野建立生息演算據點。每 5 分鐘演算一次：居民生產資源、繳納稅金，並為羅德島提供永久加成。離線時照常演算。' },
     attack: { name: '攻擊', icon: P('item/MTL_ASC_GRD1'), type: 'combat', desc: '提高近戰命中率，並決定可裝備的武器。' },
     strength: { name: '強度', icon: P('item/MTL_ASC_SPC1'), type: 'combat', desc: '提高近戰最大傷害。' },
     defence: { name: '防禦', icon: P('item/MTL_ASC_TNK1'), type: 'combat', desc: '提高閃避，並決定可裝備的護具。' },
@@ -491,6 +493,104 @@
     { name: '精英', minLv: 75, maxLv: 120, count: [40, 90], coin: 16, req: 70 },
   ];
 
+  // ═════ 召喚協議（召喚）═════
+  item('sh1', '資質憑證', 'LGG_SHD', 3, 4, 'misc', { desc: '簽訂召喚協議用的憑證。可在商店購買。' });
+  item('sh2', '採購憑證', 'EXGG_SHD', 4, 10, 'misc', { desc: '簽訂中階召喚協議用的憑證。可在商店購買。' });
+  item('sh3', '情報憑證', 'REP_COIN', 4, 25, 'misc', { desc: '簽訂高階召喚協議用的憑證。可在商店購買。' });
+  item('sh4', '高級憑證', 'HGG_SHD', 5, 60, 'misc', { desc: '簽訂頂級召喚協議用的憑證。可在商店購買。' });
+  const FAMS = [
+    // [key, 名稱, 官方召喚物圖, 等級, 協助的技能（combat=作戰）, 被動, 召喚物傷害, 憑證, 數量, 副材料, 數量]
+    ['healrb', '醫療探機', 'token_10000_silent_healrb', 1, ['combat'], { regen: 40, hp: 20 }, 0, 'sh1', 6, 'herb1', 2],
+    ['otter', '機械水獺', 'token_10004_otter_motter', 5, ['salvage'], { 'dbl:salvage': 5, 'xp:salvage': 3 }, 0, 'sh1', 6, '30061', 6],
+    ['crab', '磐蟹護衛隊', 'token_10014_bstalk_crab', 10, ['combat'], { dr: 3, eva: 4 }, 0, 'sh1', 8, 'raw2', 3],
+    ['drone', '龍騰.F', 'token_10005_mgllan_drone1', 15, ['combat'], { acc: 6 }, 25, 'sh1', 8, '30041', 5],
+    ['bird', '幻影', 'token_10003_cgbird_bird', 20, ['intel'], { stealth: 15, 'xp:intel': 4 }, 0, 'sh2', 5, 'lt2', 1],
+    ['lasher', '發條羽獸', 'token_10036_lasher_mcbird', 25, ['hunting'], { 'int:hunting': 5, 'xp:hunting': 4 }, 0, 'sh2', 5, 'raw3', 3],
+    ['sand', '沙地獸', 'token_10034_ray_sndbst', 30, ['mining'], { 'dbl:mining': 6, 'xp:mining': 3 }, 0, 'sh2', 6, '30012', 3],
+    ['doll', '詛咒娃娃', 'token_10006_vodfox_doll', 35, ['combat'], { eva: 8, acc: 3 }, 0, 'sh2', 6, 'rn2', 10],
+    ['tentac', '觸手', 'token_10001_deepcl_tentac', 40, ['combat'], { maxhit: 3 }, 60, 'sh2', 8, 'raw4', 3],
+    ['crane', '小螺帽', 'token_10045_alanna_crane', 42, ['workshop', 'factory'], { 'pres:workshop': 5, 'int:factory': 5 }, 0, 'sh2', 8, '30042', 3],
+    ['dusk', '「小自在」', 'token_10015_dusk_drgn', 45, ['crafting'], { 'pres:crafting': 5, 'xp:crafting': 5 }, 0, 'sh3', 5, '30022', 4],
+    ['hypnos', '眠獸', 'token_10021_blkngt_hypnos', 50, ['cooking'], { 'dbl:cooking': 5, 'xp:cooking': 5 }, 0, 'sh3', 5, 'crop4', 4],
+    ['wolf', '狼群', 'token_10028_vigil_wolf', 55, ['combat'], { acc: 5 }, 90, 'sh3', 6, 'raw6', 3],
+    ['oblisk', '沙之碑', 'token_10011_beewax_oblisk', 58, ['refining', 'power'], { 'xp:refining': 6, 'xp:power': 6 }, 0, 'sh3', 6, '3113', 4],
+    ['cannon', '工程蓄水炮', 'token_10009_weedy_cannon', 60, ['combat'], { maxhit: 4 }, 110, 'sh3', 7, '30043', 2],
+    ['sword', '「耀陽」', 'token_10019_nearl2_sword', 65, ['combat'], { maxhit: 5, dr: 2 }, 130, 'sh3', 8, '30013', 3],
+    ['soul1', '「清平」', 'token_10020_ling_soul1', 70, ['pharmacy', 'tarot'], { 'pres:pharmacy': 6, 'xp:tarot': 6 }, 0, 'sh4', 3, 'herb4', 3],
+    ['soul2', '「逍遙」', 'token_10020_ling_soul2', 74, ['combat'], { eva: 10, dr: 3 }, 0, 'sh4', 3, '30053', 2],
+    ['soul3', '「弦驚」', 'token_10020_ling_soul3', 78, ['combat'], { acc: 8 }, 170, 'sh4', 4, '30033', 2],
+    ['twin', '鏡中虛影', 'token_10007_phatom_twin', 82, ['intel', 'trade', 'recruit'], { stealth: 20, 'xp:trade': 6, 'xp:recruit': 6 }, 0, 'sh4', 4, 'lt6', 1],
+    ['mon3tr', 'Mon3tr', 'token_10002_kalts_mon3tr', 88, ['combat'], { regen: 60 }, 240, 'sh4', 5, '30014', 1],
+    ['dedant', '斯卡蒂的海嗣', 'token_10017_skadi2_dedant', 95, ['combat'], { maxhit: 8, hp: 80 }, 200, 'sh4', 6, '30024', 1],
+  ];
+  const FAM = {};
+  FAMS.forEach(([k, n, tok, lv, skills, mods, dmg, sh, shn, sec, secn]) => {
+    const id = 'fam_' + k, combat = skills[0] === 'combat';
+    item(id, n, 'avatar/' + tok, Math.min(6, 2 + Math.floor(lv / 20)), 2 + Math.floor(lv / 4), 'summon', { fam: true, desc: '召喚協議：裝備在召喚欄位後生效，每次協助消耗 1 次。' });
+    FAM[id] = { id, name: n, icon: P('avatar/' + tok), lv, skills, combat, mods, dmg, useXp: Math.max(1, Math.round(lv / 6)) };
+    act('summon', { id, lv, time: 5, xp: Math.round(8 + lv * 1.6), out: [id, 25], in: [[sh, shn], [sec, secn]], cat: combat ? '作戰召喚物' : '基建召喚物' });
+  });
+  const SYNERGY = [
+    { a: 'fam_soul1', b: 'fam_soul2', name: '清平逍遙', mods: { xpAll: 3, regen: 30 } },
+    { a: 'fam_soul2', b: 'fam_soul3', name: '歲相', mods: { maxhit: 5, eva: 5 } },
+    { a: 'fam_healrb', b: 'fam_mon3tr', name: '醫療支援', mods: { regen: 80, dr: 3 } },
+    { a: 'fam_wolf', b: 'fam_tentac', name: '獸群圍獵', mods: { acc: 8 } },
+    { a: 'fam_otter', b: 'fam_sand', name: '荒野勘探', mods: { 'dbl:mining': 4, 'dbl:salvage': 4 } },
+    { a: 'fam_drone', b: 'fam_cannon', name: '火力壓制', mods: { acc: 5, maxhit: 3 } },
+  ];
+  BUY.push({ id: 'sh1', price: 40 }, { id: 'sh2', price: 150 }, { id: 'sh3', price: 600 }, { id: 'sh4', price: 2000 });
+
+  // ═════ 城鎮建設（生息演算據點）═════
+  const TOWN_RES = {
+    food: { name: '糧食', icon: P('item/ap_supply_lt_100_2024_6') }, build: { name: '建材', icon: P('item/act28side_token_box') },
+    stone: { name: '石料', icon: P('item/MTL_SL_G1') }, metal: { name: '異鐵', icon: P('item/MTL_SL_IRON1') }, med: { name: '藥品', icon: P('item/ap_supply_lt_80') },
+  };
+  const TOWN_B = [
+    // id, 名稱, 圖, 城鎮等級, 上限, 需要人手, 每次演算產出, 效果, 對羅德島的永久加成（每座）, 基本造價
+    { id: 'dorm', name: '基地建築', ic: 'trap_591_xb2orm', lv: 1, max: 30, w: 0, fx: { house: 8 }, cost: { build: 30, stone: 15, gold: 500 } },
+    { id: 'bench', name: '簡約長椅', ic: 'trap_612_xb2obch', lv: 1, max: 10, w: 0, fx: { happy: 2 }, cost: { build: 20, gold: 300 } },
+    { id: 'farm', name: '稻谷種植槽', ic: 'trap_544_xb2fmr', lv: 1, max: 25, w: 2, prod: { food: 10 }, cost: { build: 25, gold: 400 } },
+    { id: 'wood', name: '木料加工廠', ic: 'trap_567_xb2chm2', lv: 1, max: 25, w: 2, prod: { build: 8 }, cost: { stone: 20, gold: 400 } },
+    { id: 'quarry', name: '石料加工廠', ic: 'trap_566_xb2chm', lv: 5, max: 25, w: 2, prod: { stone: 6 }, cost: { build: 30, gold: 600 } },
+    { id: 'fountain', name: '澄澈清泉', ic: 'trap_610_xb2ofnt', lv: 8, max: 10, w: 0, fx: { happy: 4 }, cost: { stone: 40, build: 20, gold: 1500 } },
+    { id: 'medic', name: '藥品供給站', ic: 'trap_584_xb2mkstr', lv: 10, max: 15, w: 2, prod: { med: 3 }, fx: { health: 3 }, cost: { build: 40, stone: 30, gold: 2000 } },
+    { id: 'plant', name: '清幽盆栽', ic: 'trap_611_xb2oppt', lv: 12, max: 10, w: 0, fx: { happy: 3 }, cost: { build: 30, food: 30, gold: 1200 } },
+    { id: 'metal', name: '金屬加工廠', ic: 'trap_564_xb2txtl', lv: 15, max: 25, w: 3, prod: { metal: 4 }, cost: { build: 50, stone: 50, gold: 3000 } },
+    { id: 'kitchen', name: '食品加工廠', ic: 'trap_562_xb2bbq', lv: 20, max: 20, w: 4, prod: { food: 28 }, cost: { build: 80, metal: 20, gold: 6000 } },
+    { id: 'depot', name: '補給車出發站台', ic: 'trap_615_xb2osta', lv: 20, max: 10, w: 2, fx: { tax: 15 }, cost: { build: 60, metal: 30, gold: 8000 } },
+    { id: 'power', name: '能源增幅裝置', ic: 'trap_609_xb2opwr', lv: 25, max: 10, w: 1, fx: { power: 4 }, cost: { metal: 60, stone: 40, gold: 12000 } },
+    { id: 'school', name: '「基建能手」', ic: 'trap_595_xb2otph', lv: 30, max: 10, w: 2, fx: { edu: 6 }, cost: { build: 80, med: 30, gold: 15000 } },
+    { id: 'tools', name: '工具供給站', ic: 'trap_620_xb2ohwstr', lv: 35, max: 5, w: 2, mods: { 'dbl:all': 1 }, cost: { metal: 120, build: 100, gold: 40000 } },
+    { id: 'armory', name: '裝備供給站', ic: 'trap_632_xb2oeqstr', lv: 40, max: 5, w: 2, mods: { hp: 15, dr: 1 }, cost: { metal: 150, stone: 120, gold: 60000 } },
+    { id: 'core', name: '核心能源基站', ic: 'trap_638_xb2oafkp', lv: 50, max: 5, w: 4, mods: { xpAll: 1, masteryXP: 1 }, cost: { metal: 250, stone: 200, med: 80, gold: 120000 } },
+  ];
+  TOWN_B.forEach(b => { b.icon = P('avatar/' + b.ic); });
+  // 倉庫物資 → 城鎮資源
+  const TOWN_DONATE = [['crop1', 'food', 3], ['crop2', 'food', 5], ['crop3', 'food', 8], ['raw1', 'food', 3], ['raw2', 'food', 5], ['raw3', 'food', 7],
+    ['fuel1', 'build', 2], ['30061', 'build', 3], ['3112', 'build', 5], ['30011', 'stone', 2], ['30012', 'stone', 8], ['30041', 'metal', 2], ['30042', 'metal', 8], ['herb1', 'med', 3], ['herb2', 'med', 6]];
+  // 城鎮資源 → 倉庫物資 [資源, 數量, 物品, 城鎮等級]
+  const TOWN_TRADE = [['food', 25, 'food1', 1], ['build', 40, '3112', 5], ['stone', 30, '30012', 10], ['metal', 30, '30042', 15], ['med', 25, 'herb3', 25], ['metal', 120, '3003', 30], ['food', 150, 'food6', 40]];
+  const TOWN_TASKS = [
+    { id: 't1', kind: 'pop', n: 10, txt: '人口達到 10', reward: { gold: 2000, items: [['7001', 1]] } },
+    { id: 't2', kind: 'b', key: 'farm', n: 3, txt: '擁有 3 座稻谷種植槽', reward: { orundum: 50 } },
+    { id: 't3', kind: 'pop', n: 25, txt: '人口達到 25', reward: { orundum: 100, items: [['sh1', 20]] } },
+    { id: 't4', kind: 'happy', n: 20, txt: '幸福度達到 20%', reward: { gold: 8000 } },
+    { id: 't5', kind: 'b', key: 'quarry', n: 5, txt: '擁有 5 座石料加工廠', reward: { items: [['sh2', 10]] } },
+    { id: 't6', kind: 'lv', n: 20, txt: '城鎮建設達到 Lv 20', reward: { orundum: 150, items: [['7003', 1]] } },
+    { id: 't7', kind: 'pop', n: 60, txt: '人口達到 60', reward: { orundum: 200, items: [['sh3', 10]] } },
+    { id: 't8', kind: 'edu', n: 30, txt: '教育度達到 30%', reward: { items: [['2003', 10]] } },
+    { id: 't9', kind: 'b', key: 'tools', n: 1, txt: '建造工具供給站', reward: { items: [['32001', 1]] } },
+    { id: 't10', kind: 'pop', n: 120, txt: '人口達到 120', reward: { orundum: 300, items: [['7003', 2]] } },
+    { id: 't11', kind: 'lv', n: 50, txt: '城鎮建設達到 Lv 50', reward: { items: [['4002', 2]] } },
+    { id: 't12', kind: 'b', key: 'core', n: 1, txt: '建造核心能源基站', reward: { orundum: 500, items: [['sh4', 10]] } },
+    { id: 't13', kind: 'pop', n: 200, txt: '人口達到 200', reward: { items: [['7003', 3]] } },
+    { id: 't14', kind: 'lv', n: 80, txt: '城鎮建設達到 Lv 80', reward: { orundum: 600, items: [['4002', 5]] } },
+  ];
+  PETS.push(
+    { id: 'char_2023_ling', name: '令', src: 'summon', mods: { 'xp:summon': 5 }, icon: P('avatar/char_2023_ling') },
+    { id: 'char_4080_lin', name: '林', src: 'town', mods: { townTax: 10 }, icon: P('avatar/char_4080_lin') });
+
   window.RI = { I, SK, A, E, AREAS, CLS, CLASS_PASSIVE, ELITE_GOLD, SHOP, BUY, CATS, LINES, NONCOMBAT, GATHER, ARTISAN_PRES, GEMS, HUNT_AREAS,
-    FARM, PLOTS, POT, POTIONS, GEAR_SLOTS, OBSTACLES, SPELLS, TACTICS, DUNGEONS, PETS, BOUNTY_SHOP, SLAYER_TIERS, TAROT_UNIQUE };
+    FARM, PLOTS, POT, POTIONS, GEAR_SLOTS, OBSTACLES, SPELLS, TACTICS, DUNGEONS, PETS, BOUNTY_SHOP, SLAYER_TIERS, TAROT_UNIQUE,
+    FAM, SYNERGY, TOWN_RES, TOWN_B, TOWN_DONATE, TOWN_TRADE, TOWN_TASKS };
 })();

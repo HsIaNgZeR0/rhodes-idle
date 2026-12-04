@@ -8,7 +8,7 @@
     I[id] = Object.assign({ id, name, icon: icon.includes('/') ? P(icon) : P('item/' + icon), r, sell, cat }, extra || {});
     return I[id];
   }
-  const CATS = { mat: '基礎材料', chip: '芯片', raw: '狩獵所得', food: '料理', fuel: '燃料', rune: '術式結晶', gear: '信物', potion: '合劑', summon: '召喚協議', seed: '種苗', crop: '作物', herb: '藥草', bone: '識別物', exp: '作戰記錄', loot: '情報收藏', misc: '其他' };
+  const CATS = { mat: '基礎材料', chip: '芯片', raw: '狩獵所得', food: '料理', fuel: '燃料', rune: '術式結晶', gear: '模組', potion: '合劑', summon: '召喚協議', seed: '種苗', crop: '作物', herb: '藥草', bone: '識別物', exp: '作戰記錄', loot: '情報收藏', misc: '其他' };
 
   // ═════ 材料 ═════
   const LINES = { G: ['30011', '30012', '30013', '30014'], BOSS: ['30061', '30062', '30063', '30064'], RUSH: ['30031', '30032', '30033', '30034'], STRG: ['30021', '30022', '30023', '30024'], IRON: ['30041', '30042', '30043', '30044'], KETONE: ['30051', '30052', '30053', '30054'] };
@@ -147,9 +147,18 @@
     POT[t] = { name: n, lv, herb, scope, txt };
   });
 
-  // ═════ 信物（裝備）═════
-  const TIER_NAME = ['', '信物復製品', '信物原件', '信物藏品', '傳承信物', '遺產信物', '皇家信物'];
-  const GEAR_SLOTS = { weapon: '主武器', armor: '重裝信物', medic: '醫療信物', vanguard: '先鋒信物', support: '輔助信物', special: '特種信物' };
+  // ═════ 模組（裝備）：圖示與名稱取自官方幹員模組 ═════
+  const GEAR_SLOTS = { weapon: '主武器', armor: '重裝模組', medic: '醫療模組', vanguard: '先鋒模組', support: '輔助模組', special: '特種模組' };
+  const GEAR_DEF = {
+    WARRIOR: [['cutter', '可替換刀具套裝', '刻刀'], ['peacok', '斷罪之拳', '斷罪者'], ['flameb', '鏽損的斷刀', '炎客'], ['franka', '尖端鋁熱單元', '芙蘭卡'], ['chen', '羅德島制式劍', '陳'], ['nearl2', '耀陽鋒刃', '耀騎士臨光']],
+    SNIPER: [['yuki', '手裡劍', '白雪'], ['shotst', '獵刀', '流星'], ['cuttle', '槍支調試工具組', '安哲拉'], ['toddi', '弩箭調試箱', '熔泉'], ['shwaz', '定製弩配件套裝', '黑'], ['angel', '能天使的傑作', '能天使']],
+    CASTER: [['indigo', '法杖保養套裝', '深靛'], ['nights', '女巫的帽子', '夜煙'], ['qanik', '自製登山杖', '雪絨'], ['amiya', 'DWDB-221E', '阿米婭'], ['ebnhlz', '源石骰子收納盒', '黑鍵'], ['mostma', '鎖與匙之家', '莫斯提馬']],
+    TANK: [['yak', '父親的袍子', '角峰'], ['snakek', '超強棒球套裝', '蛇屠箱'], ['nearl', '改良騎士盾牌', '臨光'], ['moeshd', '作戰靴', '可頌'], ['demkni', '閒置的拳擊手套', '塞雷婭'], ['nian', '混沌陣列', '年']],
+    MEDIC: [['ccheal', '「請遵醫囑」', '嘉維爾'], ['myrrh', '「生命的短暫」', '末藥'], ['breeze', '外科醫療套組', '微風'], ['whispr', '古樸的急救箱', '絮雨'], ['cgbird', '「封閉的希望」', '夜鶯'], ['kalts', 'Mon2tr', '凱爾希']],
+    PIONEER: [['blackd', '耐低溫通訊設備', '訊使'], ['scave', '「專屬餐具」', '清道夫'], ['grani', '騎警套裝', '格拉尼'], ['sddrag', '槍刃清潔套裝', '葦草'], ['siege', '「糖果盒」', '推進之王'], ['bpipe', '破城矛彈夾', '風笛']],
+    SUPPORT: [['skgoat', '待確認的申請表', '地靈'], ['deepcl', '詭異的調色盤', '深海色'], ['otter', '咪波控制終端XP', '梅爾'], ['glacus', '外骨骼裝備', '格勞克斯'], ['aglina', '重力校準模組', '安潔莉娜'], ['mgllan', '專業無人機操作模組', '麥哲倫']],
+    SPECIAL: [['gravel', '隱秘行動工具包', '礫'], ['strong', '精鋼刀具套組', '孑'], ['slchan', '「凌絕頂」', '崖心'], ['red', '神秘的道具包', '紅'], ['weedy', '仿生海龍改型', '溫蒂'], ['phatom', '克里斯汀小姐的毛氈', '傀影']],
+  };
   const EQUIP_REQ = [0, 1, 10, 20, 30, 45, 60];
   const CRAFT_REQ = [0, 1, 10, 25, 40, 60, 80];
   function gearStats(cls, t) {
@@ -166,8 +175,9 @@
   }
   for (const k in CLS) for (let t = 1; t <= 6; t++) {
     const g = gearStats(k, t);
-    item('g_' + CLS[k].key + t, CLS[k].name + TIER_NAME[t], 'tier' + t + '_' + CLS[k].key, t, [0, 30, 150, 600, 2400, 9000, 30000][t], 'gear',
-      { gear: Object.assign(g, { tier: t, req: EQUIP_REQ[t], cls: k }) });
+    const [img, nm, op] = GEAR_DEF[k][t - 1];
+    item('g_' + CLS[k].key + t, nm, 'equip/uniequip_002_' + img, t, [0, 30, 150, 600, 2400, 9000, 30000][t], 'gear',
+      { gear: Object.assign(g, { tier: t, req: EQUIP_REQ[t], cls: k }), desc: CLS[k].name + '模組・第 ' + t + ' 階（原型：' + op + '的模組）' });
   }
   // 塔羅
   const TAROT_NAMES = ['節制', '倒吊人', '隱者', '星', '教宗', '力量', '魔術師', '戰車'];
@@ -182,7 +192,7 @@
     workshop: { name: '加工站', icon: P('bskill/bskill_formula_spd_headb1'), type: 'artisan', desc: '依官方加工站配方把材料加工成高階材料與芯片。' },
     intel: { name: '情報蒐集', icon: P('bskill/bskill_meet_spd1'), type: 'thieving', desc: '向各地人物打聽情報、順手牽羊。失敗會被識破並暫停一段時間。' },
     farming: { name: '苗圃種植', icon: P('enemy/enemy_10065_ftzlc_2'), type: 'farming', desc: '在苗圃種下種苗，經過一段時間後收成。與其他動作同時進行。' },
-    crafting: { name: '信物工坊', icon: P('bskill/bskill_ws_device'), type: 'artisan', desc: '用材料與芯片打造各職業信物（裝備）。' },
+    crafting: { name: '模組工坊', icon: P('bskill/bskill_ws_device'), type: 'artisan', desc: '用材料與芯片打造各職業模組（裝備）。' },
     refining: { name: '源石精煉', icon: P('bskill/bskill_ws_Crystalline'), type: 'artisan', desc: '把源石碎片精煉成施放源石技藝用的術式結晶。' },
     pharmacy: { name: '醫療部藥劑', icon: P('skill/skcom_heal_up'), type: 'artisan', desc: '以藥草調配各種合劑，提供作戰與技能加成。' },
     training: { name: '戰術演習', icon: P('bskill/bskill_ctrl_train_spd1'), type: 'agility', desc: '建造演習關卡並反覆演練。已建造的關卡提供永久被動效果。' },
@@ -254,7 +264,7 @@
     act('workshop', { lv: 35, time: 4, xp: 45, out: ['32' + n + '2', 1], in: [['32' + n + '1', 2]], gold: 300, cat: '芯片' });
     act('workshop', { lv: 70, time: 6, xp: 160, out: ['32' + n + '3', 1], in: [['32' + n + '2', 2], ['32001', 1]], gold: 600, cat: '芯片' });
   }
-  // 信物工坊（工藝／鍛造裝備）
+  // 模組工坊（工藝／鍛造裝備）
   const CLS_MATS = { WARRIOR: ['IRON', 'G', '30135'], TANK: ['G', 'BOSS', '30115'], SNIPER: ['RUSH', 'IRON', '30125'], CASTER: ['KETONE', 'STRG', '30125'],
     MEDIC: ['STRG', 'RUSH', '30115'], PIONEER: ['BOSS', 'STRG', '30115'], SUPPORT: ['KETONE', 'G', '30125'], SPECIAL: ['IRON', 'BOSS', '30135'] };
   for (const k in CLS) for (let t = 1; t <= 6; t++) {

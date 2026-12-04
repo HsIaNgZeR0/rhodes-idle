@@ -180,7 +180,7 @@
       body = `<div class="acts">${acts.map(a => actCard(a, { extra: G.skillLv(k) >= a.lv ? `<div class="meta">成功率 <b class="${G.stealChance(a) > 0.8 ? 'ok' : ''}">${pct(G.stealChance(a))}</b>・龍門幣 1～${a.gold}・可能取得：</div><div class="ins">${a.loot.map(id => ic(id, null, 's')).join('')}</div>` : '' })).join('')}</div>`;
     } else if (k === 'workshop' || k === 'crafting' || k === 'pharmacy') {
       const cats = [...new Set(acts.map(a => a.cat))];
-      body = tabsHtml(k, cats) + (k === 'crafting' ? '<div class="dim small" style="margin-bottom:8px">信物即裝備：在倉庫點選後可裝備，提供作戰數值。主武器（近衛／狙擊／術師信物）決定攻擊類型。</div>' : '') +
+      body = tabsHtml(k, cats) + (k === 'crafting' ? '<div class="dim small" style="margin-bottom:8px">模組即裝備：在倉庫點選後可裝備，提供作戰數值。主武器（近衛／狙擊／術師模組）決定攻擊類型。</div>' : '') +
         `<div class="acts">${acts.filter(a => a.cat === tab[k]).map(a => actCard(a, { extra: k === 'crafting' ? `<div class="meta">${gearLine(a.out[0])}</div>` : k === 'pharmacy' ? `<div class="meta">${I[a.out[0]].txt}・${I[a.out[0]].charges} 次</div>` : '' })).join('')}</div>`;
     } else {
       body = `<div class="acts">${acts.map(a => actCard(a)).join('')}</div>`;
@@ -363,7 +363,7 @@
       </div>
     </div>`;
     // 裝備
-    html += `<div class="sec-h">裝備信物 <small>點欄位更換</small></div><div class="equip">${Object.keys(GEAR_SLOTS).map(s => {
+    html += `<div class="sec-h">裝備模組 <small>點欄位更換</small></div><div class="equip">${Object.keys(GEAR_SLOTS).map(s => {
       const id = S.equip[s];
       return `<button class="eslot" data-act="slot" data-slot="${s}">${id ? ic(id) : '<span class="ic empty"></span>'}<span class="small">${GEAR_SLOTS[s]}</span><span class="small dim">${id ? I[id].name : '空'}</span></button>`;
     }).join('')}</div>`;
@@ -400,7 +400,7 @@
     const list = Object.keys(S.bank).filter(id => I[id].gear && I[id].gear.slot === slot).sort((a, b) => I[b].gear.tier - I[a].gear.tier);
     openModal(`<h2>${GEAR_SLOTS[slot]}</h2>
       ${S.equip[slot] ? `<div class="card">目前：${ic(S.equip[slot])} ${I[S.equip[slot]].name}<div class="small dim">${gearLine(S.equip[slot])}</div><button class="btn sm" data-act="unequip" data-slot="${slot}">卸下</button></div>` : ''}
-      ${list.length ? list.map(id => `<div class="row card">${ic(id, G.have(id))}<div style="flex:1;min-width:0"><b>${I[id].name}</b><div class="small dim">${gearLine(id)}</div></div><button class="btn sm pri" data-act="equip" data-id="${id}">裝備</button></div>`).join('') : '<div class="dim">倉庫中沒有此欄位的信物。可在「信物工坊」打造。</div>'}
+      ${list.length ? list.map(id => `<div class="row card">${ic(id, G.have(id))}<div style="flex:1;min-width:0"><b>${I[id].name}</b><div class="small dim">${gearLine(id)}</div></div><button class="btn sm pri" data-act="equip" data-id="${id}">裝備</button></div>`).join('') : '<div class="dim">倉庫中沒有此欄位的模組。可在「模組工坊」打造。</div>'}
       <button class="btn" data-act="close">關閉</button>`);
   }
 
@@ -714,7 +714,7 @@
   const loaded = G.load();
   render();
   if (!loaded) openModal(`<h2>歡迎來到羅德島，博士</h2><p>這是一款明日方舟主題的放置遊戲。選擇左側技能開始採集、加工、作戰；所有動作在離開頁面後仍會依離線時間結算。</p>
-    <ul class="small"><li>先在「廢墟回收」「源石採掘」「荒野狩獵」累積材料。</li><li>「宿舍炊事」做料理，作戰時回復生命。</li><li>到「作戰」頁裝備信物（倉庫已有一件近衛信物復製品）、挑戰切爾諾伯格的敵人。</li><li>累積合成玉到「尋訪」招募幹員，編入隊伍提升作戰能力。</li></ul>
+    <ul class="small"><li>先在「廢墟回收」「源石採掘」「荒野狩獵」累積材料。</li><li>「宿舍炊事」做料理，作戰時回復生命。</li><li>到「作戰」頁裝備模組（倉庫已有一件近衛模組「可替換刀具套裝」）、挑戰切爾諾伯格的敵人。</li><li>累積合成玉到「尋訪」招募幹員，編入隊伍提升作戰能力。</li></ul>
     <button class="btn pri" data-act="close">開始</button>`);
   G.tick();
   function frame() { G.tick(); bars(); requestAnimationFrame(frame); }

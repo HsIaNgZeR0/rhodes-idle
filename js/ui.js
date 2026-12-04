@@ -32,12 +32,12 @@
     const farmReady = Object.keys(PLOTS).some(t => G.S.farm.plots[t].some(p => p && G.plotReady(p)));
     $('#sidebar').innerHTML = `
       <div class="nav-h">總覽</div>
-      ${nav('bank', 'assets/bskill/bskill_ws_build1.png', '倉庫', `<span class="lv" data-bankcap></span>`)}
+      ${nav('bank', 'assets/bskill/bskill_man_spd_limit1.png', '倉庫', `<span class="lv" data-bankcap></span>`)}
       ${nav('shop', 'assets/item/GOLD.png', '商店')}
       ${nav('ops', 'assets/avatar/char_002_amiya.png', '幹員編隊')}
       ${nav('gacha', 'assets/item/TKT_GACHA.png', '尋訪')}
-      ${nav('completion', 'assets/bskill/bskill_ctrl_amiya.png', '完成度')}
-      ${nav('settings', 'assets/bskill/bskill_ctrl_c_spd.png', '設定與存檔')}
+      ${nav('completion', 'assets/item/act1lock_point_reward.png', '完成度')}
+      ${nav('settings', 'assets/item/mod_unlock_token.png', '設定與存檔')}
       <div class="nav-h">作戰</div>
       ${nav('combat', 'assets/enemy/enemy_1007_slime.png', '作戰', S.action && S.action.combat ? '<i class="run"></i>' : '')}
       ${['attack', 'strength', 'defence', 'hitpoints', 'ranged', 'arts', 'command', 'bounty'].map(sk).join('')}
@@ -272,9 +272,9 @@
   // 苗圃
   function renderFarming() {
     const S = G.S;
-    let html = `<div class="card"><div class="row" style="justify-content:space-between"><div><b>堆肥</b>：持有 ${ic('compost', G.have('compost'), 's')}　爐渣 ${ic('ash', G.have('ash'), 's')}<div class="dim small">10 個爐渣 → 1 個堆肥。種植時使用堆肥：不會枯萎、收成 +50%。</div></div>
+    let html = `<div class="card"><div class="row" style="justify-content:space-between"><div><b>營養液噴灑器</b>：持有 ${ic('compost', G.have('compost'), 's')}　爐渣 ${ic('ash', G.have('ash'), 's')}<div class="dim small">10 個爐渣 → 1 個營養液噴灑器（官方效果：種植槽掉落 ×1.5）。種植時使用：不會枯萎、收成 +50%。</div></div>
       <div class="row"><button class="btn sm" data-act="compost" data-n="1">製作 1</button><button class="btn sm" data-act="compost" data-n="10">製作 10</button><button class="btn pri sm" data-act="harvestAll">全部收成</button></div></div>
-      <label class="chk"><input type="checkbox" id="useCompost" ${tab.compost !== false ? 'checked' : ''}> 種植時使用堆肥</label></div>`;
+      <label class="chk"><input type="checkbox" id="useCompost" ${tab.compost !== false ? 'checked' : ''}> 種植時使用營養液噴灑器</label></div>`;
     for (const t in PLOTS) {
       const crops = FARM.filter(f => f.type === t);
       html += `<div class="sec-h">${PLOTS[t].name}<small>需 ${crops[0].seedQty} 個種苗／格</small></div><div class="plots">`;
@@ -287,7 +287,7 @@
           html += `<div class="plot"><div class="dim small">空地</div><div class="seeds">${crops.map(c => `<button class="seedbtn ${G.skillLv('farming') < c.lv || G.have(c.seed) < c.seedQty ? 'off' : ''}" data-act="plant" data-t="${t}" data-i="${i}" data-c="${c.id}" title="${c.name}（Lv ${c.lv}，${fmtT(c.time)}）">${ic(c.seed, G.have(c.seed), 's')}</button>`).join('')}</div></div>`;
         } else {
           const c = FARM.find(f => f.id === p.crop), ready = G.plotReady(p);
-          html += `<div class="plot ${ready ? 'ready' : ''}"><div class="row">${ic(c.prod[0] in I ? c.prod[0] : c.seed, null, 's')}<b>${c.name}</b>${p.compost ? '<span class="tag2">堆肥</span>' : ''}</div>
+          html += `<div class="plot ${ready ? 'ready' : ''}"><div class="row">${ic(c.prod[0] in I ? c.prod[0] : c.seed, null, 's')}<b>${c.name}</b>${p.compost ? '<span class="tag2">噴灑器</span>' : ''}</div>
             <div class="bar"><i data-plotbar="${t}:${i}"></i></div><div class="small dim" data-plot="${t}:${i}"${ready ? ' data-done="1"' : ''}>${ready ? '可以收成' : fmtT(c.time - (Date.now() - p.t0))}</div>
             ${ready ? `<button class="btn pri sm" data-act="harvest" data-t="${t}" data-i="${i}">收成</button>` : ''}</div>`;
         }

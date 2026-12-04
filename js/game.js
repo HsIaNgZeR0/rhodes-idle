@@ -428,7 +428,7 @@
     const p = S.farm.plots[type][idx]; if (!p || !plotReady(p)) return null;
     const c = FARM.find(f => f.id === p.crop);
     S.farm.plots[type][idx] = null;
-    if (!p.compost && Math.random() < 0.2) { notify('warn', c.name + ' 枯萎了……（使用堆肥可避免）'); emit('refresh'); save(); return 0; }
+    if (!p.compost && Math.random() < 0.2) { notify('warn', c.name + ' 枯萎了……（使用營養液噴灑器可避免）'); emit('refresh'); save(); return 0; }
     const yieldP = 1 + (mod('farmYield') + potVal('farm', 'farming') + (p.compost ? 50 : 0) + skillLv('farming') * 0.5) / 100;
     let n = c.type === 'tree' ? c.prod[1] : (c.type === 'allot' ? rnd(5, 12) : rnd(3, 8));
     n = Math.max(1, Math.round(n * yieldP));

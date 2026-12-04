@@ -46,8 +46,8 @@
   item('bounty', '合約賞金', 'act5d1_point_conbounty', 4, 0, 'misc', { desc: '完成懸賞任務獲得，可在懸賞商店兌換。' });
   item('stardust', '流光之沙', 'act35side_token_dust', 3, 15, 'misc', { desc: '塔羅占卜的產物，用來強化牌陣。' });
   item('golddust', '事相結晶', 'RETRO_COIN', 5, 200, 'misc', { desc: '稀有的占卜產物，可解鎖牌陣的特殊效果。' });
-  item('ash', '爐渣', 'act17mini_token_ash', 1, 1, 'misc', { desc: '發電站燃燒後的殘渣，可在苗圃做成堆肥。' });
-  item('compost', '爐渣堆肥', 'avatar/trap_548_xb2spk', 2, 10, 'misc', { desc: '種植時使用：不會枯萎，收成 +50%。' });
+  item('ash', '爐渣', 'act17mini_token_ash', 1, 1, 'misc', { desc: '發電站燃燒後的殘渣，可在苗圃組裝成營養液噴灑器。' });
+  item('compost', '營養液噴灑器', 'avatar/trap_548_xb2spk', 2, 10, 'misc', { desc: '種植時使用：不會枯萎，收成 +50%。' });
   item('nest', '進貨通行證', 'act21side_token_permesso', 3, 20, 'misc', { desc: '可在倉庫中打開，獲得隨機種苗。', use: 'openNest' });
   item('chest', '寶箱寄居磐蟹的殼', 'enemy/enemy_7068_xbchst', 4, 100, 'misc', { desc: '可在倉庫中打開，獲得隨機材料。', use: 'openChest' });
 
@@ -59,7 +59,7 @@
   item('fuel5', '損壞的源石燈', 'act41side_token_light', 4, 160, 'fuel');
 
   // ═════ 術式結晶（源石精煉）═════
-  const RUNES = [['rn1', '晶化源石', 'act38d1_token_coin', 1], ['rn2', '暗淡的源石', 'main16_fadeoriginium', 2], ['rn3', '晶體元件', 'MTL_SL_OC3', 3], ['rn4', '晶體電路', 'MTL_SL_OC4', 4], ['rn5', '晶體電子單元', 'MTL_SL_OEU', 5], ['rn6', '燒結核凝晶', 'MTL_SL_SHJ', 5]];
+  const RUNES = [['rn1', '晶化源石', 'act38d1_token_coin', 1], ['rn2', '汐斯塔的黑曜石', 'token_Obsidian', 2], ['rn3', '晶體元件', 'MTL_SL_OC3', 3], ['rn4', '晶體電路', 'MTL_SL_OC4', 4], ['rn5', '晶體電子單元', 'MTL_SL_OEU', 5], ['rn6', '燒結核凝晶', 'MTL_SL_SHJ', 5]];
   RUNES.forEach(([id, n, ic, r], i) => item(id, n, ic, r, [2, 4, 8, 15, 30, 60][i], 'rune', { desc: '施放源石技藝所需的術式結晶。' }));
 
   // ═════ 釣魚（水棲生物；等級／捕獲間隔／經驗照搬原作對應魚種）═════
@@ -120,19 +120,19 @@
   // ═════ 苗圃 ═════
   const CROPS = [
     // [作物id, 名稱, 圖, 類別, 等級, 生長分鐘, 經驗, 種苗售價]
-    ['crop1', '卷心草', 'enemy/enemy_10065_ftzlc_2', 'allot', 1, 5, 8],
-    ['crop2', '巡游草葉', 'enemy/enemy_10064_ftyzss', 'allot', 15, 10, 16],
-    ['crop3', '指路草', 'enemy/enemy_10068_ftxsr_2', 'allot', 30, 15, 28],
-    ['crop4', '漿果', 'enemy/enemy_10002_trtrsl', 'allot', 50, 20, 45],
+    ['crop1', '稻穀', 'avatar/trap_544_xb2fmr', 'allot', 1, 5, 8],
+    ['crop2', '亞麻', 'avatar/trap_547_xb2fmf2', 'allot', 15, 10, 16],
+    ['crop3', '閃亮果實', 'avatar/trap_173_slfrut', 'allot', 30, 15, 28],
+    ['crop4', '奇異黑光果實', 'avatar/trap_174_smfrut', 'allot', 50, 20, 45],
     ['crop5', '好看的蘑菇', 'act12d6_token_mushroom', 'allot', 70, 25, 70],
     ['herb1', '三生花', 'enemy/enemy_10206_muveg', 'herb', 5, 10, 12],
     ['herb2', '破石草', 'enemy/enemy_10204_mudia', 'herb', 20, 15, 22],
     ['herb3', '異種菌', 'enemy/enemy_10203_mumag', 'herb', 35, 20, 36],
-    ['herb4', '惡籠草', 'enemy/enemy_2152_shezlc', 'herb', 50, 25, 55],
+    ['herb4', '大嘴捕食草', 'avatar/trap_1615_akftrt', 'herb', 50, 25, 55],
     ['herb5', '暴走食蟲花', 'enemy/enemy_10003_trwlpl', 'herb', 65, 30, 80],
-    ['tree1', '擬樹', 'enemy/enemy_7065_xbpnst', 'tree', 15, 60, 120],
-    ['tree2', '巨型擬樹', 'enemy/enemy_7069_xbtrkg', 'tree', 40, 180, 350],
-    ['tree3', '晶玲樹', 'enemy/enemy_7027_xbbtl', 'tree', 65, 360, 800],
+    ['tree1', '觀賞植物', 'avatar/trap_590_xb2oflr', 'tree', 15, 60, 120],
+    ['tree2', '自由的樹', 'enemy/enemy_10152_nstree', 'tree', 40, 180, 350],
+    ['tree3', '巨蕈', 'avatar/trap_015_tree', 'tree', 65, 360, 800],
   ];
   const FARM = [];
   CROPS.forEach(([id, n, ic, type, lv, min, xp], i) => {
@@ -162,12 +162,12 @@
     ['acc', '精準合劑', 'ap_supply_lt_10', 1, 'herb1', '命中值 +{v}%', [10, 15, 22], 'combat'],
     ['str', '強攻合劑', 'ap_supply_lt_60', 5, 'herb2', '最大傷害 +{v}%', [5, 8, 12], 'combat'],
     ['def', '防護合劑', 'ap_supply_lt_80', 10, 'herb3', '閃避值 +{v}%', [10, 15, 22], 'combat'],
-    ['gather', '採集活力劑', 'act23side_token_spirit', 15, 'herb1', '採掘／回收／釣魚雙倍機率 +{v}%', [5, 8, 12], 'gather'],
-    ['cook', '炊事調味劑', 'act39side_token_garum', 20, 'herb2', '燒焦機率 −{v}%', [30, 50, 75], 'cooking'],
+    ['gather', '純淨鮮花露', 'ap_supply_lt_100_2024_1', 15, 'herb1', '採掘／回收／釣魚雙倍機率 +{v}%', [5, 8, 12], 'gather'],
+    ['cook', '八味草花露', 'ap_supply_lt_100_2026_2', 20, 'herb2', '燒焦機率 −{v}%', [30, 50, 75], 'cooking'],
     ['regen', '急性感染抑制劑', 'act1mainss_token_medi', 25, 'herb3', '生命回復速度 ×{v}', [2, 3, 4], 'combat'],
     ['art', '工匠專注劑', 'act19side_token_reagents', 30, 'herb4', '加工／工坊／精煉／藥劑／炊事 材料保留 +{v}%', [5, 10, 15], 'artisan'],
-    ['thief', '隱匿香劑', 'act16mini_token_sap', 35, 'herb4', '情報蒐集成功率 +{v}%', [8, 14, 20], 'intel'],
-    ['farm', '苗圃營養液', 'act15side_token_tea', 40, 'herb5', '收成數量 +{v}%', [10, 20, 30], 'farming'],
+    ['thief', '辣瓶樹水', 'act16mini_token_sap', 35, 'herb4', '情報蒐集成功率 +{v}%', [8, 14, 20], 'intel'],
+    ['farm', '改性植物激素', 'avatar/trap_104_dplant', 40, 'herb5', '收成數量 +{v}%', [10, 20, 30], 'farming'],
     ['dr', '源石抑制合劑', 'ap_supply_lt_100', 50, 'herb5', '傷害減免 +{v}', [3, 5, 8], 'combat'],
     ['xp', '理智濃縮液', 'ap_supply_lt_120', 65, 'herb5', '非戰鬥技能經驗 +{v}%', [3, 5, 8], 'skill'],
   ];
@@ -222,7 +222,7 @@
     power: { name: '發電站', icon: P('bskill/bskill_pow_spd1'), type: 'artisan', desc: '燃燒燃料發電。可點燃「無人機加速」提高所有基建技能經驗。' },
     cooking: { name: '宿舍炊事', icon: P('bskill/bskill_dorm_all1'), type: 'artisan', desc: '把漁獲與作物做成作戰時回復生命的料理。等級越高越不容易燒焦。' },
     mining: { name: '源石採掘', icon: P('bskill/bskill_man_originium1'), type: 'gather', desc: '採集源岩、源石碎片與各類礦物。偶爾挖到珍貴的源石結晶。' },
-    workshop: { name: '加工站', icon: P('bskill/bskill_formula_spd_headb1'), type: 'artisan', desc: '依官方加工站配方把材料加工成高階材料與芯片。' },
+    workshop: { name: '加工站', icon: P('bskill/bskill_ws_p2'), type: 'artisan', desc: '依官方加工站配方把材料加工成高階材料與芯片。' },
     intel: { name: '情報蒐集', icon: P('bskill/bskill_meet_spd1'), type: 'thieving', desc: '向各地人物打聽情報、順手牽羊。失敗會被識破並暫停一段時間。' },
     farming: { name: '苗圃種植', icon: P('enemy/enemy_10065_ftzlc_2'), type: 'farming', desc: '在苗圃種下種苗，經過一段時間後收成。與其他動作同時進行。' },
     crafting: { name: '模組工坊', icon: P('bskill/bskill_ws_device'), type: 'artisan', desc: '用材料與芯片打造各職業模組（裝備）。' },
@@ -239,7 +239,7 @@
     strength: { name: '強度', icon: P('skill/skcom_atk_up'), type: 'combat', desc: '提高近戰最大傷害。' },
     defence: { name: '防禦', icon: P('skill/skcom_def_up'), type: 'combat', desc: '提高閃避，並決定可裝備的護具。' },
     hitpoints: { name: '生命', icon: P('skill/skcom_heal_self'), type: 'combat', desc: '提高最大生命值（每級 10 點）。' },
-    ranged: { name: '狙擊', icon: P('skill/skcom_range_extend'), type: 'combat', desc: '遠程攻擊的命中與傷害。' },
+    ranged: { name: '狙擊', icon: P('skill/aprl_1'), type: 'combat', desc: '遠程攻擊的命中與傷害。' },
     arts: { name: '源石技藝', icon: P('skill/skcom_magic_rage'), type: 'combat', desc: '施放源石技藝，需要消耗術式結晶。' },
     command: { name: '指揮', icon: P('skill/skcom_charge_cost'), type: 'combat', desc: '收容識別物取得指揮點數，作戰時啟用戰術。' },
     bounty: { name: '懸賞', icon: P('item/act5d1_point_conbounty'), type: 'combat', desc: '接取懸賞令獵殺指定敵人，獲得合約賞金，並開放懸賞區域。' },
@@ -365,42 +365,42 @@
   // ═════ 戰術演習（敏捷）═════
   // 每格兩個選擇；mods 為永久被動
   const OBST = [
-    [['TR-1 部署訓練', 'bskill_ctrl_train_spd1', 5, 8, 20, { 'int:salvage': 3 }, [['30061', 20]]], ['TR-2 阻擋訓練', 'bskill_ctrl_t_spd', 5, 8, 20, { 'int:mining': 3 }, [['30011', 20]]]],
-    [['TR-3 治療訓練', 'bskill_dorm_all3', 6, 14, 30, { 'regen': 15 }, [['food1', 10]]], ['TR-4 技能訓練', 'bskill_ctrl_sp', 6, 14, 30, { 'xp:cooking': 5 }, [['30021', 30]]]],
-    [['高台射擊場', 'bskill_ctrl_p_spd', 7, 20, 45, { 'acc': 4 }, [['30062', 20]]], ['近戰格鬥場', 'bskill_ctrl_single', 7, 20, 45, { 'maxhit': 3 }, [['30042', 20]]]],
-    [['源石冰晶地帶', 'bskill_ctrl_cost', 8, 28, 70, { 'int:hunting': 4, 'xp:hunting': 3 }, [['3112', 30]]], ['廢棄地鐵站', 'bskill_ctrl_lungmen', 8, 28, 70, { 'stealth': 8 }, [['30022', 20]]]],
-    [['龍門近衛局訓練場', 'bskill_ctrl_leader', 9, 36, 100, { 'eva': 5 }, [['30013', 10]]], ['萊茵生命實驗室', 'bskill_man_exp3', 9, 36, 100, { 'pres:pharmacy': 5, 'xp:pharmacy': 3 }, [['30023', 10]]]],
-    [['企鵝物流倉庫', 'bskill_tra_spd3', 10, 46, 140, { 'gold': 8 }, [['3003', 15]]], ['羅德島甲板', 'bskill_meet_flag_rhodes', 10, 46, 140, { 'xpAll': 3, 'int:training': -3 }, [['30053', 10]]]],
-    [['卡西米爾賽場', 'bskill_ctrl_h_spd', 11, 58, 190, { 'dr': 3 }, [['30043', 12]]], ['敘拉古暗巷', 'bskill_ctrl_psk', 11, 58, 190, { 'stealth': 12, 'gold': -3 }, [['30033', 12]]]],
-    [['炎國山海險道', 'bskill_pow_drone', 12, 70, 250, { 'dbl:all': 2 }, [['30014', 4]]], ['烏薩斯凍原', 'bskill_hire_spd3', 12, 70, 250, { 'hp': 60 }, [['30044', 4]]]],
-    [['伊比利亞海岸', 'bskill_man_spd3', 13, 84, 320, { 'farmYield': 15, 'xp:farming': 5 }, [['30024', 4]]], ['薩爾貢沙漠', 'bskill_ctrl_lda', 13, 84, 320, { 'masteryXP': 5 }, [['30054', 4]]]],
-    [['切爾諾伯格廢墟', 'bskill_dorm_all1', 15, 110, 420, { 'xpAll': 5, 'maxhit': 3 }, [['30115', 2]]], ['卡茲戴爾戰場', 'bskill_ctrl_t_spd', 15, 110, 420, { 'acc': 6, 'eva': 6 }, [['30135', 2]]]],
+    [['TR-2 定向瞄準', 'tr_02', 5, 8, 20, { 'int:salvage': 3 }, [['30061', 20]]], ['TR-4 小隊先鋒', 'tr_04', 5, 8, 20, { 'int:mining': 3 }, [['30011', 20]]]],
+    [['TR-1 戰地醫療', 'tr_01', 6, 14, 30, { 'regen': 15 }, [['food1', 10]]], ['TR-7 戰鬥技巧', 'tr_07', 6, 14, 30, { 'xp:cooking': 5 }, [['30021', 30]]]],
+    [['TR-3 精確打擊', 'tr_03', 7, 20, 45, { 'acc': 4 }, [['30062', 20]]], ['TR-6 範圍殺傷', 'tr_06', 7, 20, 45, { 'maxhit': 3 }, [['30042', 20]]]],
+    [['源石冰晶地帶', 'main_06-11', 8, 28, 70, { 'int:hunting': 4, 'xp:hunting': 3 }, [['3112', 30]]], ['龍門城區', 'main_05-02', 8, 28, 70, { 'stealth': 8 }, [['30022', 20]]]],
+    [['龍門近衛局訓練場', 'act12side_s04', 9, 36, 100, { 'eva': 5 }, [['30013', 10]]], ['萊茵生命實驗室', 'act25side_tr01', 9, 36, 100, { 'pres:pharmacy': 5, 'xp:pharmacy': 3 }, [['30023', 10]]]],
+    [['企鵝物流倉庫', 'main_02-04', 10, 46, 140, { 'gold': 8 }, [['3003', 15]]], ['羅德島甲板', 'main_07-02', 10, 46, 140, { 'xpAll': 3, 'int:training': -3 }, [['30053', 10]]]],
+    [['卡西米爾賽場', 'act13d5_tr01', 11, 58, 190, { 'dr': 3 }, [['30043', 12]]], ['敘拉古暗巷', 'act38side_ex04', 11, 58, 190, { 'stealth': 12, 'gold': -3 }, [['30033', 12]]]],
+    [['炎國山道', 'camp_r_11', 12, 70, 250, { 'dbl:all': 2 }, [['30014', 4]]], ['烏薩斯凍原', 'main_08-01', 12, 70, 250, { 'hp': 60 }, [['30044', 4]]]],
+    [['伊比利亞海岸', 'act17side_01', 13, 84, 320, { 'farmYield': 15, 'xp:farming': 5 }, [['30024', 4]]], ['薩爾貢岩漠', 'act17d0_tr01', 13, 84, 320, { 'masteryXP': 5 }, [['30054', 4]]]],
+    [['切爾諾伯格', 'camp_01', 15, 110, 420, { 'xpAll': 5, 'maxhit': 3 }, [['30115', 2]]], ['卡茲戴爾', 'act33side_tr01', 15, 110, 420, { 'acc': 6, 'eva': 6 }, [['30135', 2]]]],
   ];
-  const OBSTACLES = OBST.map((pair, slot) => pair.map(([name, ic, t, xp, gold, mods, cost], k) => ({ id: 'ob' + slot + k, slot, name, icon: P('bskill/' + ic), time: t, xp, gold, mods, cost, buildGold: [500, 2000, 6000, 15000, 40000, 90000, 180000, 350000, 600000, 1000000][slot], lv: slot === 0 ? 1 : slot * 10 })));
+  const OBSTACLES = OBST.map((pair, slot) => pair.map(([name, ic, t, xp, gold, mods, cost], k) => ({ id: 'ob' + slot + k, slot, name, icon: 'assets/stage/' + ic + '.jpg', time: t, xp, gold, mods, cost, buildGold: [500, 2000, 6000, 15000, 40000, 90000, 180000, 350000, 600000, 1000000][slot], lv: slot === 0 ? 1 : slot * 10 })));
 
   // ═════ 源石技藝（法術）═════
   const SPELLS = [
-    { id: 'sp1', name: '源石衝擊', icon: P('skill/amiya_2'), lv: 1, max: 30, runes: [['rn1', 1]] },
-    { id: 'sp2', name: '灼熱術式', icon: P('skill/lava2_2'), lv: 10, max: 55, runes: [['rn1', 2], ['rn2', 1]] },
-    { id: 'sp3', name: '寒霜之槍', icon: P('skill/skadi_2'), lv: 20, max: 85, runes: [['rn2', 2], ['rn3', 1]] },
-    { id: 'sp4', name: '雷霆鳴響', icon: P('skill/leizi_2'), lv: 30, max: 115, runes: [['rn2', 2], ['rn3', 2]] },
-    { id: 'sp5', name: '天火燎原', icon: P('skill/skfire_2'), lv: 40, max: 150, runes: [['rn3', 3], ['rn4', 1]] },
+    { id: 'sp1', name: '精神爆發', icon: P('skill/amiya_2'), lv: 1, max: 30, runes: [['rn1', 1]] },
+    { id: 'sp2', name: '獄火之環', icon: P('skill/lava2_2'), lv: 10, max: 55, runes: [['rn1', 2], ['rn2', 1]] },
+    { id: 'sp3', name: '霜濤覆嶺', icon: P('skill/sbell2_2'), lv: 20, max: 85, runes: [['rn2', 2], ['rn3', 1]] },
+    { id: 'sp4', name: '初雷', icon: P('skill/leizi_2'), lv: 30, max: 115, runes: [['rn2', 2], ['rn3', 2]] },
+    { id: 'sp5', name: '天墜之火', icon: P('skill/skfire_2'), lv: 40, max: 150, runes: [['rn3', 3], ['rn4', 1]] },
     { id: 'sp6', name: '火山', icon: P('skill/amgoat_3'), lv: 55, max: 195, runes: [['rn4', 2], ['rn5', 1]] },
     { id: 'sp7', name: '灼地', icon: P('skill/ifrit_3'), lv: 70, max: 245, runes: [['rn4', 3], ['rn5', 2]] },
     { id: 'sp8', name: '黃昏', icon: P('skill/surtr_3'), lv: 85, max: 300, runes: [['rn5', 3], ['rn6', 2]] },
   ];
   // ═════ 指揮戰術（祈禱）═════
   const TACTICS = [
-    { id: 'tc1', name: '鼓舞', icon: P('skill/siege_2'), lv: 1, cost: 1, mods: { acc: 5 }, desc: '命中值 +5%' },
-    { id: 'tc2', name: '堅守', icon: P('skill/nearl_2'), lv: 5, cost: 1, mods: { eva: 5 }, desc: '閃避值 +5%' },
-    { id: 'tc3', name: '強攻', icon: P('skill/chen_3'), lv: 10, cost: 1, mods: { maxhit: 5 }, desc: '最大傷害 +5%' },
-    { id: 'tc4', name: '近戰防護', icon: P('skill/svrash_3'), lv: 20, cost: 2, mods: { prot: 'melee' }, desc: '近戰傷害 −60%' },
-    { id: 'tc5', name: '遠程防護', icon: P('skill/angel_3'), lv: 25, cost: 2, mods: { prot: 'ranged' }, desc: '遠程傷害 −60%' },
-    { id: 'tc6', name: '法術防護', icon: P('skill/mostma_3'), lv: 30, cost: 2, mods: { prot: 'magic' }, desc: '法術傷害 −60%' },
-    { id: 'tc7', name: '戰地急救', icon: P('skill/kalts_2'), lv: 40, cost: 1, mods: { regen: 100 }, desc: '生命回復 +100%' },
-    { id: 'tc8', name: '專注', icon: P('skill/pallas_1'), lv: 50, cost: 2, mods: { acc: 10, maxhit: 8 }, desc: '命中值 +10%、最大傷害 +8%' },
-    { id: 'tc9', name: '戰利品回收', icon: P('skill/gnosis_3'), lv: 60, cost: 2, mods: { gold: 20, loot: 10 }, desc: '龍門幣 +20%、掉落雙倍機率 10%' },
-    { id: 'tc10', name: '源石共鳴', icon: P('skill/mostma_2'), lv: 70, cost: 2, mods: { mdmg: 15 }, desc: '源石技藝傷害 +15%' },
+    { id: 'tc1', name: '戰地鼓舞', icon: P('skill/sktok_mercha'), lv: 1, cost: 1, mods: { acc: 5 }, desc: '命中值 +5%' },
+    { id: 'tc2', name: '堅守模式', icon: P('skill/hpsts_1'), lv: 5, cost: 1, mods: { eva: 5 }, desc: '閃避值 +5%' },
+    { id: 'tc3', name: '全力以赴', icon: P('skill/lisa_1'), lv: 10, cost: 1, mods: { maxhit: 5 }, desc: '最大傷害 +5%' },
+    { id: 'tc4', name: '無畏招架', icon: P('skill/morgan_2'), lv: 20, cost: 2, mods: { prot: 'melee' }, desc: '近戰傷害 −60%' },
+    { id: 'tc5', name: '群體迷彩', icon: P('skill/zebra_2'), lv: 25, cost: 2, mods: { prot: 'ranged' }, desc: '遠程傷害 −60%' },
+    { id: 'tc6', name: '固守模式', icon: P('skill/asbest_1'), lv: 30, cost: 2, mods: { prot: 'magic' }, desc: '法術傷害 −60%' },
+    { id: 'tc7', name: '急救', icon: P('skill/nearl_1'), lv: 40, cost: 1, mods: { regen: 100 }, desc: '生命回復 +100%' },
+    { id: 'tc8', name: '專注轟擊', icon: P('skill/ashlok_2'), lv: 50, cost: 2, mods: { acc: 10, maxhit: 8 }, desc: '命中值 +10%、最大傷害 +8%' },
+    { id: 'tc9', name: '回收利用', icon: P('skill/sktok_lhfarm'), lv: 60, cost: 2, mods: { gold: 20, loot: 10 }, desc: '龍門幣 +20%、掉落雙倍機率 10%' },
+    { id: 'tc10', name: '武器附魔', icon: P('skill/skcom_enchant'), lv: 70, cost: 2, mods: { mdmg: 15 }, desc: '源石技藝傷害 +15%' },
     { id: 'tc11', name: '凱爾希的指令', icon: P('skill/kalts_3'), lv: 85, cost: 3, mods: { acc: 15, maxhit: 12, eva: 10 }, desc: '命中 +15%、最大傷害 +12%、閃避 +10%' },
   ];
 
@@ -515,14 +515,14 @@
     { id: 'hook', group: '工具', name: '回收鉤爪', desc: '廢墟回收間隔 −5%（每級）', icon: P('bskill/bskill_recycle_spd_cost1'), costs: [3000, 20000, 90000, 350000, 1200000], req: ['salvage', [1, 10, 30, 50, 70]] },
     { id: 'trap', group: '工具', name: '蟹籠', desc: '釣魚捕獲間隔 −5%（每級；第 7 級 −10%，合計 −40%）', icon: P('avatar/trap_555_xb2cbp'), costs: [100, 1000, 5000, 20000, 75000, 300000, 2000000], req: ['hunting', [1, 10, 20, 35, 50, 60, 80]] },
     { id: 'kitchen', group: '工具', name: '宿舍廚具', desc: '炊事燒焦 −10%、雙倍 +5%（每級）', icon: P('bskill/bskill_dorm_all1'), costs: [5000, 40000, 200000], req: ['cooking', [1, 25, 50]] },
-    { id: 'workshopLv', group: '工具', name: '加工站升級', desc: '加工時材料保留 +4%（每級）', icon: P('bskill/bskill_formula_spd_headb1'), costs: [8000, 60000, 300000], req: ['workshop', [1, 25, 50]] },
+    { id: 'workshopLv', group: '工具', name: '加工站升級', desc: '加工時材料保留 +4%（每級）', icon: P('bskill/bskill_ws_p2'), costs: [8000, 60000, 300000], req: ['workshop', [1, 25, 50]] },
     { id: 'factoryLv', group: '工具', name: '製造站升級', desc: '製造間隔 −8%（每級）', icon: P('bskill/bskill_man_gold1'), costs: [8000, 60000, 300000], req: ['factory', [1, 25, 50]] },
     { id: 'tradeLv', group: '工具', name: '貿易站升級', desc: '訂單龍門幣 +8%（每級）', icon: P('bskill/bskill_tra_spd1'), costs: [8000, 60000, 300000], req: ['trade', [1, 25, 50]] },
-    { id: 'bank', group: '一般', name: '倉庫擴充', desc: '倉庫格數 +8（每級）', icon: P('bskill/bskill_ws_build1'), costs: Array.from({ length: 30 }, (_, i) => Math.round(2000 * Math.pow(1.35, i) / 100) * 100), req: null },
-    { id: 'autoEat', group: '一般', name: '自動進食', desc: '自動進食門檻提高：30% → 45% → 60%', icon: P('skill/skcom_heal_rage'), costs: [50000, 400000], req: null },
-    { id: 'autoLoot', group: '一般', name: '自動拾取', desc: '戰利品直接存入倉庫，不需手動拾取', icon: P('bskill/bskill_ws_bonus1'), costs: [80000], req: null },
+    { id: 'bank', group: '一般', name: '倉庫擴充', desc: '倉庫格數 +8（每級）', icon: P('bskill/bskill_man_spd_limit1'), costs: Array.from({ length: 30 }, (_, i) => Math.round(2000 * Math.pow(1.35, i) / 100) * 100), req: null },
+    { id: 'autoEat', group: '一般', name: '自動進食', desc: '自動進食門檻提高：30% → 45% → 60%', icon: P('skill/sensi_1'), costs: [50000, 400000], req: null },
+    { id: 'autoLoot', group: '一般', name: '自動拾取', desc: '戰利品直接存入倉庫，不需手動拾取', icon: P('bskill/bskill_man_limit_cost1'), costs: [80000], req: null },
     { id: 'squad', group: '一般', name: '編隊擴充', desc: '編隊欄位 +1（基本 4 名）', icon: P('avatar/char_002_amiya'), costs: [50000, 500000], req: null },
-    { id: 'offline', group: '一般', name: '離線作業延長', desc: '離線進度上限 12 小時 → 24 小時', icon: P('bskill/bskill_dorm_exchangeAp'), costs: [100000], req: null },
+    { id: 'offline', group: '一般', name: '離線作業延長', desc: '離線進度上限 12 小時 → 24 小時', icon: P('bskill/bskill_man_spd_mechanist'), costs: [100000], req: null },
   ];
   const BUY = [
     { id: '7001', price: 5000 }, { id: '32001', price: 25000 }, { id: 'food1', price: 40 }, { id: '3141', price: 8 },

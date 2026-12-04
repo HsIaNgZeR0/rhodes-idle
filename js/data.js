@@ -491,13 +491,13 @@
 
   // ═════ 寵物（技能夥伴）═════
   const PETS = [
-    ['char_285_medic2', 'Lancet-2', 'salvage', { 'xp:salvage': 5 }], ['char_286_cast3', 'Castle-3', 'mining', { 'xp:mining': 5 }],
-    ['char_376_therex', 'THRM-EX', 'power', { 'xp:power': 5 }], ['char_501_durin', '杜林', 'cooking', { 'burn': 10 }],
-    ['char_4091_ulika', 'U-Official', 'hunting', { 'dbl:hunting': 5 }], ['char_4136_phonor', 'PhonoR-0', 'workshop', { 'pres:workshop': 3 }],
-    ['char_499_kaitou', '折光', 'intel', { 'stealth': 10 }], ['char_4106_bryota', '蒼苔', 'farming', { 'farmYield': 10 }],
-    ['char_4045_heidi', '海蒂', 'crafting', { 'pres:crafting': 3 }], ['char_4015_spuria', '空構', 'refining', { 'xp:refining': 5 }],
-    ['char_4123_ela', '艾拉', 'pharmacy', { 'pres:pharmacy': 3 }], ['char_4119_wanqin', '萬頃', 'training', { 'int:training': 5 }],
-    ['char_4010_etlchi', '隱德來希', 'tarot', { 'xp:tarot': 5 }], ['char_291_aglina', '安潔莉娜', 'factory', { 'int:factory': 5 }],
+    ['char_4232_hbound', '旅骨', 'salvage', { 'xp:salvage': 5 }], ['char_311_mudrok', '泥岩', 'mining', { 'xp:mining': 5 }],
+    ['char_376_therex', 'THRM-EX', 'power', { 'xp:power': 5 }], ['char_4143_sensi', '森西', 'cooking', { 'burn': 10 }],
+    ['char_4091_ulika', 'U-Official', 'hunting', { 'dbl:hunting': 5 }], ['char_284_spot', '斑點', 'workshop', { 'pres:workshop': 3 }],
+    ['char_499_kaitou', '折光', 'intel', { 'stealth': 10 }], ['char_4119_wanqin', '萬頃', 'farming', { 'farmYield': 10 }],
+    ['char_349_chiave', '賈維', 'crafting', { 'pres:crafting': 3 }], ['char_4164_tecno', '特克諾', 'refining', { 'xp:refining': 5 }],
+    ['char_181_flower', '調香師', 'pharmacy', { 'pres:pharmacy': 3 }], ['char_130_doberm', '杜賓', 'training', { 'int:training': 5 }],
+    ['char_109_fmout', '遠山', 'tarot', { 'xp:tarot': 5 }], ['char_4106_bryota', '蒼苔', 'factory', { 'int:factory': 5 }],
     ['char_4000_jnight', '正義騎士號', 'dungeon', { 'gold': 5 }], ['char_4093_frston', 'Friston-3', 'dungeon', { 'dr': 2 }],
     ['char_4042_lumen', '流明', 'dungeon', { 'regen': 20 }], ['char_250_phatom', '傀影', 'dungeon', { 'maxhit': 3 }],
     ['char_003_kalts', '凱爾希', 'dungeon', { 'acc': 4 }], ['char_4087_ines', '伊內絲', 'dungeon', { 'eva': 4 }],
@@ -520,10 +520,9 @@
     { id: 'factoryLv', group: '工具', name: '製造站升級', desc: '製造間隔 −8%（每級）', icon: P('bskill/bskill_man_spd1'), costs: [8000, 60000, 300000], req: ['factory', [1, 25, 50]] },
     { id: 'tradeLv', group: '工具', name: '貿易站升級', desc: '訂單龍門幣 +8%（每級）', icon: P('bskill/bskill_tra_long1'), costs: [8000, 60000, 300000], req: ['trade', [1, 25, 50]] },
     { id: 'bank', group: '一般', name: '倉庫擴充', desc: '倉庫格數 +8（每級）', icon: P('bskill/bskill_man_spd_limit1'), costs: Array.from({ length: 30 }, (_, i) => Math.round(2000 * Math.pow(1.35, i) / 100) * 100), req: null },
-    { id: 'autoEat', group: '一般', name: '自動進食', desc: '自動進食門檻提高：30% → 45% → 60%', icon: P('skill/sensi_1'), costs: [50000, 400000], req: null },
+    { id: 'autoEat', group: '一般', name: '自動進食', desc: '自動進食升階（第一階免費）：門檻 20% → 30% → 40%，回復效率 60% → 80% → 100%，吃到 40% → 60% → 80% 為止', icon: P('skill/sensi_1'), costs: [50000, 400000], req: null },
     { id: 'autoLoot', group: '一般', name: '自動拾取', desc: '戰利品直接存入倉庫，不需手動拾取', icon: P('bskill/bskill_man_limit_cost1'), costs: [80000], req: null },
     { id: 'squad', group: '一般', name: '編隊擴充', desc: '編隊欄位 +1（基本 4 名）', icon: P('avatar/char_002_amiya'), costs: [50000, 500000], req: null },
-    { id: 'offline', group: '一般', name: '離線作業延長', desc: '離線進度上限 12 小時 → 24 小時', icon: P('bskill/bskill_man_spd_mechanist'), costs: [100000], req: null },
   ];
   const BUY = [
     { id: '7001', price: 5000 }, { id: '32001', price: 25000 }, { id: 'food1', price: 40 }, { id: '3141', price: 8 },

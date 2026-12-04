@@ -35,7 +35,7 @@
       upgrades: {}, farm, train: { built: {} }, tarot: {}, bonfire: null, pets: {},
       loot: [], dungeons: {}, kills: {}, found: {}, pity: 0,
       stats: { actions: 0, kills: 0, deaths: 0, goldEarned: 0, pulls: 0, dungeons: 0, steals: 0, stuns: 0, harvests: 0 },
-      opts: { notifyDrops: true }, milestones: {},
+      opts: { notifyDrops: true }, milestones: {}, petMap12: 1,
       summon: { slots: [null, null] }, fishUnlock: {},
       town: { last: Date.now(), pop: 6, res: { food: 150, build: 120, stone: 80, metal: 0, med: 0 }, b: { dorm: 1, farm: 1 }, tax: 10, tasks: {}, ticks: 0 },
     };
@@ -226,12 +226,13 @@
     return Math.min(80, c) / 100;
   }
   function burnChance(a) {
-    const lvDiff = skillLv('cooking') - a.lv;
-    let c = Math.max(0, 30 - lvDiff * 0.6) * (1 - (mod('burn') + potVal('cook', 'cooking')) / 100);
+    // 梅沃爾：基礎成功 70%，每級精通 +0.6%，精通 50 級時 100%
+    let c = Math.max(0, 30 - masteryLv('cooking', a.id) * 0.6) * (1 - (mod('burn') + potVal('cook', 'cooking')) / 100);
     return Math.max(0, c) / 100;
   }
   function stealthOf(a) { return 40 + skillLv('intel') * 1.5 + masteryLv('intel', a.id) * 0.6 + mod('stealth') + potVal('thief', 'intel'); }
-  function stealChance(a) { return Math.min(0.98, (100 + stealthOf(a)) / (100 + a.per)); }
+  // 梅沃爾：min(1, (100+隱匿)/(100+察覺))，隱匿 ≥ 察覺即必定成功
+  function stealChance(a) { return Math.min(1, (100 + stealthOf(a)) / (100 + a.per)); }
   function canDo(a, quiet) {
     if (skillLv(a.skill) < a.lv) return false;
     if (a.gold && S.gold < a.gold) return false;
@@ -428,7 +429,8 @@
     const p = S.farm.plots[type][idx]; if (!p || !plotReady(p)) return null;
     const c = FARM.find(f => f.id === p.crop);
     S.farm.plots[type][idx] = null;
-    if (!p.compost && Math.random() < 0.2) { notify('warn', c.name + ' 枯萎了……（使用營養液噴灑器可避免）'); emit('refresh'); save(); return 0; }
+    // 梅沃爾：未施肥 50% 枯萎；本作以種植 50 級取代「精通 50 級後不再枯萎」
+    if (!p.compost && skillLv('farming') < 50 && Math.random() < 0.5) { notify('warn', c.name + ' 枯萎了……（使用營養液噴灑器可避免）'); emit('refresh'); save(); return 0; }
     const yieldP = 1 + (mod('farmYield') + potVal('farm', 'farming') + (p.compost ? 50 : 0) + skillLv('farming') * 0.5) / 100;
     let n = c.type === 'tree' ? c.prod[1] : (c.type === 'allot' ? rnd(5, 12) : rnd(3, 8));
     n = Math.max(1, Math.round(n * yieldP));
@@ -633,10 +635,14 @@
     if (!dungeonUnlocked(d)) { notify('warn', d.slayerLv ? '需要懸賞 ' + d.slayerLv + ' 級' : '需先通關前一個地城'); return; }
     beginCombat({ enemy: d.enemies[0], dungeon: did, idx: 0, log: [] });
   }
-  function autoEatThreshold() { return [0.3, 0.45, 0.6][upg('autoEat')]; }
+  // 梅沃爾自動進食三階：門檻 20/30/40%、效率 60/80/100%、吃到 40/60/80% 為止（本作第一階免費）
+  const AUTO_EAT = [[0.2, 0.6, 0.4], [0.3, 0.8, 0.6], [0.4, 1, 0.8]];
+  function autoEatTier() { return AUTO_EAT[Math.min(2, upg('autoEat'))]; }
+  function autoEatThreshold() { return autoEatTier()[0]; }
   function autoEat() {
-    const f = S.food;
-    while (S.hp < P.maxHp * autoEatThreshold() && f && have(f) > 0) { add(f, -1); S.hp = Math.min(P.maxHp, S.hp + I[f].heal); }
+    const f = S.food; const [th, eff, until] = autoEatTier();
+    if (!(S.hp < P.maxHp * th)) return;
+    while (S.hp < P.maxHp * until && f && have(f) > 0) { add(f, -1); S.hp = Math.min(P.maxHp, S.hp + Math.max(1, Math.round(I[f].heal * eff))); }
   }
   function eat() {
     const f = S.food;
@@ -996,7 +1002,7 @@
     if (dt > 0) advance(dt);
     townCatchUp();
   }
-  function offlineCap() { return (upg('offline') ? 24 : 12) * 3600 * 1000; }
+  function offlineCap() { return 24 * 3600 * 1000; } // 梅沃爾固定 24 小時
   function runOffline(dt) {
     const capped = Math.min(dt, offlineCap());
     const before = S.action ? JSON.parse(JSON.stringify(S.action)) : null;
@@ -1041,10 +1047,16 @@
   function save() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); } catch (e) { } }
   function migrate(o) {
     const base = newState();
+    const needPetMap = o.petMap12 === undefined;
     for (const k in base) if (o[k] === undefined) o[k] = base[k];
     for (const k in SK) if (!o.skills[k]) o.skills[k] = { xp: 0 };
     for (const k in PLOTS) { if (!o.farm.plots[k]) { o.farm.plots[k] = Array(PLOTS[k].n).fill(null); o.farm.open[k] = PLOTS[k].free; } }
     for (const k in base.stats) if (o.stats[k] === undefined) o.stats[k] = 0;
+    // v12：夥伴改為依官方基建技能對應，舊夥伴轉移到同一技能的新夥伴
+    const PET_MAP = { char_285_medic2: 'char_4232_hbound', char_286_cast3: 'char_311_mudrok', char_501_durin: 'char_4143_sensi', char_4136_phonor: 'char_284_spot', char_4106_bryota: 'char_4119_wanqin', char_4045_heidi: 'char_349_chiave', char_4015_spuria: 'char_4164_tecno', char_4123_ela: 'char_181_flower', char_4119_wanqin: 'char_130_doberm', char_4010_etlchi: 'char_109_fmout', char_291_aglina: 'char_4106_bryota' };
+    if (needPetMap) { const old = o.pets; o.pets = {}; for (const k in old) o.pets[PET_MAP[k] || k] = old[k]; o.petMap12 = 1; }
+    // v12：離線上限改為固定 24 小時，退還「離線作業延長」費用
+    if (o.upgrades && o.upgrades.offline) { delete o.upgrades.offline; o.gold = (o.gold || 0) + 100000; }
     return o;
   }
   function load() {

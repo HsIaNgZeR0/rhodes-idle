@@ -65,7 +65,7 @@
     renderNow(); live(); bars();
   }
   let rq = 0;
-  function rerender() { if (rq) return; rq = requestAnimationFrame(() => { rq = 0; render(); }); }
+  function rerender() { if (rq) return; rq = (document.hidden ? setTimeout : requestAnimationFrame)(() => { rq = 0; render(); }); }
 
   // ═════ 技能頁共用 ═════
   function skillHead(k) {
@@ -288,7 +288,7 @@
         } else {
           const c = FARM.find(f => f.id === p.crop), ready = G.plotReady(p);
           html += `<div class="plot ${ready ? 'ready' : ''}"><div class="row">${ic(c.prod[0] in I ? c.prod[0] : c.seed, null, 's')}<b>${c.name}</b>${p.compost ? '<span class="tag2">堆肥</span>' : ''}</div>
-            <div class="bar"><i data-plotbar="${t}:${i}"></i></div><div class="small dim" data-plot="${t}:${i}">${ready ? '可以收成' : fmtT(c.time - (Date.now() - p.t0))}</div>
+            <div class="bar"><i data-plotbar="${t}:${i}"></i></div><div class="small dim" data-plot="${t}:${i}"${ready ? ' data-done="1"' : ''}>${ready ? '可以收成' : fmtT(c.time - (Date.now() - p.t0))}</div>
             ${ready ? `<button class="btn pri sm" data-act="harvest" data-t="${t}" data-i="${i}">收成</button>` : ''}</div>`;
         }
       });

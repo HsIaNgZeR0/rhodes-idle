@@ -183,7 +183,7 @@
       body = `<div class="card"><b>無人機加速</b>${bf}<div class="row" style="margin-top:8px">${acts.map(a => `<button class="btn sm" data-act="bonfire" data-id="${a.id}" ${G.skillLv('power') < a.lv ? 'disabled' : ''}>${ic(a.fuel, null, 's')} ${I[a.fuel].name}×10（+${Math.round(a.boost * 100)}%）</button>`).join('')}</div></div>
         <div class="acts">${acts.map(a => actCard(a)).join('')}</div>`;
     } else if (k === 'intel') {
-      body = `<div class="acts">${acts.map(a => actCard(a, { extra: G.skillLv(k) >= a.lv ? `<div class="meta">成功率 <b class="${G.stealChance(a) > 0.8 ? 'ok' : ''}">${pct(G.stealChance(a))}</b>・龍門幣 1～${a.gold}・可能取得：</div><div class="ins">${a.loot.map(id => ic(id, null, 's')).join('')}</div>` : '' })).join('')}</div>`;
+      body = `<div class="acts">${acts.map(a => actCard(a, { extra: G.skillLv(k) >= a.lv ? `<div class="meta">成功率 <b class="${G.stealChance(a) > 0.8 ? 'ok' : ''}">${pct(G.stealChance(a))}</b>・物品加倍 ${pct(G.stealDoubleChance(a))}・稀有情報 ${(G.uniqueChance(a) * 100).toFixed(3)}%・龍門幣 1～${a.gold}・可能取得：</div><div class="ins">${a.loot.map(id => ic(id, null, 's')).join('')}</div>` : '' })).join('')}</div>`;
     } else if (k === 'workshop' || k === 'crafting' || k === 'pharmacy') {
       const cats = [...new Set(acts.map(a => a.cat))];
       body = tabsHtml(k, cats) + (k === 'crafting' ? '<div class="dim small" style="margin-bottom:8px">模組即裝備：在倉庫點選後可裝備，提供作戰數值。主武器（近衛／狙擊／術師模組）決定攻擊類型。</div>' : '') +

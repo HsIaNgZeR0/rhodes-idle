@@ -41,7 +41,9 @@
       ${nav('settings', 'assets/item/mod_unlock_token.png', '設定與存檔')}
       <div class="nav-h">作戰</div>
       ${nav('combat', 'assets/skill/skcom_born_up.png', '作戰', S.action && S.action.combat ? '<i class="run"></i>' : '')}
-      ${['attack', 'strength', 'defence', 'hitpoints', 'ranged', 'arts', 'command', 'bounty'].map(sk).join('')}
+      ${['attack', 'strength', 'defence', 'hitpoints', 'ranged', 'arts'].map(sk).join('')}
+      <button class="nav ${page === 'skill:altmagic' ? 'on' : ''}" data-act="go" data-page="skill:altmagic"><img src="assets/skill/amiya3_1.png" alt=""><span class="nm">非戰鬥技藝</span>${S.action && S.action.skill === 'altmagic' ? '<i class="run"></i>' : ''}<span class="lv">${G.skillLv('arts')}/99</span></button>
+      ${['command', 'bounty'].map(sk).join('')}
       <div class="nav-h">基建與生活</div>
       ${NONCOMBAT.map(k => k === 'farming' && farmReady ? sk(k).replace('</span><span class="lv"', '</span><i class="ready">收成</i><span class="lv"') : sk(k)).join('')}
       <div class="nav-foot mute">明日方舟同人放置遊戲・素材版權屬鷹角網絡／悠星</div>`;
@@ -158,7 +160,20 @@
   }
 
   // ═════ 技能頁 ═════
+  function renderAlt() {
+    const S = G.S, lv = G.skillLv('arts'), cur = S.action && S.action.skill === 'altmagic' ? G.findAct('altmagic', S.action.id) : null;
+    const items = Object.keys(S.bank).filter(id => id !== 'GOLD' && S.bank[id] > 0 && !S.bankLock[id]).sort((a, b) => (I[b].sell || 0) - (I[a].sell || 0));
+    const heat = A.workshop.filter(w => w.cat === '基礎');
+    const opt = (kind, list, label) => `<select data-altsel="${kind}"><option value="">— 選擇${label} —</option>${list.map(([v, t]) => `<option value="${v}" ${S.altSel[kind] === v ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select>`;
+    const itemOpts = items.map(id => [id, I[id].name + '（持有 ' + fmt(S.bank[id]) + '・售價 ' + fmt(I[id].sell || 0) + '）']);
+    let html = `<h1 class="ph">非戰鬥源石技藝 <small>源石技藝 Lv ${lv}・經驗計入「源石技藝」・每次 2 秒（比照梅沃爾 Alt. Magic）</small></h1>`;
+    html += cur ? `<div class="card cur-card hl"><div class="cur-act"><img class="big-ic" src="${cur.icon}" alt=""><div><div class="row" style="justify-content:space-between"><b>${cur.name}</b><button class="btn sm" data-act="stop">停止</button></div><div class="bar big" style="margin:6px 0"><i data-prog="altmagic:${cur.id}"></i></div><div class="dim small">${cur.desc}・經驗 ${cur.xp}</div></div></div></div>` : `<div class="card cur-card"><div class="dim">目前沒有施放中的術式。</div></div>`;
+    html += `<div class="card"><div class="small dim">轉換／鍊金用的物品（鎖定的物品不會出現）</div>${opt('learn', itemOpts, '入門術式的物品')} ${opt('alch', itemOpts, '鍊金的物品')}<div class="small dim" style="margin-top:6px">速熔術式的配方</div>${opt('heat', heat.map(w => [w.id, I[w.out[0]].name + '（' + w.in.map(([i, n]) => I[i].name + '×' + n).join('＋') + '・加工站 Lv ' + w.lv + '）']), '配方')}</div>`;
+    html += `<div class="acts">${R.ALT_MAGIC.map(sp => { const on = cur && cur.id === sp.id, lock = lv < sp.lv; return `<button class="act ${on ? 'on' : ''} ${lock ? 'lock' : ''}" data-act="alt" data-id="${sp.id}"><div class="top"><img class="aic" src="${sp.icon}" alt=""><div style="min-width:0;flex:1"><div class="nm">${sp.name}</div><div class="meta">${lock ? `<span class="bad">需要 Lv ${sp.lv}</span>` : `Lv ${sp.lv}・2 秒・${sp.xp} XP`}</div></div></div><div class="meta">${sp.desc}</div><div class="ins">${sp.runes.map(([id, n]) => `<span class="req ${G.have(id) >= n ? '' : 'bad'}">${ic(id, null, 's')}${n}</span>`).join('')}</div>${on ? `<div class="bar pbar"><i data-prog="altmagic:${sp.id}"></i></div>` : ''}</button>`; }).join('')}</div>`;
+    return html;
+  }
   function renderSkill(k) {
+    if (k === 'altmagic') return renderAlt();
     const head = skillHead(k);
     if (k === 'farming') return head + renderFarming();
     if (k === 'training') return head + curPanel(k) + renderTraining();
@@ -381,7 +396,7 @@
     const nSets = G.eqSetCount();
     html += `<div class="sec-h">裝備模組 <small>點欄位更換・<span class="bad">陣亡時有機率隨機遺失一件模組</span>${nSets > 1 ? '' : '・商店可購買額外裝備組'}</small></div>${nSets > 1 ? `<div class="row" style="margin-bottom:6px">${Array.from({ length: nSets }, (_, i) => `<button class="btn sm ${i === S.eqSet ? 'pri' : ''}" data-act="eqset" data-i="${i}">裝備組 ${i + 1}</button>`).join('')}</div>` : ''}<div class="equip">${Object.keys(GEAR_SLOTS).map(s => {
       const id = S.equip[s];
-      return `<button class="eslot" data-act="slot" data-slot="${s}">${id ? ic(id) : '<span class="ic empty"></span>'}<span class="small">${GEAR_SLOTS[s]}</span><span class="small dim">${id ? I[id].name : '空'}</span></button>`;
+      return `<button class="eslot" data-act="slot" data-slot="${s}">${id ? ic(id, s === 'quiver' ? S.qn[S.eqSet] || 0 : null) : '<span class="ic empty"></span>'}<span class="small">${GEAR_SLOTS[s]}</span><span class="small dim">${id ? I[id].name : '空'}</span></button>`;
     }).join('')}</div>`;
     html += `<div class="sec-h">召喚物 <small>每次攻擊消耗 1 次協議</small></div>` + famPanel();
     // 戰利品
@@ -416,7 +431,7 @@
     const list = Object.keys(S.bank).filter(id => I[id].gear && I[id].gear.slot === slot).sort((a, b) => I[b].gear.tier - I[a].gear.tier);
     openModal(`<h2>${GEAR_SLOTS[slot]}</h2>
       ${S.equip[slot] ? `<div class="card">目前：${ic(S.equip[slot])} ${I[S.equip[slot]].name}<div class="small dim">${gearLine(S.equip[slot])}</div><button class="btn sm" data-act="unequip" data-slot="${slot}">卸下</button></div>` : ''}
-      ${list.length ? list.map(id => `<div class="row card">${ic(id, G.have(id))}<div style="flex:1;min-width:0"><b>${I[id].name}</b><div class="small dim">${gearLine(id)}</div></div><button class="btn sm pri" data-act="equip" data-id="${id}">裝備</button></div>`).join('') : '<div class="dim">倉庫中沒有此欄位的裝備。' + ({ cape: '技能斗篷可在商店購買（技能 99 級）。', gloves: '技能手套可在商店購買。', amulet: '可在「模組工坊」的「首飾」製作。', ring: '可在「模組工坊」的「首飾」製作。', quiver: '彈藥即將推出。', consumable: '消耗品即將推出。' }[slot] || '可在「模組工坊」打造。') + '</div>'}
+      ${list.length ? list.map(id => `<div class="row card">${ic(id, G.have(id))}<div style="flex:1;min-width:0"><b>${I[id].name}</b><div class="small dim">${gearLine(id)}</div></div><button class="btn sm pri" data-act="equip" data-id="${id}">裝備</button></div>`).join('') : '<div class="dim">倉庫中沒有此欄位的裝備。' + ({ cape: '技能斗篷可在商店購買（技能 99 級）。', gloves: '技能手套可在商店購買。', amulet: '可在「模組工坊」的「首飾」製作。', ring: '可在「模組工坊」的「首飾」製作。', quiver: '彈藥可在「彈藥加工」製作；狙擊攻擊每次消耗 1 發。', consumable: '消耗品即將推出。' }[slot] || '可在「模組工坊」打造。') + '</div>'}
       <button class="btn" data-act="close">關閉</button>`);
   }
 
@@ -642,7 +657,7 @@
     if (S.action.combat) { const e = E[S.combat.enemy]; el.innerHTML = `<img src="${e.icon}" alt=""><div class="t"><div>作戰：${e.name}</div><div class="bar hp e"><i id="nowE"></i></div></div>`; return; }
     if (S.action.skill === 'training') { el.innerHTML = `<img src="${SK.training.icon}" alt=""><div class="t"><div>戰術演習</div><div class="bar"><i data-prog="training:course"></i></div></div>`; return; }
     const a = G.findAct(S.action.skill, S.action.id);
-    el.innerHTML = `<img src="${actIcon(a)}" alt=""><div class="t"><div>${SK[a.skill].name}：${actName(a)}</div><div class="bar"><i data-prog="${a.skill}:${a.id}"></i></div></div>`;
+    el.innerHTML = `<img src="${actIcon(a)}" alt=""><div class="t"><div>${a.skill === 'altmagic' ? '非戰鬥技藝' : SK[a.skill].name}：${actName(a)}</div><div class="bar"><i data-prog="${a.skill}:${a.id}"></i></div></div>`;
   }
 
   // ═════ 即時更新 ═════
@@ -729,6 +744,7 @@
   $('#nowAction').addEventListener('click', () => { const S = G.S; if (!S.action) return; go(S.action.combat ? 'combat' : 'skill:' + S.action.skill); });
   document.addEventListener('change', e => {
     if (e.target.id === 'foodSel') G.setFood(e.target.value);
+    if (e.target.dataset.altsel) G.setAltSel(e.target.dataset.altsel, e.target.value || null);
     if (e.target.id === 'optDrops') { G.S.opts.notifyDrops = e.target.checked; G.save(); }
     if (e.target.id === 'useCompost') tab.compost = e.target.checked;
     if (e.target.id === 'taxSel') G.setTax(+e.target.value);
@@ -761,6 +777,7 @@
       case 'spell': G.setSpell(d.id); break;
       case 'curse': G.setCurse(d.id); break;
       case 'aura': G.setAura(d.id); break;
+      case 'alt': G.startAlt(d.id); break;
       case 'eat': G.eat(); break;
       case 'lootAll': G.lootAll(); break;
       case 'slot': slotModal(d.slot); return;

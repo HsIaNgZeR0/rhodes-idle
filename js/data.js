@@ -230,7 +230,7 @@
     salvage: ['動作間隔 −15%', { 'int:salvage': 15 }], hunting: ['漁獲數量 ×2', { 'mul:hunting': 1 }], power: ['所有技能經驗 +5%', { xpAll: 5 }],
     cooking: ['炊事必定成功、動作間隔 −15%', { cookSucc: 100, 'int:cooking': 15 }], mining: ['每次採掘額外 +1（不受雙倍影響）', { 'plus:mining': 1 }],
     workshop: ['材料保留 +15%', { 'pres:workshop': 15 }], intel: ['動作間隔 −0.5 秒、龍門幣 +100%、隱匿值 +150', { 'intSec:intel': 0.5, 'gold:intel': 100, stealth: 150 }],
-    farming: ['收成數量 +25%', { farmYield: 25 }], crafting: ['動作間隔 −0.5 秒', { 'intSec:crafting': 0.5 }],
+    farming: ['收成數量 +25%', { farmYield: 25 }], fletching: ['彈藥產量 ×2', { 'mul:fletching': 1 }], crafting: ['動作間隔 −0.5 秒', { 'intSec:crafting': 0.5 }],
     refining: ['雙倍機率 +15%、每次額外 +5 個結晶', { 'dbl:refining': 15, 'plus:refining': 5 }], pharmacy: ['合劑產量 ×2', { 'mul:pharmacy': 1 }],
     training: ['演習關卡建造費用 −20%', { trainCost: 20 }], tarot: ['流光之沙 +1', { 'plus:tarot': 1 }], factory: ['動作間隔 −15%', { 'int:factory': 15 }],
     trade: ['雙倍機率 +15%', { 'dbl:trade': 15 }], recruit: ['動作間隔 −15%', { 'int:recruit': 15 }], summon: ['材料保留 +20%、協議數量 +10', { 'pres:summon': 20, 'plus:summon': 10 }],
@@ -284,6 +284,7 @@
     intel: { name: '情報蒐集', icon: P('bskill/bskill_meet_spd1'), type: 'thieving', desc: '向各地人物打聽情報、順手牽羊。失敗會被識破並暫停一段時間。' },
     farming: { name: '苗圃種植', icon: P('bskill/bskill_power_rec_spd_dorm_lv'), type: 'farming', desc: '在苗圃種下種苗，經過一段時間後收成。與其他動作同時進行。' },
     crafting: { name: '模組工坊', icon: P('bskill/bskill_ws_device'), type: 'artisan', desc: '用材料與芯片打造各職業模組（裝備）。' },
+    fletching: { name: '彈藥加工', icon: P('bskill/bskill_train_sniper1'), type: 'artisan', desc: '用異鐵與材料加工狙擊用的彈藥。狙擊攻擊需要在「彈藥」欄裝備彈藥，每次攻擊消耗 1 發。' },
     refining: { name: '源石精煉', icon: P('bskill/bskill_ws_Crystalline'), type: 'artisan', desc: '把源石碎片精煉成施放源石技藝用的術式結晶。' },
     pharmacy: { name: '醫療部藥劑', icon: P('bskill/bskill_ws_evolve2'), type: 'artisan', desc: '以藥草調配各種合劑，提供作戰與技能加成。' },
     training: { name: '戰術演習', icon: P('bskill/bskill_ctrl_train_spd1'), type: 'agility', desc: '建造演習關卡並反覆演練。已建造的關卡提供永久被動效果。' },
@@ -304,7 +305,7 @@
   };
   const NONCOMBAT = Object.keys(SK).filter(k => SK[k].type !== 'combat');
   const GATHER = ['salvage', 'hunting', 'mining'];
-  const ARTISAN_PRES = ['workshop', 'crafting', 'refining', 'pharmacy', 'cooking'];
+  const ARTISAN_PRES = ['workshop', 'crafting', 'fletching', 'refining', 'pharmacy', 'cooking'];
 
   // ═════ 動作 ═════
   const A = {};
@@ -374,6 +375,19 @@
     if (k === 'CASTER') inp.push(['rn' + t, 20]);
     act('crafting', { id: 'g_' + CLS[k].key + t, lv: CRAFT_REQ[t], time: [3, 4, 5, 6, 8, 10][t - 1], xp: [15, 40, 90, 180, 400, 900][t - 1], out: ['g_' + CLS[k].key + t, 1], in: inp, gold: [100, 500, 2000, 8000, 30000, 100000][t - 1], cat: CLS[k].name });
   }
+  // 彈藥加工（梅沃爾 Fletching）：每次產出 15 發
+  const AMMO = [
+    ['am1', '制式蝕刻彈', 'item/act16side_token_bolt', 1, 8, [['30041', 1], ['30011', 1]], 5],
+    ['am2', '圖利斯卡亞炮彈', 'item/main16_dud', 15, 15, [['30041', 2], ['3112', 1]], 10],
+    ['am3', '破牆榴彈', 'equip/uniequip_002_ash', 30, 24, [['30042', 1], ['30031', 2]], 16],
+    ['am4', '拉特蘭制式彈匣', 'equip/uniequip_002_lemuen', 45, 34, [['30042', 2], ['30032', 1]], 24],
+    ['am5', '「律外」特種彈', 'equip/uniequip_002_phenxi', 60, 46, [['30043', 1], ['30052', 1]], 34],
+    ['am6', '刺針式合金爆破彈', 'equip/uniequip_003_ash', 75, 60, [['30043', 2], ['30083', 1], ['rn3', 2]], 46],
+  ];
+  AMMO.forEach(([id, n, ic, lv, rstr, inp, xp], i) => {
+    item(id, n, ic, Math.min(6, i + 1), Math.ceil(lv / 6) + 1, 'gear', { ammo: true, gear: { slot: 'quiver', tier: i + 1, req: lv, skill: 'ranged', rstr }, desc: '彈藥：遠程力量 +' + rstr + '。狙擊攻擊時每次消耗 1 發（整組放入彈藥欄）。' });
+    act('fletching', { id, lv, time: 2, xp, out: [id, 15], in: inp });
+  });
   JEWELRY.forEach(([id, , , , lv, , inp, gold]) => act('crafting', { id, lv, time: 4, xp: Math.round(10 + lv * lv / 8), out: [id, 1], in: inp, gold, cat: '首飾' }));
   // 源石精煉（符文）
   RUNES.forEach(([id], i) => act('refining', { lv: [1, 5, 15, 30, 50, 70][i], time: 2.5, xp: [5, 7, 10, 15, 22, 32][i], out: [id, 1], in: [['3141', 1]], multi: true }));
@@ -469,6 +483,18 @@
     { id: 'sp7', name: '灼地', icon: P('skill/ifrit_3'), lv: 70, max: 245, runes: [['rn4', 3], ['rn5', 2]] },
     { id: 'sp8', name: '黃昏', icon: P('skill/surtr_3'), lv: 85, max: 300, runes: [['rn5', 3], ['rn6', 2]] },
   ];
+  // 非戰鬥源石技藝（梅沃爾 Alt. Magic）：每次 2 秒，經驗計入源石技藝
+  const ALT_MAGIC = [
+    { id: 'alt_learn', name: '入門術式', icon: P('skill/amiya3_1'), lv: 1, xp: 5, kind: 'learn', runes: [['rn1', 1]], desc: '把選擇的物品轉換為 1 個源石碎片' },
+    { id: 'alt_heat1', name: '速熔術式 I', icon: P('skill/lava2_1'), lv: 5, xp: 8, kind: 'heat', n: 1, runes: [['rn1', 1], ['rn2', 2]], desc: '直接完成選擇的加工站「基礎」配方 ×1（不需龍門幣）' },
+    { id: 'alt_alch1', name: '源石鍊金 I', icon: P('skill/absin_1'), lv: 10, xp: 10, kind: 'alch', pct: 40, runes: [['rn2', 3]], desc: '把選擇的物品轉換為其售價 40% 的龍門幣' },
+    { id: 'alt_bone', name: '識別物鑄造', icon: P('skill/amgoat_1'), lv: 18, xp: 12, kind: 'bone', runes: [['rn2', 1], ['rn1', 1]], desc: '產生 3 個無名的識別牌' },
+    { id: 'alt_heat2', name: '速熔術式 II', icon: P('skill/lava2_1'), lv: 25, xp: 15, kind: 'heat', n: 2, runes: [['rn1', 1], ['rn3', 3]], desc: '直接完成選擇的加工站「基礎」配方，產量 ×2' },
+    { id: 'alt_alch2', name: '源石鍊金 II', icon: P('skill/absin_1'), lv: 35, xp: 18, kind: 'alch', pct: 100, runes: [['rn3', 4]], desc: '把選擇的物品轉換為其售價 100% 的龍門幣' },
+    { id: 'alt_heat3', name: '速熔術式 III', icon: P('skill/lava2_1'), lv: 50, xp: 22, kind: 'heat', n: 3, runes: [['rn2', 2], ['rn4', 3]], desc: '直接完成選擇的加工站「基礎」配方，產量 ×3' },
+    { id: 'alt_heat4', name: '速熔術式 IV', icon: P('skill/lava2_1'), lv: 75, xp: 30, kind: 'heat', n: 4, runes: [['rn3', 2], ['rn5', 3]], desc: '直接完成選擇的加工站「基礎」配方，產量 ×4' },
+  ];
+  ALT_MAGIC.forEach(a => { a.skill = 'altmagic'; });
   // 弱化術式（梅沃爾 Curses）：只能搭配源石技藝攻擊，每 3 次攻擊自動施放一次並消耗結晶
   const CURSES = [
     ['cu_bl1', '眩光術式', 'folivo_2', 10, 0, { eAcc: 5 }, '敵人命中 −5%', [['rn2', 2], ['rn1', 1]]],
@@ -606,7 +632,7 @@
     ['char_499_kaitou', '折光', 'intel', { 'stealth': 10 }], ['char_4119_wanqin', '萬頃', 'farming', { 'farmYield': 10 }],
     ['char_349_chiave', '賈維', 'crafting', { 'pres:crafting': 3 }], ['char_4164_tecno', '特克諾', 'refining', { 'xp:refining': 5 }],
     ['char_181_flower', '調香師', 'pharmacy', { 'pres:pharmacy': 3 }], ['char_130_doberm', '杜賓', 'training', { 'int:training': 5 }],
-    ['char_109_fmout', '遠山', 'tarot', { 'xp:tarot': 5 }], ['char_4106_bryota', '蒼苔', 'factory', { 'int:factory': 5 }],
+    ['char_109_fmout', '遠山', 'tarot', { 'xp:tarot': 5 }], ['char_204_platnm', '白金', 'fletching', { 'xp:fletching': 5 }], ['char_4106_bryota', '蒼苔', 'factory', { 'int:factory': 5 }],
     ['char_4000_jnight', '正義騎士號', 'dungeon', { 'gold': 5 }], ['char_4093_frston', 'Friston-3', 'dungeon', { 'dr': 2 }],
     ['char_4042_lumen', '流明', 'dungeon', { 'regen': 20 }], ['char_250_phatom', '傀影', 'dungeon', { 'maxhit': 3 }],
     ['char_003_kalts', '凱爾希', 'dungeon', { 'acc': 4 }], ['char_4087_ines', '伊內絲', 'dungeon', { 'eva': 4 }],
@@ -756,6 +782,6 @@
   ['farming', ...Object.keys(A)].forEach(k => { if (SK[k] && !I['mtok_' + k]) item('mtok_' + k, SK[k].name + '精通代幣', 'MTL_SKILL2', 3, 0, 'misc', { mtok: k, use: 'mtok', desc: '使用後「' + SK[k].name + '」精通池增加上限的 0.1%。' }); });
   BOUNTY_SHOP.push({ id: 'autoFight', name: '自動懸賞作戰', desc: '自動接取的新懸賞會直接切換為作戰目標（地城中不會切換；可在懸賞頁關閉）', icon: P('item/1stact'), price: 3000, once: true });
   window.RI = { I, SK, A, E, AREAS, CLS, CLASS_PASSIVE, ELITE_GOLD, SHOP, BUY, CATS, LINES, NONCOMBAT, GATHER, ARTISAN_PRES, GEMS, HUNT_AREAS, FISH_SPECIAL, FISH_JUNK,
-    FARM, PLOTS, INTEL_AREAS, CAPES, GLOVES, POT, POTIONS, GEAR_SLOTS, OBSTACLES, SPELLS, CURSES, AURAS, TACTICS, DUNGEONS, PETS, BOUNTY_SHOP, SLAYER_TIERS, TAROT_UNIQUE,
+    FARM, PLOTS, INTEL_AREAS, CAPES, GLOVES, POT, POTIONS, GEAR_SLOTS, OBSTACLES, SPELLS, CURSES, AURAS, ALT_MAGIC, TACTICS, DUNGEONS, PETS, BOUNTY_SHOP, SLAYER_TIERS, TAROT_UNIQUE,
     FAM, SYNERGY, TOWN_RES, TOWN_B, TOWN_DONATE, TOWN_TRADE, TOWN_TASKS };
 })();

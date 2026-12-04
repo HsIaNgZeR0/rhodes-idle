@@ -35,8 +35,8 @@
       upgrades: {}, farm, train: { built: {} }, tarot: {}, bonfire: null, pets: {},
       loot: [], dungeons: {}, kills: {}, found: {}, pity: 0,
       stats: { actions: 0, kills: 0, deaths: 0, goldEarned: 0, pulls: 0, dungeons: 0, steals: 0, stuns: 0, harvests: 0 },
-      opts: { notifyDrops: true }, milestones: {}, petMap12: 1,
-      bankLock: {}, bankTab: {}, gloves: {}, curse: null, aura: null, eqSet: 0, eqSets: [null, {}, {}], base: { rooms: {}, mood: {} },
+      opts: { notifyDrops: true }, milestones: {}, petMap12: 1, ammoGift: 1,
+      bankLock: {}, bankTab: {}, gloves: {}, curse: null, aura: null, qn: [0, 0, 0], altSel: {}, eqSet: 0, eqSets: [null, {}, {}], base: { rooms: {}, mood: {} },
       summon: { slots: [null, null] }, fishUnlock: {},
       town: { last: Date.now(), pop: 6, res: { food: 150, build: 120, stone: 80, metal: 0, med: 0 }, b: { dorm: 1, farm: 1 }, tax: 10, tasks: {}, ticks: 0 },
     };
@@ -217,7 +217,7 @@
   function rollPetById(id, chance) { const pet = PETS.find(p => p.id === id); if (pet && !S.pets[id] && Math.random() < chance) { S.pets[id] = true; invalidate(); notify('pet', '夥伴加入：' + pet.name + '！', pet.icon); } }
 
   // ── 技能動作 ──
-  function findAct(skill, id) { return (A[skill] || []).find(a => a.id === id); }
+  function findAct(skill, id) { return skill === 'altmagic' ? R.ALT_MAGIC.find(a => a.id === id) : (A[skill] || []).find(a => a.id === id); }
   function actInterval(a) {
     let t = a.time;
     const ml = masteryLv(a.skill, a.id);
@@ -368,8 +368,50 @@
     if (!batch) emit('done', { skill: sk, id: a.id });
     return 'ok';
   }
+  // ── 非戰鬥源石技藝（梅沃爾 Alt. Magic）──
+  const HEAT_CAT = '基礎';
+  function altReady(sp, quiet) {
+    const warn = m => { if (!quiet) notify('warn', m); return false; };
+    if (skillLv('arts') < sp.lv) return warn('源石技藝等級不足');
+    if (!sp.runes.every(([id, n]) => have(id) >= n)) return warn('術式結晶不足');
+    const sel = S.altSel[sp.kind];
+    if (sp.kind === 'learn' || sp.kind === 'alch') { if (!sel || have(sel) < 1 || S.bankLock[sel]) return warn('請先選擇倉庫中的物品（鎖定的物品不可使用）'); }
+    if (sp.kind === 'heat') { const w = findAct('workshop', sel); if (!w || w.cat !== HEAT_CAT) return warn('請先選擇加工站「基礎」配方'); if (skillLv('workshop') < w.lv) return warn('加工站等級不足'); if (!w.in.every(([id, n]) => have(id) >= n)) return warn('配方材料不足'); }
+    return true;
+  }
+  function startAlt(id) {
+    const sp = findAct('altmagic', id); if (!sp) return;
+    if (S.action && S.action.skill === 'altmagic' && S.action.id === id) { stopAction(); return; }
+    if (!altReady(sp)) return;
+    stopAction(true); S.action = { skill: 'altmagic', id, progress: 0, iv: 2000 }; emit('action');
+  }
+  function setAltSel(kind, id) { S.altSel[kind] = id; emit('refresh'); save(); }
+  function completeAlt(sp) {
+    if (!altReady(sp, true)) return 'mat';
+    const sel = S.altSel[sp.kind];
+    if (sp.kind === 'learn') { add(sel, -1); if (!produce('3141', 1)) return 'full'; }
+    else if (sp.kind === 'alch') { add(sel, -1); add('GOLD', Math.floor((I[sel].sell || 0) * sp.pct / 100 * (1 + mod('gold') / 100))); }
+    else if (sp.kind === 'bone') { if (!produce('bone1', 3)) return 'full'; }
+    else if (sp.kind === 'heat') { const w = findAct('workshop', sel); w.in.forEach(([id, n]) => add(id, -n)); if (!produce(w.out[0], w.out[1] * sp.n * (Math.random() < doubleChance(w) ? 2 : 1))) return 'full'; }
+    payRunes(sp.runes);
+    addXP('arts', sp.xp);
+    S.stats.actions++;
+    if (!batch) emit('done', { skill: 'altmagic', id: sp.id });
+    return 'ok';
+  }
+  function advanceAlt(dt) {
+    const sp = findAct('altmagic', S.action.id); if (!sp) { stopAction(); return; }
+    S.action.progress += dt;
+    while (S.action && S.action.progress >= S.action.iv) {
+      S.action.progress -= S.action.iv;
+      const r = completeAlt(sp);
+      if (r === 'mat') { notify('warn', '材料或結晶用完，已停止'); stopAction(); return; }
+      if (r === 'full') { notify('warn', '倉庫已滿，已停止'); stopAction(); return; }
+    }
+  }
   function advanceSkill(dt) {
     if (S.action.skill === 'training') return advanceTraining(dt);
+    if (S.action.skill === 'altmagic') return advanceAlt(dt);
     const a = findAct(S.action.skill, S.action.id);
     if (!a) { stopAction(); return; }
     if (S.action.stun) { const s = Math.min(dt, S.action.stun); S.action.stun -= s; dt -= s; if (S.action.stun > 0) return; S.action.stun = 0; }
@@ -648,6 +690,11 @@
     if (g.skill === 'all') { if (g.req && Object.keys(SK).some(k => skillLv(k) < 99)) { notify('warn', '需要所有技能 99 級'); return; } }
     else if (skillLv(g.skill) < g.req) { notify('warn', '需要' + SK[g.skill].name + ' ' + g.req + ' 級'); return; }
     const old = S.equip[g.slot];
+    if (g.slot === 'quiver') { // 彈藥整組放入彈藥欄
+      const n = have(id), qi = S.eqSet;
+      if (old && old !== id && !add(old, S.qn[qi] || 0)) { notify('warn', '倉庫已滿'); return; }
+      add(id, -n); S.qn[qi] = (old === id ? S.qn[qi] || 0 : 0) + n; S.equip.quiver = id; invalidate(); emit('refresh'); save(); return;
+    }
     add(id, -1);
     if (old && !add(old, 1)) { add(id, 1); notify('warn', '倉庫已滿'); return; }
     S.equip[g.slot] = id; invalidate(); emit('refresh'); save();
@@ -660,7 +707,7 @@
     S.eqSets[S.eqSet] = S.equip; S.equip = S.eqSets[n] || {}; S.eqSets[n] = null; S.eqSet = n;
     invalidate(); emit('refresh'); save();
   }
-  function unequip(slot) { const id = S.equip[slot]; if (!id) return; if (!add(id, 1)) { notify('warn', '倉庫已滿'); return; } delete S.equip[slot]; invalidate(); emit('refresh'); save(); }
+  function unequip(slot) { const id = S.equip[slot]; if (!id) return; if (!add(id, slot === 'quiver' ? S.qn[S.eqSet] || 0 : 1)) { notify('warn', '倉庫已滿'); return; } delete S.equip[slot]; if (slot === 'quiver') S.qn[S.eqSet] = 0; invalidate(); emit('refresh'); save(); }
   // 手套次數（梅沃爾：每次購買 +500 次；進行對應技能才消耗）
   function useGlove(sk) {
     const id = S.equip.gloves; if (!id || I[id].glove !== sk || !(S.gloves[id] > 0)) return;
@@ -838,6 +885,11 @@
       const cost = tacticCost();
       if (S.prayer < cost) { S.tactics = []; invalidate(); recalc(); notify('warn', '指揮點數耗盡，戰術已解除'); }
       else S.prayer -= Math.max(1, Math.ceil(cost * (1 - mod('prayCost') / 100)));
+    }
+    // 彈藥（梅沃爾：遠程攻擊每次消耗 1 發，可被保留）
+    if (P.type === 'ranged') {
+      if (!S.equip.quiver || !(S.qn[S.eqSet] > 0)) { notify('warn', '沒有彈藥，作戰停止（請在「彈藥」欄裝備彈藥）'); stopAction(); return false; }
+      if (!(Math.random() * 100 < mod('ammoPres')) && --S.qn[S.eqSet] <= 0) { notify('warn', I[S.equip.quiver].name + ' 用完了'); delete S.equip.quiver; S.qn[S.eqSet] = 0; invalidate(); recalc(); }
     }
     // 武器特殊攻擊（梅沃爾：依機率取代一般攻擊）
     const sp = P.special && Math.random() * 100 < P.special.chance ? P.special : null;
@@ -1093,7 +1145,7 @@
             S.stats.deaths++; S.hp = P.maxHp; S.loot = [];
             // 梅沃爾死亡懲罰：隨機選一個裝備欄位，該欄位的裝備永久遺失（約 6/14 機率）
             const slots = Object.keys(R.GEAR_SLOTS), sl = slots[Math.floor(Math.random() * 14)], lost = sl && S.equip[sl]; // 梅沃爾有 14 個欄位，本作 6 個：以 14 格擲骰，維持相同的遺失機率
-            if (lost) { delete S.equip[sl]; invalidate(); if (batch) batch.notes.push('陣亡時遺失裝備：' + I[lost].name); }
+            if (lost) { delete S.equip[sl]; if (sl === 'quiver') S.qn[S.eqSet] = 0; invalidate(); if (batch) batch.notes.push('陣亡時遺失裝備：' + I[lost].name); }
             notify('warn', '作戰失敗：被 ' + e.name + ' 擊退，戰利品遺失' + (lost ? '，並遺失了 ' + I[lost].name : ''));
             if (batch) batch.died = e.name;
             stopAction(); return;
@@ -1244,13 +1296,15 @@
   function save() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); } catch (e) { } }
   function migrate(o) {
     const base = newState();
-    const needPetMap = o.petMap12 === undefined;
+    const needPetMap = o.petMap12 === undefined, needAmmo = o.ammoGift === undefined;
     for (const k in base) if (o[k] === undefined) o[k] = base[k];
     for (const k in SK) if (!o.skills[k]) o.skills[k] = { xp: 0 };
     for (const k in PLOTS) { if (!o.farm.plots[k]) { o.farm.plots[k] = Array(PLOTS[k].n).fill(null); o.farm.open[k] = PLOTS[k].free; } }
     for (const k in base.stats) if (o.stats[k] === undefined) o.stats[k] = 0;
     // v12：夥伴改為依官方基建技能對應，舊夥伴轉移到同一技能的新夥伴
     const PET_MAP = { char_285_medic2: 'char_4232_hbound', char_286_cast3: 'char_311_mudrok', char_501_durin: 'char_4143_sensi', char_4136_phonor: 'char_284_spot', char_4106_bryota: 'char_4119_wanqin', char_4045_heidi: 'char_349_chiave', char_4015_spuria: 'char_4164_tecno', char_4123_ela: 'char_181_flower', char_4119_wanqin: 'char_130_doberm', char_4010_etlchi: 'char_109_fmout', char_291_aglina: 'char_4106_bryota' };
+    // v23：狙擊攻擊改為需要彈藥，舊存檔贈送 1,500 發制式蝕刻彈（已裝備狙擊武器者直接放入彈藥欄）
+    if (needAmmo) { o.ammoGift = 1; const w = o.equip && o.equip.weapon; if (w && I[w] && I[w].gear.style === 'ranged' && !o.equip.quiver) { o.equip.quiver = 'am1'; o.qn[o.eqSet || 0] = 1500; } else o.bank.am1 = (o.bank.am1 || 0) + 1500; }
     if (needPetMap) { const old = o.pets; o.pets = {}; for (const k in old) o.pets[PET_MAP[k] || k] = old[k]; o.petMap12 = 1; }
     // v12：離線上限改為固定 24 小時，退還「離線作業延長」費用
     if (o.upgrades && o.upgrades.offline) { delete o.upgrades.offline; o.gold = (o.gold || 0) + 100000; }
@@ -1289,7 +1343,7 @@
     XP_TABLE, MAX_LV, levelOf, skillLv, masteryLv, masteryXP, have, upg, mods, mod, bankMax, bankUsed,
     poolMax, poolPct, poolCP, POOL_CP, poolCPText, spendPool, fishRoll, fishAreaOpen,
     on: f => listeners.push(f), emit, notify,
-    findAct, actInterval, doubleChance, presChance, burnChance, stealChance, uniqueChance, stealDoubleChance, areaUniqueChance, buyCape, buyGlove, setCurse, setAura, curseFx, stealGold, stealthOf, canDo, startSkill, stopAction, xpMult,
+    findAct, actInterval, doubleChance, presChance, burnChance, stealChance, uniqueChance, stealDoubleChance, areaUniqueChance, buyCape, buyGlove, setCurse, setAura, curseFx, startAlt, setAltSel, altReady, stealGold, stealthOf, canDo, startSkill, stopAction, xpMult,
     lightBonfire, bonfireOn, courseList, buildObstacle, destroyObstacle, tarotState, tarotCost, tarotUpgrade,
     plotUnlockCost, unlockPlot, plant, plotReady, harvest, harvestAll, makeCompost,
     startCombat, startDungeon, dungeonUnlocked, canFight, eat, playerHitChance, enemyHitChance, enemyMaxHit, playerMaxHit, recalc, triangle, combatType, combatLevel,

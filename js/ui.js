@@ -411,7 +411,7 @@
     if (tab.combatArea === '地城') {
       html += `<div class="enemies">${DUNGEONS.map(d => {
         const ok = G.dungeonUnlocked(d), n = S.dungeons[d.id] || 0, pet = PETS.find(p => p.id === d.pet);
-        return `<div class="enemy ${ok ? '' : 'lock'} ${c && c.dungeon === d.id ? 'on' : ''}"><img src="${d.icon}" alt=""><div class="info"><b>${d.name}</b>${d.enemies.length} 戰・推薦 Lv ${E[d.enemies[d.enemies.length - 1]].lv}・通關 ${n} 次<br>${n ? '' : '首次通關：合成玉 ' + d.firstClear + '、尋訪憑證<br>'}${ok ? '' : `<span class="bad">${d.slayerLv ? '需懸賞 ' + d.slayerLv : '需先通關前一地城'}</span><br>`}夥伴：${S.pets[d.pet] ? pet.name : '？？？'}</div>
+        return `<div class="enemy ${ok ? '' : 'lock'} ${c && c.dungeon === d.id ? 'on' : ''}"><img src="${d.icon}" alt=""><div class="info"><b>${d.name}</b>${d.side ? ' <span class="small dim">支線</span>' : ''}${d.enemies.length} 戰・推薦 Lv ${E[d.enemies[d.enemies.length - 1]].lv}・通關 ${n} 次<br>${n ? '' : '首次通關：合成玉 ' + d.firstClear + '、尋訪憑證<br>'}${ok ? '' : `<span class="bad">${d.slayerLv ? '需懸賞 ' + d.slayerLv : '需先通關前一地城'}</span><br>`}夥伴：${S.pets[d.pet] ? pet.name : '？？？'}</div>
           <button class="btn sm" data-act="dungeon" data-id="${d.id}" ${ok ? '' : 'disabled'}>進入</button></div>`;
       }).join('')}</div>`;
     } else {

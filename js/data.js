@@ -399,17 +399,20 @@
   // 製造站
   act('factory', { lv: 1, time: 6, xp: 10, out: ['3003', 1] });
   act('factory', { lv: 5, time: 4, xp: 6, out: ['2001', 1] });
+  act('factory', { lv: 10, time: 5, xp: 12, out: ['3141', 3], in: [['30012', 1]] }); // 照原作：製造站可用固源岩製造源石碎片
   act('factory', { lv: 18, time: 6, xp: 14, out: ['2002', 1] });
   act('factory', { lv: 25, time: 8, xp: 30, out: ['7001', 1], in: [['3003', 2], ['30062', 1]] });
   act('factory', { lv: 35, time: 9, xp: 28, out: ['2003', 1] });
   act('factory', { lv: 55, time: 12, xp: 50, out: ['2004', 1] });
   act('factory', { lv: 75, time: 20, xp: 200, out: ['32001', 1], in: [['3003', 10], ['30014', 1]] });
   // 貿易站
-  [[1, 2, 1000, 8, 12], [20, 3, 1600, 10, 20], [40, 4, 2300, 12, 30], [60, 6, 3600, 15, 48], [80, 8, 5200, 18, 70]]
+  [[1, 2, 1000, 8, 12], [20, 3, 1600, 10, 20], [40, 4, 2300, 12, 30], [60, 6, 3600, 15, 48], [80, 8, 5200, 18, 70], [90, 10, 6800, 20, 90], [99, 12, 8400, 22, 115]]
     .forEach(([lv, g, money, t, xp], i) => act('trade', { id: 'order' + (i + 1), name: '赤金訂單 ×' + g, icon: P('item/GOLD'), lv, time: t, xp, out: ['GOLD', money], in: [['3003', g]], orundum: lv >= 80 ? [0.1, 20] : null }));
   // 公開招募
   act('recruit', { id: 'rec1', name: '公開招募', icon: P('item/TKT_RECRUIT'), lv: 1, time: 30, xp: 40, out: ['OP', 1], in: [['7001', 1]], w: [80, 18, 2, 0] });
+  act('recruit', { id: 'rec1b', name: '加急公開招募', icon: P('item/TKT_RECRUIT'), lv: 20, time: 40, xp: 85, out: ['OP', 1], in: [['7001', 2]], w: [55, 35, 9, 1] });
   act('recruit', { id: 'rec2', name: '高級資深招募', icon: P('item/TKT_RECRUIT'), lv: 40, time: 60, xp: 150, out: ['OP', 1], in: [['7001', 3]], w: [35, 45, 17, 3] });
+  act('recruit', { id: 'rec3', name: '頂級資深招募', icon: P('item/TKT_RECRUIT'), lv: 70, time: 90, xp: 330, out: ['OP', 1], in: [['7001', 5]], w: [15, 45, 32, 8] });
 
   // ═════ 情報蒐集（盜竊）═════
   const SEEDS_LOW = ['seed_crop1', 'seed_herb1', 'seed_crop2', 'seed_herb2'];
@@ -622,7 +625,15 @@
     { id: 'd6', name: '深海教會', icon: P('enemy/enemy_1556_dsbish'), slayerLv: 60, enemies: ['enemy_1150_dsjely', 'enemy_1151_dslntc', 'enemy_1153_dsexcu', 'enemy_1556_dsbish'], reward: [['30115', 4, 1, 3], ['30125', 4, 1, 3], ['30135', 4, 1, 3], ['rn6', 6, 20, 50], ['4002', 2, 1, 2]], pet: 'char_4087_ines' },
     { id: 'd7', name: '異質核心', icon: P('enemy/enemy_1571_mirbst'), slayerLv: 80, enemies: ['enemy_1133_harchn', 'enemy_1187_krghd', 'enemy_10127_rkmbst', 'enemy_1571_mirbst'], reward: [['30115', 4, 2, 4], ['30125', 4, 2, 4], ['30135', 4, 2, 4], ['4002', 3, 1, 3]], pet: 'char_4064_mlynar' },
   ];
+  // 支線地城（梅沃爾：不在主線解鎖鏈上的地城）
+  const SIDE_DUNGEONS = [
+    { id: 'd8', name: '廢棄礦區', icon: P('enemy/enemy_1001_bigbo'), enemies: ['enemy_1000_gopro', 'enemy_1003_ncbow', 'enemy_1015_litamr', 'enemy_1030_wteeth', 'enemy_1001_bigbo'], reward: [...L(T(1), 12, 3, 6), ['30011', 10, 10, 25], ['fuel1', 6, 10, 20]], pet: 'char_285_medic2', firstClear: 200 },
+    { id: 'd9', name: '泥岩小隊', icon: P('enemy/enemy_1511_mdrock'), enemies: ['enemy_1043_zomsbr', 'enemy_1045_hammer', 'enemy_1024_mortar', 'enemy_1010_demon', 'enemy_1511_mdrock'], reward: [...L(T(3), 10, 2, 4), ['30012', 8, 10, 20], ['3113', 6, 5, 10]], pet: 'char_2013_cerber', firstClear: 500 },
+    { id: 'd10', name: '腐敗騎士', icon: P('enemy/enemy_1513_dekght'), enemies: ['enemy_1131_sbeast', 'enemy_1022_dmage', 'enemy_1013_airdrp_2', 'enemy_1132_sarchn', 'enemy_1513_dekght'], reward: [...L(T(4), 8, 1, 2), ['30073', 5, 2, 4], ['30083', 5, 2, 4], ['rn4', 6, 20, 40]], pet: 'char_423_blemsh', firstClear: 800 },
+    { id: 'd11', name: '鼠王的地下水道', icon: P('enemy/enemy_1509_mousek'), enemies: ['enemy_1107_uoffcr', 'enemy_1024_mortar_2', 'enemy_1010_demon_2', 'enemy_1022_dmage_2', 'enemy_1509_mousek'], reward: [...L(T(4), 8, 2, 3), ['30115', 2, 1, 1], ['30125', 2, 1, 1], ['30135', 2, 1, 1], ['3003', 6, 5, 10]], pet: 'char_4080_lin', firstClear: 1000 },
+  ];
   DUNGEONS.forEach((d, i) => { d.firstClear = 300 + i * 150; d.prev = i && !d.slayerLv ? DUNGEONS[i - 1].id : null; });
+  SIDE_DUNGEONS.forEach(d => { d.prev = null; d.side = true; DUNGEONS.push(d); });
 
   // ═════ 寵物（技能夥伴）═════
   const PETS = [
@@ -637,6 +648,8 @@
     ['char_4042_lumen', '流明', 'dungeon', { 'regen': 20 }], ['char_250_phatom', '傀影', 'dungeon', { 'maxhit': 3 }],
     ['char_003_kalts', '凱爾希', 'dungeon', { 'acc': 4 }], ['char_4087_ines', '伊內絲', 'dungeon', { 'eva': 4 }],
     ['char_4064_mlynar', '瑪恩納', 'dungeon', { 'maxhit': 5 }],
+    ['char_285_medic2', 'Lancet-2', 'dungeon', { 'regen': 15 }], ['char_2013_cerber', '刻俄柏', 'dungeon', { 'acc': 3 }],
+    ['char_423_blemsh', '瑕光', 'dungeon', { 'dr': 2 }], ['char_4080_lin', '林', 'dungeon', { 'gold': 5 }],
   ].map(([id, name, src, mods]) => ({ id, name, src, mods, icon: P('avatar/' + id) }));
 
   // ═════ 突襲演習（梅沃爾 Golbin Raid）═════

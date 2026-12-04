@@ -32,15 +32,15 @@
     const farmReady = Object.keys(PLOTS).some(t => G.S.farm.plots[t].some(p => p && G.plotReady(p)));
     $('#sidebar').innerHTML = `
       <div class="nav-h">總覽</div>
-      ${nav('bank', 'assets/bskill/bskill_man_spd_limit1.png', '倉庫', `<span class="lv" data-bankcap></span>`)}
+      ${nav('bank', 'assets/item/randomMaterial_1.png', '倉庫', `<span class="lv" data-bankcap></span>`)}
       ${nav('shop', 'assets/item/GOLD.png', '商店')}
-      ${nav('ops', 'assets/avatar/char_002_amiya.png', '幹員編隊')}
-      ${nav('base', 'assets/bskill/bskill_ctrl_t_spd.png', '基建派駐')}
+      ${nav('ops', 'assets/item/p_char_002_amiya.png', '幹員編隊')}
+      ${nav('base', 'assets/item/AP_BASE.png', '基建派駐')}
       ${nav('gacha', 'assets/item/TKT_GACHA.png', '尋訪')}
       ${nav('completion', 'assets/item/act1lock_point_reward.png', '完成度')}
       ${nav('settings', 'assets/item/mod_unlock_token.png', '設定與存檔')}
       <div class="nav-h">作戰</div>
-      ${nav('combat', 'assets/enemy/enemy_1007_slime.png', '作戰', S.action && S.action.combat ? '<i class="run"></i>' : '')}
+      ${nav('combat', 'assets/skill/skcom_born_up.png', '作戰', S.action && S.action.combat ? '<i class="run"></i>' : '')}
       ${['attack', 'strength', 'defence', 'hitpoints', 'ranged', 'arts', 'command', 'bounty'].map(sk).join('')}
       <div class="nav-h">基建與生活</div>
       ${NONCOMBAT.map(k => k === 'farming' && farmReady ? sk(k).replace('</span><span class="lv"', '</span><i class="ready">收成</i><span class="lv"') : sk(k)).join('')}

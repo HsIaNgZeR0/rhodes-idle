@@ -36,7 +36,7 @@
       loot: [], dungeons: {}, kills: {}, found: {}, pity: 0,
       stats: { actions: 0, kills: 0, deaths: 0, goldEarned: 0, pulls: 0, dungeons: 0, steals: 0, stuns: 0, harvests: 0 },
       opts: { notifyDrops: true }, milestones: {}, petMap12: 1, ammoGift: 1,
-      bankLock: {}, bankTab: {}, gloves: {}, curse: null, aura: null, qn: [0, 0, 0], altSel: {}, eqSet: 0, eqSets: [null, {}, {}], base: { rooms: {}, mood: {} },
+      bankLock: {}, bankTab: {}, gloves: {}, curse: null, aura: null, qn: [0, 0, 0], altSel: {}, raid: null, raidCoins: 0, raidUp: {}, raidBest: 0, eqSet: 0, eqSets: [null, {}, {}], base: { rooms: {}, mood: {} },
       summon: { slots: [null, null] }, fishUnlock: {},
       town: { last: Date.now(), pop: 6, res: { food: 150, build: 120, stone: 80, metal: 0, med: 0 }, b: { dorm: 1, farm: 1 }, tax: 10, tasks: {}, ticks: 0 },
     };
@@ -279,7 +279,9 @@
     if (a.skill === 'hunting' && !fishAreaOpen(a.area)) return false;
     return true;
   }
+  function raidBusy() { if (S.raid) { notify('warn', '突襲演習進行中，請先撤退'); return true; } return false; }
   function startSkill(skill, id) {
+    if (raidBusy()) return;
     if (skill === 'training') return startTraining();
     const a = findAct(skill, id);
     if (!a) return;
@@ -380,6 +382,7 @@
     return true;
   }
   function startAlt(id) {
+    if (raidBusy()) return;
     const sp = findAct('altmagic', id); if (!sp) return;
     if (S.action && S.action.skill === 'altmagic' && S.action.id === id) { stopAction(); return; }
     if (!altReady(sp)) return;
@@ -453,6 +456,7 @@
   }
   function destroyObstacle(slot) { delete S.train.built[slot]; invalidate(); if (S.action && S.action.skill === 'training') stopAction(); emit('refresh'); save(); }
   function startTraining() {
+    if (raidBusy()) return;
     if (S.action && S.action.skill === 'training') { stopAction(); return; }
     if (!courseList().length) { notify('warn', '請先建造至少一個演習關卡'); return; }
     stopAction(true);
@@ -833,12 +837,14 @@
   }
   function spawn(c) { const e = E[c.enemy]; c.ehp = e.hp; c.pT = P.interval; c.eT = e.interval * 1000; c.spawn = 0; c.cursed = null; c.cn = 0; c.stun = 0; }
   function startCombat(eid) {
+    if (raidBusy()) return;
     const why = canFight(eid); if (why) { notify('warn', why); return; }
     if (combatType() === 'magic' && !hasRunes()) { notify('warn', '術式結晶不足，無法施放源石技藝'); return; }
     beginCombat({ enemy: eid, log: [] });
   }
   function dungeonUnlocked(d) { if (d.slayerLv && skillLv('bounty') < d.slayerLv) return false; return !d.prev || (S.dungeons[d.prev] || 0) > 0; }
   function startDungeon(did) {
+    if (raidBusy()) return;
     const d = DUNGEONS.find(x => x.id === did);
     if (!dungeonUnlocked(d)) { notify('warn', d.slayerLv ? '需要懸賞 ' + d.slayerLv + ' 級' : '需先通關前一個地城'); return; }
     beginCombat({ enemy: d.enemies[0], dungeon: did, idx: 0, log: [] });
@@ -1164,6 +1170,117 @@
     }
   }
 
+  // ── 突襲演習（梅沃爾 Golbin Raid）──
+  // 公平模式：所有作戰等級從 1 開始（生命 10），每清完一波 +1；雙方攻擊速度 ×2；自動進食固定二階；不使用本體裝備、合劑、召喚與夥伴加成
+  const RAID_K = window.RAID_K || { hp: 6, hw: 20, s: 3, mh: 0.5 };
+  const RAID_POOL_GATE = w => w < 10 ? 3 : w < 20 ? 5 : 6;
+  const raidUpg = k => (S.raidUp && S.raidUp[k]) || 0;
+  function raidMods() { const m = {}; (S.raid.mods || []).forEach(([k, v]) => { m[k] = (m[k] || 0) + v; }); return m; }
+  function raidP() {
+    const r = S.raid, lv = r.lv, m = raidMods(), eq = { acc: 0, str: 0, rstr: 0, mdmg: 0, def: 0, dr: 0, hp: 0 };
+    for (const s in r.eq) { const g = I[r.eq[s]].gear; for (const k in eq) eq[k] += g[k] || 0; }
+    const w = r.eq.weapon && I[r.eq.weapon].gear, type = w ? w.style : 'melee';
+    if (!w) { eq.acc += 10; eq.str += 8; } // 起始武器：制式短刀
+    const meleeHit = (eff, b) => Math.floor(10 * (1.3 + eff / 10 + b / 80 + eff * b / 640));
+    let maxHit = type === 'magic' ? Math.floor((20 + lv * 2.6) * (1 + eq.mdmg / 100)) : meleeHit(lv + 8, type === 'ranged' ? eq.rstr : eq.str);
+    maxHit = Math.floor(maxHit * (1 + (m.maxhit || 0) / 100));
+    const acc = Math.floor((lv + 8) * (64 + eq.acc) * (1 + (m.acc || 0) / 100)), eva = Math.floor((lv + 8) * (64 + eq.def) * (1 + (m.eva || 0) / 100));
+    const maxHp = Math.floor((lv + 9) * 10 * (1 + (m.hp || 0) / 100)) + eq.hp;
+    return { type, acc, eva, maxHit: Math.max(1, maxHit), maxHp, dr: Math.min(75, eq.dr + (m.dr || 0)), interval: (type === 'magic' ? 3000 : 2400) / 2, m };
+  }
+  function raidEnemy(w) {
+    const d = R.RAID.diffs[S.raid.diff], m = raidMods(), glv = w + Math.floor(w / 8), id = R.RAID.enemies[Math.floor(Math.random() * R.RAID.enemies.length)];
+    const meleeHit = (eff, b) => Math.floor(10 * (1.3 + eff / 10 + b / 80 + eff * b / 640));
+    return { id, name: E[id].name, icon: E[id].icon, type: E[id].type, lv: glv,
+      hp: Math.floor((glv + 9) * RAID_K.hp * d.hp * (1 + (m.eHp || 0) / 100) * (1 + w / RAID_K.hw)),
+      acc: Math.floor((glv + 8) * (64 + 3 * w) * d.mul * (1 - (m.eAcc || 0) / 100)), eva: Math.floor((glv + 8) * (64 + 3 * w) * d.mul),
+      maxHit: Math.floor(meleeHit(glv + 8, RAID_K.s * w) * RAID_K.mh * d.mul * (1 - (m.eMax || 0) / 100)), interval: 1200 };
+  }
+  function raidCoins(waves, diff) { return waves >= 3 ? Math.floor(R.RAID.diffs[diff].coin * 3.6 * waves * Math.floor(2 + waves / 4) * Math.floor(1 + waves / 15)) : 0; }
+  function raidGearOpts(w) {
+    const gate = RAID_POOL_GATE(w);
+    const pool = Object.keys(I).filter(id => { const it = I[id]; return it.gear && !it.capeOf && !it.capeMax && !it.glove && !it.ammo && it.gear.tier <= gate; });
+    const out = []; while (out.length < 2 && pool.length) out.push(pool.splice(Math.floor(Math.random() * pool.length), 1)[0]);
+    return out.map(id => ({ kind: 'gear', id }));
+  }
+  function raidModOpts() {
+    const d = R.RAID.diffs[S.raid.diff], pick = l => l[Math.floor(Math.random() * l.length)];
+    return [0, 1, 2].map(() => ({ kind: 'mod', set: [...Array(d.pos)].map(() => pick(R.RAID.pos)).concat([...Array(d.neg)].map(() => pick(R.RAID.neg))) }));
+  }
+  function raidOffer() {
+    const r = S.raid;
+    if (r.diff > 0 && (r.wave === 0 || r.wave % 10 === 0) && r.modWave !== r.wave) { r.choice = raidModOpts(); r.modWave = r.wave; if (r.wave > 0) r.pendingGear = 1; return; }
+    if (r.wave === 0) { r.choice = null; return; }
+    r.choice = raidGearOpts(r.wave).concat([{ kind: 'food', n: 5 + r.wave, heal: 40 + 8 * r.wave }]);
+  }
+  function startRaid(diff) {
+    if (S.raid) return;
+    const prev = S.action && !S.action.combat ? JSON.parse(JSON.stringify(S.action)) : null;
+    S.combat = null;
+    S.raid = { diff, wave: 0, lv: 1, kills: 0, eq: {}, mods: [], food: (S.pets.char_263_skadi ? 20 : 10) + 5 * raidUpg('rFood'), heal: 30, start: Date.now(), prev, left: 2, spawn: 0, e: null, log: [] };
+    if (S.pets.char_172_svrash) S.raid.eq.weapon = 'g_guard3';
+    S.raid.hp = raidP().maxHp;
+    S.action = { raid: true };
+    raidOffer(); raidSpawn(); emit('action'); emit('refresh'); save();
+  }
+  function raidSpawn() { const r = S.raid; r.e = raidEnemy(r.wave + 1); r.ehp = r.e.hp; const p = raidP(); r.pT = p.interval; r.eT = r.e.interval; r.spawn = 0; }
+  function raidChoose(i) {
+    const r = S.raid; if (!r || !r.choice) return; const o = r.choice[i]; if (!o) return;
+    if (o.kind === 'mod') o.set.forEach(([k, v]) => r.mods.push([k, v]));
+    else if (o.kind === 'gear') { r.eq[I[o.id].gear.slot] = o.id; }
+    else if (o.kind === 'food') { if (o.heal > r.heal) { r.heal = o.heal; r.food = o.n; } else r.food += o.n; }
+    r.choice = null; if (r.wave === 0 && r.diff > 0 && !r.started) { r.started = 1; }
+    if (r.pendingGear) { r.pendingGear = 0; raidOffer(); }
+    const p = raidP(); r.hp = Math.min(r.hp, p.maxHp); emit('refresh'); save();
+  }
+  function raidLog(t) { if (batch) return; const r = S.raid; r.log.unshift(t); if (r.log.length > 7) r.log.pop(); }
+  function raidEat(p) {
+    const r = S.raid; if (r.hp >= p.maxHp * 0.3) return; // 自動進食二階：低於 30% 時吃，效率 80%，吃到 60%
+    while (r.hp < p.maxHp * 0.6 && r.food > 0) { r.food--; r.hp = Math.min(p.maxHp, r.hp + Math.round(r.heal * 0.8)); }
+  }
+  function endRaid(reason) {
+    const r = S.raid; if (!r) return;
+    const coins = raidCoins(r.wave, r.diff);
+    S.raidCoins = (S.raidCoins || 0) + coins; S.raidBest = Math.max(S.raidBest || 0, r.wave);
+    const elapsed = Date.now() - r.start, prev = r.prev;
+    S.raid = null; S.action = null;
+    notify('lv', '突襲演習結束（' + reason + '）：完成 ' + r.wave + ' 波，演習信用 +' + coins.toLocaleString(), R.RAID.coinIcon);
+    // 梅沃爾：突襲期間其他技能處於「離線模式」，結束後補算進度
+    if (prev) { S.action = prev; S.action.progress = 0; runOffline(elapsed); } else { emit('action'); emit('refresh'); save(); }
+  }
+  function advanceRaid(dt) {
+    const r = S.raid; if (!r) { stopAction(); return; }
+    if (batch || r.choice || r.paused) return; // 突襲只在線上進行；選擇時暫停
+    const p = raidP();
+    while (dt > 0 && S.raid) {
+      if (r.spawn > 0) { const s = Math.min(dt, r.spawn); r.spawn -= s; dt -= s; if (r.spawn <= 0) raidSpawn(); continue; }
+      const e = r.e, step = Math.min(dt, r.pT, r.eT); r.pT -= step; r.eT -= step; dt -= step;
+      const tri = triangle(p.type, e.type);
+      if (r.pT <= 0) {
+        r.pT += p.interval;
+        if (Math.random() < hitChance(p.acc, e.eva)) { const dmg = rnd(1, Math.floor(p.maxHit * (tri > 0 ? 1.1 : tri < 0 ? 0.85 : 1))); r.ehp -= dmg; raidLog('你造成 ' + dmg + ' 點傷害'); } else raidLog('你的攻擊被閃避');
+        if (r.ehp <= 0) {
+          r.kills++; r.left--; raidLog('擊破 ' + e.name);
+          if (r.left <= 0) { r.wave++; r.lv++; r.left = Math.floor(2 + r.wave / 4); raidLog('第 ' + r.wave + ' 波完成'); raidOffer(); r.hp = Math.min(raidP().maxHp, r.hp); }
+          r.spawn = Math.max(500, 3000 - 100 * raidUpg('rSpawn')); r.e = null; if (r.choice) return; continue;
+        }
+      }
+      if (r.eT <= 0) {
+        r.eT += e.interval;
+        if (Math.random() < hitChance(e.acc, p.eva)) { const dmg = rnd(1, Math.max(1, Math.floor(e.maxHit * (1 - p.dr / 100) * (tri > 0 ? 0.8 : tri < 0 ? 1.2 : 1)))); r.hp -= dmg; raidLog(e.name + ' 造成 ' + dmg + ' 點傷害'); raidEat(p);
+          if (r.hp <= 0) { endRaid('陣亡'); return; } }
+      }
+    }
+  }
+  function raidPause() { if (S.raid) { S.raid.paused = !S.raid.paused; emit('refresh'); save(); } }
+  function buyRaid(id) {
+    const u = R.RAID.shop.find(x => x.id === id); if (!u) return; S.raidUp = S.raidUp || {};
+    const n = S.raidUp[id] || 0; if (n >= u.max) return; const c = u.price(n);
+    if ((S.raidCoins || 0) < c) { notify('warn', '演習信用不足'); return; }
+    S.raidCoins -= c; S.raidUp[id] = n + 1; if (u.pet) { S.pets[u.pet] = true; invalidate(); notify('pet', '夥伴加入：' + PETS.find(p => p.id === u.pet).name + '！', PETS.find(p => p.id === u.pet).icon); }
+    emit('refresh'); save();
+  }
+
   // ── 懸賞 ──
   function combatLevel() {
     const l = k => skillLv(k);
@@ -1230,7 +1347,7 @@
   // ── 主迴圈 ──
   function step(dt) {
     if (!S.action) { regen(dt); return; }
-    if (S.action.combat) advanceCombat(dt); else advanceSkill(dt);
+    if (S.action.raid) advanceRaid(dt); else if (S.action.combat) advanceCombat(dt); else advanceSkill(dt);
   }
   function advance(dt) { while (dt > 0) { const s = Math.min(dt, 1000); clock += s; baseTick(s); step(s); dt -= s; } }
   function tick() {
@@ -1343,7 +1460,7 @@
     XP_TABLE, MAX_LV, levelOf, skillLv, masteryLv, masteryXP, have, upg, mods, mod, bankMax, bankUsed,
     poolMax, poolPct, poolCP, POOL_CP, poolCPText, spendPool, fishRoll, fishAreaOpen,
     on: f => listeners.push(f), emit, notify,
-    findAct, actInterval, doubleChance, presChance, burnChance, stealChance, uniqueChance, stealDoubleChance, areaUniqueChance, buyCape, buyGlove, setCurse, setAura, curseFx, startAlt, setAltSel, altReady, stealGold, stealthOf, canDo, startSkill, stopAction, xpMult,
+    findAct, actInterval, doubleChance, presChance, burnChance, stealChance, uniqueChance, stealDoubleChance, areaUniqueChance, buyCape, buyGlove, setCurse, setAura, curseFx, startAlt, setAltSel, altReady, startRaid, endRaid, raidChoose, raidPause, buyRaid, raidP, raidCoins, stealGold, stealthOf, canDo, startSkill, stopAction, xpMult,
     lightBonfire, bonfireOn, courseList, buildObstacle, destroyObstacle, tarotState, tarotCost, tarotUpgrade,
     plotUnlockCost, unlockPlot, plant, plotReady, harvest, harvestAll, makeCompost,
     startCombat, startDungeon, dungeonUnlocked, canFight, eat, playerHitChance, enemyHitChance, enemyMaxHit, playerMaxHit, recalc, triangle, combatType, combatLevel,

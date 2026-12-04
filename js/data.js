@@ -639,6 +639,22 @@
     ['char_4064_mlynar', '瑪恩納', 'dungeon', { 'maxhit': 5 }],
   ].map(([id, name, src, mods]) => ({ id, name, src, mods, icon: P('avatar/' + id) }));
 
+  // ═════ 突襲演習（梅沃爾 Golbin Raid）═════
+  const RAID = {
+    coinIcon: P('item/SOCIAL_PT'), foodIcon: P('item/act12d6_token_pancake'), icon: P('skill/skcom_atk_up'),
+    diffs: [{ id: 0, name: '簡單', coin: 0.5, hp: 0.75, pos: 0, neg: 0, mul: 1 }, { id: 1, name: '普通', coin: 1, hp: 1, pos: 1, neg: 1, mul: 1 }, { id: 2, name: '困難', coin: 1.5, hp: 1.25, pos: 1, neg: 2, mul: 1.1 }],
+    // 正面／負面修正（梅沃爾：開始時與每 10 波各得一組）
+    pos: [['acc', 5, '命中 +5%'], ['maxhit', 5, '最大傷害 +5%'], ['eva', 5, '閃避 +5%'], ['hp', 10, '最大生命 +10%'], ['dr', 2, '傷害減免 +2%'], ['eAcc', 5, '整合運動命中 −5%'], ['eMax', 5, '整合運動最大傷害 −5%'], ['eHp', 5, '整合運動生命 −5%']],
+    neg: [['acc', -5, '命中 −5%'], ['maxhit', -5, '最大傷害 −5%'], ['eva', -5, '閃避 −5%'], ['hp', -10, '最大生命 −10%'], ['eAcc', -5, '整合運動命中 +5%'], ['eMax', -5, '整合運動最大傷害 +5%'], ['eHp', -5, '整合運動生命 +5%']],
+    enemies: ['enemy_1002_nsabr', 'enemy_1003_ncbow', 'enemy_1011_wizard', 'enemy_1006_shield', 'enemy_1027_mob', 'enemy_1014_rogue', 'enemy_1029_shdsbr', 'enemy_1013_airdrp', 'enemy_1035_haxe', 'enemy_1039_breakr'],
+    shop: [
+      { id: 'rFood', name: '口糧加成', desc: '開始時蜜餅 +5（每級）', price: n => 1500, max: 20 },
+      { id: 'rSpawn', name: '快速集結', desc: '敵人出現間隔 −0.1 秒（每級）', price: n => 20000 + 20000 * n, max: 5 },
+      { id: 'rPet1', name: '夥伴：銀灰', desc: '突襲開始時直接持有第 3 階近衛模組（比照原作 Jerry the Giraffe）', price: n => 100000, max: 1, pet: 'char_172_svrash' },
+      { id: 'rPet2', name: '夥伴：斯卡蒂', desc: '突襲開始時蜜餅 ×10（比照原作 Preston the Platypus 的起始物資加成）', price: n => 100000, max: 1, pet: 'char_263_skadi' },
+    ],
+  };
+  PETS.push({ id: 'char_172_svrash', name: '銀灰', src: 'raid', mods: {}, icon: P('avatar/char_172_svrash') }, { id: 'char_263_skadi', name: '斯卡蒂', src: 'raid', mods: {}, icon: P('avatar/char_263_skadi') });
   const CLASS_PASSIVE = {
     PIONEER: '先鋒：擊破敵人時龍門幣 +25%', WARRIOR: '近衛：最大傷害 +12%', TANK: '重裝：傷害減免額外 +8', SNIPER: '狙擊：攻擊間隔 −15%',
     CASTER: '術師：命中值 +25%', MEDIC: '醫療：每次攻擊回復 1.5% 最大生命', SUPPORT: '輔助：敵人命中值 −15%', SPECIAL: '特種：12% 機率追加一次攻擊',
@@ -782,6 +798,6 @@
   ['farming', ...Object.keys(A)].forEach(k => { if (SK[k] && !I['mtok_' + k]) item('mtok_' + k, SK[k].name + '精通代幣', 'MTL_SKILL2', 3, 0, 'misc', { mtok: k, use: 'mtok', desc: '使用後「' + SK[k].name + '」精通池增加上限的 0.1%。' }); });
   BOUNTY_SHOP.push({ id: 'autoFight', name: '自動懸賞作戰', desc: '自動接取的新懸賞會直接切換為作戰目標（地城中不會切換；可在懸賞頁關閉）', icon: P('item/1stact'), price: 3000, once: true });
   window.RI = { I, SK, A, E, AREAS, CLS, CLASS_PASSIVE, ELITE_GOLD, SHOP, BUY, CATS, LINES, NONCOMBAT, GATHER, ARTISAN_PRES, GEMS, HUNT_AREAS, FISH_SPECIAL, FISH_JUNK,
-    FARM, PLOTS, INTEL_AREAS, CAPES, GLOVES, POT, POTIONS, GEAR_SLOTS, OBSTACLES, SPELLS, CURSES, AURAS, ALT_MAGIC, TACTICS, DUNGEONS, PETS, BOUNTY_SHOP, SLAYER_TIERS, TAROT_UNIQUE,
+    FARM, PLOTS, INTEL_AREAS, CAPES, GLOVES, POT, POTIONS, GEAR_SLOTS, OBSTACLES, SPELLS, CURSES, AURAS, ALT_MAGIC, RAID, TACTICS, DUNGEONS, PETS, BOUNTY_SHOP, SLAYER_TIERS, TAROT_UNIQUE,
     FAM, SYNERGY, TOWN_RES, TOWN_B, TOWN_DONATE, TOWN_TRADE, TOWN_TASKS };
 })();

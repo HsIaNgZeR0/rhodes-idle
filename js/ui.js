@@ -41,6 +41,7 @@
       ${nav('settings', 'assets/item/mod_unlock_token.png', '設定與存檔')}
       <div class="nav-h">作戰</div>
       ${nav('combat', 'assets/skill/skcom_born_up.png', '作戰', S.action && S.action.combat ? '<i class="run"></i>' : '')}
+      ${nav('raid', R.RAID.icon, '突襲演習', S.raid ? '<i class="run"></i>' : '')}
       ${['attack', 'strength', 'defence', 'hitpoints', 'ranged', 'arts'].map(sk).join('')}
       <button class="nav ${page === 'skill:altmagic' ? 'on' : ''}" data-act="go" data-page="skill:altmagic"><img src="assets/skill/amiya3_1.png" alt=""><span class="nm">非戰鬥技藝</span>${S.action && S.action.skill === 'altmagic' ? '<i class="run"></i>' : ''}<span class="lv">${G.skillLv('arts')}/99</span></button>
       ${['command', 'bounty'].map(sk).join('')}
@@ -61,7 +62,7 @@
     let html = '';
     try {
       if (page.startsWith('skill:')) html = renderSkill(page.slice(6));
-      else html = ({ bank: renderBank, shop: renderShop, ops: renderOps, base: renderBase, gacha: renderGacha, completion: renderCompletion, settings: renderSettings, combat: renderCombat, command: renderCommand, bounty: renderBounty }[page] || renderBank)();
+      else html = ({ bank: renderBank, shop: renderShop, ops: renderOps, base: renderBase, gacha: renderGacha, completion: renderCompletion, settings: renderSettings, combat: renderCombat, raid: renderRaid, command: renderCommand, bounty: renderBounty }[page] || renderBank)();
     } catch (e) { console.error(e); html = '<div class="card">頁面發生錯誤：' + esc(e.message) + '</div>'; }
     const ae = document.activeElement, aeId = ae && ae.id && el.contains(ae) ? ae.id : null, selS = aeId ? ae.selectionStart : 0, selE = aeId ? ae.selectionEnd : 0;
     el.innerHTML = html;
@@ -435,6 +436,37 @@
       <button class="btn" data-act="close">關閉</button>`);
   }
 
+  // ═════ 突襲演習 ═════
+  function raidOptHtml(o, i) {
+    let body;
+    if (o.kind === 'gear') body = `${ic(o.id)}<div style="flex:1;min-width:0"><b>${I[o.id].name}</b><div class="small dim">${gearLine(o.id).replace(/・需[^・]+/, '')}</div></div>`;
+    else if (o.kind === 'food') body = `<img class="aic" src="${R.RAID.foodIcon}" alt=""><div style="flex:1"><b>蜜餅 ×${o.n}</b><div class="small dim">每個回復 ${o.heal}（比目前好就替換，否則增加數量）</div></div>`;
+    else body = `<div style="flex:1">${o.set.map(([k, v, txt]) => `<div class="${v > 0 === !/^e/.test(k) ? 'ok' : 'bad'}">${txt}</div>`).join('')}</div>`;
+    return `<button class="card row" style="text-align:left;width:100%" data-act="raidPick" data-i="${i}">${body}</button>`;
+  }
+  function renderRaid() {
+    const S = G.S, r = S.raid, up = S.raidUp || {};
+    let html = `<h1 class="ph">突襲演習 <small>比照梅沃爾 Golbin Raid・演習信用 <b>${fmt(S.raidCoins || 0)}</b>・最佳紀錄 ${S.raidBest || 0} 波</small></h1>`;
+    if (!r) {
+      html += `<div class="card"><div class="small dim">公平模式：所有作戰等級從 1 開始，每清完一波 +1；不使用本體的裝備、合劑、召喚物與夥伴加成。雙方攻擊速度 ×2，自動進食固定為二階。每清完一波可從隨機選項中挑一件模組或一批蜜餅；普通／困難難度在開始與每 10 波時選一組正負修正。陣亡或撤退時依完成波數獲得演習信用（第 3 波起）。<br>突襲期間其他技能暫停，結束後會補算這段時間的進度。</div>
+        <div class="row" style="margin-top:8px">${R.RAID.diffs.map(d => `<button class="btn pri" data-act="raidStart" data-i="${d.id}">${d.name}<span class="small">（信用 ×${d.coin}・敵人生命 ×${d.hp}）</span></button>`).join('')}</div></div>`;
+    } else {
+      const p = G.raidP();
+      html += `<div class="card"><div class="row" style="justify-content:space-between"><b>${R.RAID.diffs[r.diff].name}・第 ${r.wave + 1} 波（作戰等級 ${r.lv}）・本波剩 ${r.left} 名</b><span><button class="btn sm" data-act="raidPause">${r.paused ? '繼續' : '暫停'}</button> <button class="btn sm red" data-act="raidQuit">撤退</button></span></div>
+        <div class="small dim">擊破 ${r.kills}・目前可得信用 ${fmt(G.raidCoins(r.wave, r.diff))}・蜜餅 ${r.food}（每個回復 ${r.heal}）</div></div>`;
+      if (r.choice) html += `<div class="sec-h">${r.choice[0].kind === 'mod' ? '選擇一組修正' : '第 ' + r.wave + ' 波完成：選擇一項'}</div>${r.choice.map(raidOptHtml).join('')}`;
+      html += `<div class="fight"><div class="side"><b>羅德島小隊</b><div class="bar hp"><i id="rpHP"></i></div><div class="small" id="rpHPt"></div><div class="bar atk"><i id="rpAtk"></i></div>
+          <div class="small dim">${TYPE_NAME[p.type]}・命中 ${fmt(p.acc)}・最大傷害 ${p.maxHit}・閃避 ${fmt(p.eva)}・減傷 ${p.dr}%</div></div>
+        <div class="side">${r.e ? `<b><img src="${r.e.icon}" style="width:28px;height:28px;vertical-align:middle" alt=""> ${r.e.name} Lv ${r.e.lv}</b>` : '<b>…</b>'}<div class="bar hp e"><i id="reHP"></i></div><div class="small" id="reHPt"></div><div class="bar atk"><i id="reAtk"></i></div>
+          ${r.e ? `<div class="small dim">${TYPE_NAME[r.e.type]}・最大傷害 ${r.e.maxHit}</div>` : ''}</div></div>
+        <div class="card small" id="raidLog"></div>
+        <div class="sec-h">突襲裝備</div><div class="equip">${Object.keys(GEAR_SLOTS).filter(s => !['cape', 'gloves', 'quiver', 'consumable'].includes(s)).map(s => `<div class="eslot">${r.eq[s] ? ic(r.eq[s]) : '<span class="ic empty"></span>'}<span class="small">${GEAR_SLOTS[s]}</span><span class="small dim">${r.eq[s] ? I[r.eq[s]].name : s === 'weapon' ? '制式短刀' : '空'}</span></div>`).join('')}</div>
+        ${r.mods.length ? `<div class="small dim">修正：${r.mods.map(([k, v]) => (R.RAID.pos.concat(R.RAID.neg).find(x => x[0] === k && x[1] === v) || [, , k])[2]).join('、')}</div>` : ''}`;
+    }
+    html += `<div class="sec-h">演習商店 <small>只影響突襲演習</small></div><div class="shop">${R.RAID.shop.map(u => { const n = up[u.id] || 0, c = u.price(n); return `<div class="it"><img src="${u.pet ? 'assets/avatar/' + u.pet + '.png' : R.RAID.coinIcon}" alt=""><div class="info"><b>${u.name}</b> <span class="small dim">${n}/${u.max}</span><div class="d">${u.desc}</div></div>${n >= u.max ? '<span class="ok small">已購買</span>' : `<button class="btn sm" data-act="raidBuy" data-id="${u.id}" ${(S.raidCoins || 0) < c ? 'disabled' : ''}>${fmt(c)}</button>`}</div>`; }).join('')}</div>`;
+    return html;
+  }
+
   // ═════ 指揮 ═════
   function renderCommand() {
     const S = G.S;
@@ -654,6 +686,7 @@
   function renderNow() {
     const S = G.S, el = $('#nowAction');
     if (!S.action) { el.innerHTML = '<div class="t"><div class="dim">閒置中</div></div>'; return; }
+    if (S.action.raid) { el.innerHTML = `<img src="${R.RAID.icon}" alt=""><div class="t"><div>突襲演習：第 ${S.raid.wave + 1} 波</div><div class="bar hp e"><i id="nowE"></i></div></div>`; return; }
     if (S.action.combat) { const e = E[S.combat.enemy]; el.innerHTML = `<img src="${e.icon}" alt=""><div class="t"><div>作戰：${e.name}</div><div class="bar hp e"><i id="nowE"></i></div></div>`; return; }
     if (S.action.skill === 'training') { el.innerHTML = `<img src="${SK.training.icon}" alt=""><div class="t"><div>戰術演習</div><div class="bar"><i data-prog="training:course"></i></div></div>`; return; }
     const a = G.findAct(S.action.skill, S.action.id);
@@ -663,10 +696,20 @@
   // ═════ 即時更新 ═════
   function bars() {
     const S = G.S;
-    if (S.action && !S.action.combat) {
+    if (S.action && !S.action.combat && !S.action.raid) {
       const key = S.action.skill + ':' + S.action.id, w = Math.min(100, S.action.progress / S.action.iv * 100) + '%';
       $$('[data-prog]').forEach(el => { el.style.width = el.dataset.prog === key ? w : '0%'; });
       const st = $('[data-stun]'); if (st) st.textContent = S.action.stun ? '被識破！暫停 ' + (S.action.stun / 1000).toFixed(1) + ' 秒' : '';
+    }
+    if (S.raid) {
+      const r = S.raid, p = G.raidP(), set = (id, w) => { const el = document.getElementById(id); if (el) el.style.width = Math.max(0, Math.min(100, w)) + '%'; };
+      set('rpHP', r.hp / p.maxHp * 100); set('reHP', r.e ? r.ehp / r.e.hp * 100 : 0); set('nowE', r.e ? r.ehp / r.e.hp * 100 : 0);
+      set('rpAtk', r.e ? 100 - r.pT / p.interval * 100 : 0); set('reAtk', r.e ? 100 - r.eT / r.e.interval * 100 : 0);
+      const pt = $('#rpHPt'); if (pt) pt.textContent = Math.max(0, Math.floor(r.hp)) + ' / ' + p.maxHp;
+      const et = $('#reHPt'); if (et) et.textContent = r.e ? Math.max(0, r.ehp) + ' / ' + r.e.hp : '下一個敵人出現中…';
+      const lg = $('#raidLog'); if (lg) lg.innerHTML = r.log.map(x => `<div>${esc(x)}</div>`).join('');
+      const key = [r.wave, r.kills, !!r.choice, r.food, r.e && r.e.id, r.paused].join('|');
+      if (page === 'raid' && key !== raidKey) { raidKey = key; render(); }
     }
     if (S.combat) {
       const P = G.P, c = S.combat, e = E[c.enemy];
@@ -680,7 +723,7 @@
       const pt = $('#pHPt'); if (pt) pt.textContent = Math.floor(G.S.hp) + ' / ' + P.maxHp;
     }
   }
-  let lastCombatKey = '';
+  let lastCombatKey = '', raidKey = '';
   function live() {
     const S = G.S;
     $('[data-gold]').textContent = fmt(S.gold);
@@ -724,7 +767,7 @@
     const items = Object.entries(r.items).filter(([, n]) => n > 0);
     const xp = Object.entries(r.xp).filter(([, n]) => n >= 1);
     let act = '閒置';
-    if (r.action) act = r.action.combat ? '作戰' : r.action.skill === 'training' ? '戰術演習' : SK[r.action.skill].name + '：' + actName(G.findAct(r.action.skill, r.action.id));
+    if (r.action) { const fa = r.action.skill && G.findAct(r.action.skill, r.action.id); act = r.action.combat ? '作戰' : r.action.raid ? '突襲演習' : r.action.skill === 'training' ? '戰術演習' : r.action.skill === 'altmagic' ? '非戰鬥技藝' + (fa ? '：' + fa.name : '') : (SK[r.action.skill] ? SK[r.action.skill].name : '') + (fa ? '：' + actName(fa) : ''); }
     openModal(`<h2>歡迎回來，博士</h2><div class="dim">離開了 ${fmtT(r.ms)}${r.capped ? `（只結算 ${G.offlineCap() / 3600000} 小時）` : ''}・離線時進行：${act}</div>
       ${r.died ? `<p class="bad">作戰中被 ${esc(r.died)} 擊退，小隊已撤回。</p>` : ''}
       ${r.gold ? `<p>龍門幣 +${fmt(r.gold)}</p>` : ''}${r.orundum ? `<p>合成玉 +${fmt(r.orundum)}</p>` : ''}
@@ -778,6 +821,11 @@
       case 'curse': G.setCurse(d.id); break;
       case 'aura': G.setAura(d.id); break;
       case 'alt': G.startAlt(d.id); break;
+      case 'raidStart': G.startRaid(+d.i); break;
+      case 'raidPick': G.raidChoose(+d.i); break;
+      case 'raidPause': G.raidPause(); break;
+      case 'raidQuit': if (confirm('確定撤退？將依目前完成的波數結算演習信用。')) G.endRaid('撤退'); break;
+      case 'raidBuy': G.buyRaid(d.id); break;
       case 'eat': G.eat(); break;
       case 'lootAll': G.lootAll(); break;
       case 'slot': slotModal(d.slot); return;

@@ -121,18 +121,20 @@
   const mKey = (skill, id) => skill + ':' + id;
   function masteryXP(skill, id) { return S.mastery[mKey(skill, id)] || 0; }
   function masteryLv(skill, id) { return levelOf(masteryXP(skill, id)); }
-  function poolMax(skill) { return (A[skill] || []).length * 500000 || 1; } // 梅沃爾：每個項目 500,000
+  function mItems(skill) { return skill === 'farming' ? FARM : (A[skill] || []); }
+  function poolMax(skill) { return mItems(skill).length * 500000 || 1; } // 梅沃爾：每個項目 500,000
   function poolPct(skill) { return (S.pool[skill] || 0) / poolMax(skill); }
   function poolCP(skill, i) { return poolPct(skill) >= [0.1, 0.25, 0.5, 0.95][i]; }
   const POOL_CP = ['精通經驗 +5%', '動作間隔 −3%', '雙倍機率 +5%', '材料保留／額外產出 +10%'];
+  const POOL_CP_FARM = ['精通經驗 +5%', '作物不會枯萎', '收成數量 +5%', '收成數量 +10%'];
   const POOL_CP_FISH = ['精通經驗 +5%', '不再釣到雜物', '雙倍機率 +5%', '釣到特殊收穫時，25% 機率再得一件'];
-  function poolCPText(skill) { return skill === 'hunting' ? POOL_CP_FISH : POOL_CP; }
+  function poolCPText(skill) { return skill === 'hunting' ? POOL_CP_FISH : skill === 'farming' ? POOL_CP_FARM : POOL_CP; }
   // 梅沃爾精通經驗：[(已解鎖項目 × 總精通/最大總精通) + (項目精通等級 × 項目數/10)] × 動作秒數 × 0.5 × (1 + 加成)
   const mTotCache = {};
   function masteryTotals(skill) {
     const lv = skillLv(skill), c = mTotCache[skill];
     if (c && c.lv === lv) return c;
-    const acts = A[skill] || []; let unlocked = 0, tot = 0;
+    const acts = mItems(skill); let unlocked = 0, tot = 0;
     for (const a of acts) { if (lv >= (a.lv || 1)) unlocked++; tot += masteryLv(skill, a.id); }
     return (mTotCache[skill] = { lv, unlocked, tot, n: acts.length || 1 });
   }
@@ -144,6 +146,13 @@
     S.pool[skill] = Math.min(poolMax(skill), (S.pool[skill] || 0) + x * (skillLv(skill) >= 99 ? 0.5 : 0.25));
     const after = levelOf(S.mastery[k]);
     if (after > before) { delete mTotCache[skill]; if (!batch && after % 10 === 0) emit('mastery', { skill, id }); }
+  }
+  function rollToken(skill) { const id = 'mtok_' + skill; if (I[id] && Math.random() < masteryTotals(skill).unlocked / 18500) produce(id, 1); }
+  function claimTokens(skill, n) {
+    const id = 'mtok_' + skill, per = poolMax(skill) * 0.001; let used = 0;
+    while (used < n && have(id) > 0 && (S.pool[skill] || 0) + per <= poolMax(skill)) { add(id, -1); S.pool[skill] = (S.pool[skill] || 0) + per; used++; }
+    if (!used) notify('warn', '精通池已滿，無法再使用'); else notify('lv', SK[skill].name + '精通池 +' + Math.round(per * used).toLocaleString(), I[id].icon);
+    emit('refresh'); save(); return used;
   }
   function spendPool(skill, id, levels) {
     const k = mKey(skill, id);
@@ -285,7 +294,7 @@
       const mul = Math.random() < stealDoubleChance(a) ? 2 : 1;
       if (Math.random() < 0.75) { const id = a.loot[Math.floor(Math.random() * a.loot.length)]; if (!produce(id, (I[id].cat === 'seed' ? rnd(1, 3) : 1) * mul)) return 'full'; }
       if (Math.random() < uniqueChance(a) && produce(a.unique, mul)) notify('op', '取得稀有情報：' + I[a.unique].name, I[a.unique].icon);
-      addXP(sk, a.xp); addMastery(sk, a.id, ivSec); chargePot('intel'); useSummonFor('intel'); rollPet(sk, ivSec * skillLv(sk) / 25e6);
+      addXP(sk, a.xp); addMastery(sk, a.id, ivSec); rollToken(sk); chargePot('intel'); useSummonFor('intel'); rollPet(sk, ivSec * skillLv(sk) / 25e6);
       S.stats.actions++;
       return 'ok';
     }
@@ -333,6 +342,7 @@
     if (sk === 'salvage' && Math.random() < 0.005) produce('nest', 1);
     addXP(sk, a.xp * (a.burn && !mult ? 0.2 : 1) * xpMul);
     addMastery(sk, a.id, SK[sk].type === 'artisan' ? a.time : ivSec); // 梅沃爾：加工類以基礎時間計
+    rollToken(sk);
     chargePot(sk);
     useSummonFor(sk);
     rollPet(sk, ivSec * skillLv(sk) / 25e6);
@@ -446,14 +456,18 @@
     const p = S.farm.plots[type][idx]; if (!p || !plotReady(p)) return null;
     const c = FARM.find(f => f.id === p.crop);
     S.farm.plots[type][idx] = null;
-    // 梅沃爾：未施肥 50% 枯萎；本作以種植 50 級取代「精通 50 級後不再枯萎」
-    if (!p.compost && skillLv('farming') < 50 && Math.random() < 0.5) { notify('warn', c.name + ' 枯萎了……（使用營養液噴灑器可避免）'); emit('refresh'); save(); return 0; }
-    const yieldP = 1 + (mod('farmYield') + potVal('farm', 'farming') + (p.compost ? 50 : 0) + skillLv('farming') * 0.5) / 100;
+    // 梅沃爾：未施肥 50% 枯萎；精通 50 級或精通池 25% 後不再枯萎
+    const fml = masteryLv('farming', c.id);
+    if (!p.compost && fml < 50 && !poolCP('farming', 1) && Math.random() < 0.5) { notify('warn', c.name + ' 枯萎了……（使用營養液噴灑器可避免）'); emit('refresh'); save(); return 0; }
+    const yieldP = 1 + (mod('farmYield') + potVal('farm', 'farming') + (p.compost ? 50 : 0) + fml + (poolCP('farming', 2) ? 5 : 0) + (poolCP('farming', 3) ? 10 : 0)) / 100; // 梅沃爾：精通每級提高收成
     let n = c.type === 'tree' ? c.prod[1] : (c.type === 'allot' ? rnd(5, 12) : rnd(3, 8));
     n = Math.max(1, Math.round(n * yieldP));
     if (!add(c.prod[0], n)) { S.farm.plots[type][idx] = p; notify('warn', '倉庫已滿'); return null; }
     chargePot('farming');
     addXP('farming', c.xp * n * 0.6); S.stats.harvests++;
+    addMastery('farming', c.id, c.time / 1000 * n / (c.type === 'tree' ? 10 : 3)); rollToken('farming');
+    // 梅沃爾：精通 16 級起，收成作物與藥草時有機會取回種苗
+    if (c.type !== 'tree' && fml >= 16) { const back = rnd(0, Math.floor(fml / 15)); if (back) add(c.seed, back); }
     rollPet('farming', 1 - Math.pow(1 - c.time / 1000 * skillLv('farming') / 25e6, n)); // 梅沃爾：每單位收成擲一次
     notify('drop', '收成 ' + I[c.prod[0]].name + ' ×' + n, I[c.prod[0]].icon);
     emit('refresh'); save();
@@ -955,7 +969,7 @@
         add('bounty', SLAYER_TIERS[t.tier].coin * 5);
         notify('lv', '懸賞完成！賞金 +' + SLAYER_TIERS[t.tier].coin * 5, I.bounty.icon);
         S.slayer.task = null;
-        if (upg('autoTask')) newTask(t.tier, true);
+        if (upg('autoTask')) { newTask(t.tier, true); const nt = S.slayer.task; if (nt && upg('autoFight') && S.opts.autoFight !== false && !c.dungeon && !canFight(nt.enemy)) { c.enemy = nt.enemy; c.nextEnemy = true; notify('lv', '自動懸賞作戰：前往 ' + E[nt.enemy].name, E[nt.enemy].icon); } }
       }
     }
     if (!batch && S.opts.notifyDrops) drops.forEach(([id, n]) => notify('drop', I[id].name + ' ×' + n, I[id].icon));
@@ -1070,6 +1084,7 @@
   // ── 倉庫使用 ──
   function useItem(id) {
     const it = I[id]; if (!it || have(id) < 1) return;
+    if (it.use === 'mtok') { claimTokens(it.mtok, 1); return; }
     if (it.use === 'orundum180') { add(id, -1); addOrundum(180); notify('lv', '合成玉 +180', I['4002'].icon); }
     else if (it.use === 'openNest') {
       add(id, -1); const lv = skillLv('farming');
@@ -1187,7 +1202,7 @@
     const ids = Object.keys(I), en = Object.keys(E);
     const items = ids.filter(id => S.found[id]).length / ids.length;
     const sk = Object.keys(SK).reduce((s, k) => s + skillLv(k), 0) / (Object.keys(SK).length * MAX_LV);
-    let mt = 0, mn = 0; for (const s in A) for (const a of A[s]) { mt += masteryLv(s, a.id); mn += MAX_LV; }
+    let mt = 0, mn = 0; for (const s of [...Object.keys(A), 'farming']) for (const a of mItems(s)) { mt += masteryLv(s, a.id); mn += MAX_LV; }
     const mastery = mt / mn;
     const mons = en.filter(id => S.kills[id]).length / en.length;
     const pets = PETS.filter(p => S.pets[p.id]).length / PETS.length;
@@ -1207,7 +1222,7 @@
     autoEatThreshold, lootAll, newTask, buyBounty, bury, toggleTactic, tacticCost, hasRunes, spell, equip, unequip, eqSum, useItem, usePotion, potVal,
     opStats, lvCost, levelUp, eliteCost, canElite, elite, squadSlots, setSquad, expAvail, gacha,
     shopCost, shopReqOk, buyUpgrade, buyItem, sell, canAdd,
-    moodOf, baseSkillsOf, baseRoomOf, baseEffect, baseBonus, baseAssign, baseUnassign, baseRotate, dormRate, MOOD_MAX, eqSetCount, switchSet, sellMany, toggleLock, setBankTab,
+    claimTokens, mItems, moodOf, baseSkillsOf, baseRoomOf, baseEffect, baseBonus, baseAssign, baseUnassign, baseRotate, dormRate, MOOD_MAX, eqSetCount, switchSet, sellMany, toggleLock, setBankTab,
     tick, save, load, exportSave, importSave, reset, completion, offlineCap,
     equipFam, unequipFam, activeSynergies, famMaxHit,
     townStats, townCost, townCanPay, townBuild, townDonate, townTrade, taskDone, claimTask, setTax, townCap, TOWN_TICK,

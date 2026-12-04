@@ -11,7 +11,7 @@
   const pct = v => (v * 100).toFixed(1).replace(/\.0$/, '') + '%';
   function ic(id, q, size) {
     const it = I[id]; if (!it) return '';
-    return `<span class="ic r${it.r} ${size || ''}${it.cat === 'seed' ? ' seed' : ''}" title="${esc(it.name)}"><img src="${it.icon}" alt="${esc(it.name)}" loading="lazy">${it.potion ? `<span class="tier">${['I', 'II', 'III'][it.tier]}</span>` : ''}${q != null ? `<span class="q">${fmt(q)}</span>` : ''}</span>`;
+    return `<span class="ic r${it.r} ${size || ''}${it.cat === 'seed' ? ' seed' : ''}" title="${esc(it.name)}"><img src="${it.icon}" alt="${esc(it.name)}" loading="lazy">${it.mtok ? `<img class="ovl" src="${SK[it.mtok].icon}" alt="">` : ''}${it.potion ? `<span class="tier">${['I', 'II', 'III'][it.tier]}</span>` : ''}${q != null ? `<span class="q">${fmt(q)}</span>` : ''}</span>`;
   }
   const stars = r => `<span class="stars r${r}">${'★'.repeat(r)}</span>`;
   const TYPE_NAME = { melee: '近戰', ranged: '遠程', magic: '法術' };
@@ -77,7 +77,7 @@
     const m = Math.round((G.xpMult(k) - 1) * 100);
     const pet = PETS.find(p => p.src === k);
     let pool = '';
-    if (A[k] && A[k].length) {
+    if (G.mItems(k).length) {
       const pp = G.poolPct(k);
       pool = `<div class="pool"><div class="dim small">精通池 <b class="num">${fmt(S.pool[k] || 0)}</b> / ${fmt(G.poolMax(k))}（${pct(pp)}）</div>
         <div class="bar blue"><i style="width:${Math.min(100, pp * 100)}%"></i>${[10, 25, 50, 95].map(x => `<b class="cp" style="left:${x}%"></b>`).join('')}</div>
@@ -296,7 +296,7 @@
             ${ready ? `<button class="btn pri sm" data-act="harvest" data-t="${t}" data-i="${i}">收成</button>` : ''}</div>`;
         }
       });
-      html += `</div><div class="dim small">可種：${crops.map(c => `${c.name}（Lv ${c.lv}・${fmtT(c.time)}・產出 ${I[c.prod[0]].name}）`).join('、')}</div>`;
+      html += `</div><div class="dim small">可種：${crops.map(c => `${c.name}（Lv ${c.lv}・${fmtT(c.time)}・精通 ${G.masteryLv('farming', c.id)}・產出 ${I[c.prod[0]].name}）`).join('、')}</div>`;
     }
     return html;
   }
@@ -426,7 +426,7 @@
     const S = G.S, t = S.slayer.task;
     return skillHead('bounty') + `<div class="card">${t ? `<div class="row"><img src="${E[t.enemy].icon}" style="width:56px;height:56px;object-fit:contain" alt=""><div style="flex:1"><b>目前懸賞：${E[t.enemy].name}</b><div>剩餘 <b class="acc">${t.left}</b> 隻・難度 ${SLAYER_TIERS[t.tier].name}・每隻賞金 ${SLAYER_TIERS[t.tier].coin}</div></div><button class="btn pri sm" data-act="fight" data-id="${t.enemy}">前往作戰</button></div>` : '<div class="dim">目前沒有懸賞任務。</div>'}
       <div class="row" style="margin-top:10px">${SLAYER_TIERS.map((tt, i) => `<button class="btn sm" data-act="task" data-i="${i}" ${G.combatLevel() < tt.req ? 'disabled' : ''}>${t ? '更換' : '接取'}${tt.name}懸賞（戰鬥 ${tt.req}+）</button>`).join('')}</div>
-      <div class="small dim" style="margin-top:6px">合約賞金：${ic('bounty', G.have('bounty'), 's')}　懸賞等級提升後可進入「懸賞區域」與高階地城。更換任務不會扣除賞金。</div></div>
+      ${G.upg('autoFight') ? `<div class="row small" style="margin-top:6px"><button class="btn sm ${S.opts.autoFight !== false ? 'pri' : ''}" data-act="autoFightTgl">自動懸賞作戰：${S.opts.autoFight !== false ? '開' : '關'}</button></div>` : ''}<div class="small dim" style="margin-top:6px">合約賞金：${ic('bounty', G.have('bounty'), 's')}　懸賞等級提升後可進入「懸賞區域」與高階地城。更換任務不會扣除賞金。</div></div>
       <div class="sec-h">懸賞商店</div><div class="shop">${BOUNTY_SHOP.map(b => `<div class="it">${b.item ? ic(b.id) : `<img src="${b.icon}" alt="">`}<div class="info"><b>${b.name}</b><div class="d">${b.desc || I[b.id].desc || ''}</div><div class="small">價格：${b.price} 賞金</div></div><button class="btn sm" data-act="bountyBuy" data-id="${b.id}" ${b.once && G.upg(b.id) ? 'disabled' : ''}>${b.once && G.upg(b.id) ? '已購買' : '兌換'}</button></div>`).join('')}</div>`;
   }
 
@@ -479,6 +479,7 @@
     if (it.potion) btns.push(`<button class="btn pri sm" data-act="use" data-id="${id}">使用（${it.charges} 次）</button>`);
     if (it.prayer) btns.push(`<button class="btn sm" data-act="bury" data-id="${id}" data-n="999999">全部收容</button>`);
     if (it.use) btns.push(`<button class="btn pri sm" data-act="use" data-id="${id}">使用／打開</button>`);
+    if (it.mtok) btns.push(`<button class="btn sm" data-act="tokAll" data-id="${id}">全部使用</button>`);
     btns.push(`<button class="btn sm" data-act="lock" data-id="${id}">${G.S.bankLock[id] ? '解除鎖定' : '鎖定'}</button>`);
     if (it.fam) [0, 1].forEach(i => btns.push(`<button class="btn ${i ? '' : 'pri'} sm" data-act="famEq" data-id="${id}" data-slot="${i}">裝備到欄位 ${i + 1}</button>`));
     openModal(`<div class="row">${ic(id, null, 'l')}<div><h2 style="margin:0">${it.name}</h2><div class="dim small">${CATS[it.cat] || ''}・持有 ${fmt(n)}・單價 ${fmt(it.sell)} 龍門幣</div></div></div>
@@ -766,6 +767,8 @@
       case 'baseIn': G.baseAssign(d.room, d.id); closeModal(); break;
       case 'baseOut': G.baseUnassign(d.id); break;
       case 'baseRotate': G.baseRotate(); break;
+      case 'tokAll': G.claimTokens(I[d.id].mtok, 1e9); if (G.have(d.id) > 0) itemModal(d.id); else closeModal(); break;
+      case 'autoFightTgl': S.opts.autoFight = S.opts.autoFight === false; G.save(); break;
       case 'sell': G.sell(d.id, +d.n); if (G.have(d.id) > 0) itemModal(d.id); else closeModal(); break;
       case 'use': G.useItem(d.id); if (G.have(d.id) > 0 && !I[d.id].potion) itemModal(d.id); else closeModal(); break;
       case 'setFood': G.setFood(d.id); toast('lv', '已設為作戰料理：' + I[d.id].name, I[d.id].icon); break;

@@ -521,6 +521,8 @@
     { id: 'tradeLv', group: '工具', name: '貿易站升級', desc: '訂單龍門幣 +8%（每級）', icon: P('bskill/bskill_tra_long1'), costs: [8000, 60000, 300000], req: ['trade', [1, 25, 50]] },
     { id: 'bank', group: '一般', name: '倉庫擴充', desc: '倉庫格數 +8（每級）', icon: P('bskill/bskill_man_spd_limit1'), costs: Array.from({ length: 30 }, (_, i) => Math.round(2000 * Math.pow(1.35, i) / 100) * 100), req: null },
     { id: 'autoEat', group: '一般', name: '自動進食', desc: '自動進食升階（第一階免費）：門檻 20% → 30% → 40%，回復效率 60% → 80% → 100%，吃到 40% → 60% → 80% 為止', icon: P('skill/sensi_1'), costs: [50000, 400000], req: null },
+    { id: 'eqSet', group: '一般', name: '額外裝備組', desc: '多一組可隨時切換的裝備模組組合（最多 3 組）。未使用的組會保管其模組，不佔倉庫', icon: P('item/itempack_mod_4'), costs: [20000, 600000], req: null },
+    { id: 'dgSwap', group: '一般', name: '地城換裝許可', desc: '允許在地城作戰途中切換裝備組', icon: P('item/itempack_mod_6'), costs: [1500000], req: null },
     { id: 'autoLoot', group: '一般', name: '自動拾取', desc: '戰利品直接存入倉庫，不需手動拾取', icon: P('bskill/bskill_man_limit_cost1'), costs: [80000], req: null },
     { id: 'squad', group: '一般', name: '編隊擴充', desc: '編隊欄位 +1（基本 4 名）', icon: P('avatar/char_002_amiya'), costs: [50000, 500000], req: null },
   ];

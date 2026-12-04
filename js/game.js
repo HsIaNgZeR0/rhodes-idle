@@ -3,7 +3,7 @@
   const R = window.RI;
   const { I, SK, A, E, AREAS, CLS, ELITE_GOLD, SHOP, NONCOMBAT, GATHER, ARTISAN_PRES, GEMS, HUNT_AREAS, FISH_SPECIAL, FISH_JUNK, FARM, PLOTS, POT, OBSTACLES, SPELLS, TACTICS, DUNGEONS, PETS, BOUNTY_SHOP, SLAYER_TIERS, FAM, SYNERGY, TOWN_RES, TOWN_B, TOWN_DONATE, TOWN_TRADE, TOWN_TASKS } = R;
   const TOWN_TICK = 5 * 60000;
-  const OPS = window.RI_OPS;
+  const OPS = window.RI_OPS, BASE = window.RI_BASE || {}, BASE_ROOMS = window.RI_BASE_ROOMS || [];
   const SAVE_KEY = 'rhodesIdle.save.v2';
   const VERSION = 2;
   const MAX_LV = 99;
@@ -36,6 +36,7 @@
       loot: [], dungeons: {}, kills: {}, found: {}, pity: 0,
       stats: { actions: 0, kills: 0, deaths: 0, goldEarned: 0, pulls: 0, dungeons: 0, steals: 0, stuns: 0, harvests: 0 },
       opts: { notifyDrops: true }, milestones: {}, petMap12: 1,
+      bankLock: {}, bankTab: {}, eqSet: 0, eqSets: [null, {}, {}], base: { rooms: {}, mood: {} },
       summon: { slots: [null, null] }, fishUnlock: {},
       town: { last: Date.now(), pop: 6, res: { food: 150, build: 120, stone: 80, metal: 0, med: 0 }, b: { dorm: 1, farm: 1 }, tax: 10, tasks: {}, ticks: 0 },
     };
@@ -75,6 +76,8 @@
     SYNERGY.forEach(sy => { if (eqF.includes(sy.a) && eqF.includes(sy.b)) addMods(m, sy.mods); });
     // 城鎮建築的永久加成
     TOWN_B.forEach(b => { const n = S.town.b[b.id] || 0; if (n && b.mods) for (const k in b.mods) m[k] = (m[k] || 0) + b.mods[k] * n; });
+    // 基建派駐
+    const bb = baseBonus(); for (const k in bb) m[k] = (m[k] || 0) + bb[k];
     return (modCache = m);
   }
   const mod = (k) => mods()[k] || 0;
@@ -518,6 +521,48 @@
     notify('op', OPS[id].name + ' 晉升至精英階段 ' + st.elite, 'assets/avatar/' + id + '.png');
     invalidate(); emit('refresh'); save();
   }
+  // ── 基建派駐（明日方舟基建：幹員進駐設施發揮基建技能，工作消耗心情，宿舍恢復）──
+  const MOOD_MAX = 24;
+  function moodOf(id) { const v = S.base.mood[id]; return v == null ? MOOD_MAX : v; }
+  function baseSkillsOf(id) {
+    const st = S.ops[id]; if (!st) return [];
+    const r = [];
+    for (const slot of BASE[id] || []) { let cur = null; for (const b of slot) if (st.elite > b[0] || (st.elite === b[0] && st.lv >= b[1])) cur = b; if (cur) r.push(cur); }
+    return r;
+  }
+  function baseRoomOf(id) { for (const r in S.base.rooms) if (S.base.rooms[r].includes(id)) return r; return null; }
+  function baseEffect(s) { return s[4] === 'DORMITORY' ? s[5] * 5 : s[5] * 0.3; }
+  function baseBonus() {
+    const b = {};
+    for (const room in S.base.rooms) for (const id of S.base.rooms[room]) {
+      if (!S.ops[id] || moodOf(id) <= 0) continue;
+      for (const s of baseSkillsOf(id)) { if (s[4] !== room) continue; for (const t of s[6].split(',')) { const k = t === 'town' ? 'townTax' : 'int:' + t; b[k] = (b[k] || 0) + baseEffect(s); } }
+    }
+    for (const k in b) b[k] = Math.round(Math.min(20, b[k]) * 10) / 10;
+    return b;
+  }
+  function baseAssign(room, id) {
+    const def = BASE_ROOMS.find(r => r.id === room); if (!def || !S.ops[id]) return;
+    const L = S.base.rooms[room] = S.base.rooms[room] || [];
+    if (L.includes(id)) return;
+    if (L.length >= def.n) { notify('warn', def.name + ' 已滿（' + def.n + ' 人）'); return; }
+    baseUnassign(id, true); L.push(id); invalidate(); emit('refresh'); save();
+  }
+  function baseUnassign(id, quiet) {
+    for (const r in S.base.rooms) { const i = S.base.rooms[r].indexOf(id); if (i >= 0) S.base.rooms[r].splice(i, 1); }
+    if (!quiet) { invalidate(); emit('refresh'); save(); }
+  }
+  function dormRate() { let r = 2; for (const id of S.base.rooms.DORMITORY || []) for (const s of baseSkillsOf(id)) if (s[4] === 'DORMITORY') r += s[5]; return r; }
+  function baseTick(dt) {
+    const h = dt / 3600000; let flip = false;
+    for (const room in S.base.rooms) {
+      const L = S.base.rooms[room]; if (!L.length) continue;
+      const rec = room === 'DORMITORY' ? dormRate() : 0;
+      for (const id of L) { const m0 = moodOf(id), m1 = room === 'DORMITORY' ? Math.min(MOOD_MAX, m0 + rec * h) : Math.max(0, m0 - h); if ((m0 > 0) !== (m1 > 0)) flip = true; S.base.mood[id] = m1; }
+    }
+    if (flip) invalidate();
+  }
+
   function squadSlots() { return 4 + upg('squad'); }
   function setSquad(list) { S.squad = list.filter(id => S.ops[id]).slice(0, squadSlots()); invalidate(); emit('refresh'); save(); }
 
@@ -530,6 +575,14 @@
     add(id, -1);
     if (old && !add(old, 1)) { add(id, 1); notify('warn', '倉庫已滿'); return; }
     S.equip[g.slot] = id; invalidate(); emit('refresh'); save();
+  }
+  // 裝備組（梅沃爾 Equipment Sets）：未使用的組保管其裝備，不佔倉庫
+  function eqSetCount() { return 1 + upg('eqSet'); }
+  function switchSet(n) {
+    if (n === S.eqSet || n < 0 || n >= eqSetCount()) return;
+    if (S.combat && S.combat.dungeon && !upg('dgSwap')) { notify('warn', '地城中無法切換裝備組（需要商店的「地城換裝許可」）'); return; }
+    S.eqSets[S.eqSet] = S.equip; S.equip = S.eqSets[n] || {}; S.eqSets[n] = null; S.eqSet = n;
+    invalidate(); emit('refresh'); save();
   }
   function unequip(slot) { const id = S.equip[slot]; if (!id) return; if (!add(id, 1)) { notify('warn', '倉庫已滿'); return; } delete S.equip[slot]; invalidate(); emit('refresh'); save(); }
   function combatType() { const w = S.equip.weapon; return w ? I[w].gear.style : 'melee'; }
@@ -993,7 +1046,7 @@
     if (!S.action) { regen(dt); return; }
     if (S.action.combat) advanceCombat(dt); else advanceSkill(dt);
   }
-  function advance(dt) { while (dt > 0) { const s = Math.min(dt, 1000); clock += s; step(s); dt -= s; } }
+  function advance(dt) { baseTick(dt); while (dt > 0) { const s = Math.min(dt, 1000); clock += s; step(s); dt -= s; } }
   function tick() {
     const now = Date.now();
     const dt = now - S.last;
@@ -1037,11 +1090,21 @@
     S.gold -= cost; add(id, n); save(); emit('refresh');
   }
   function sell(id, n) {
+    if (S.bankLock[id]) { notify('warn', I[id].name + ' 已鎖定，無法出售'); return; }
     n = Math.min(n, have(id));
     if (n <= 0) return;
     add(id, -n); add('GOLD', (I[id].sell || 0) * n);
     emit('refresh'); save();
   }
+
+  function sellMany(ids) {
+    let g = 0, k = 0;
+    for (const id of ids) { const n = have(id); if (S.bankLock[id] || !n || !I[id] || !I[id].sell || id === 'GOLD') continue; add(id, -n); add('GOLD', I[id].sell * n); g += I[id].sell * n; k++; }
+    if (k) notify('lv', '出售 ' + k + ' 種物品，獲得 ' + g.toLocaleString() + ' 龍門幣', 'assets/item/GOLD.png');
+    emit('refresh'); save(); return g;
+  }
+  function toggleLock(id) { if (S.bankLock[id]) delete S.bankLock[id]; else S.bankLock[id] = 1; emit('refresh'); save(); }
+  function setBankTab(id, t) { if (t > 0) S.bankTab[id] = t; else delete S.bankTab[id]; emit('refresh'); save(); }
 
   // ── 存檔 ──
   function save() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); } catch (e) { } }
@@ -1099,6 +1162,7 @@
     autoEatThreshold, lootAll, newTask, buyBounty, bury, toggleTactic, tacticCost, hasRunes, spell, equip, unequip, eqSum, useItem, usePotion, potVal,
     opStats, lvCost, levelUp, eliteCost, canElite, elite, squadSlots, setSquad, expAvail, gacha,
     shopCost, shopReqOk, buyUpgrade, buyItem, sell, canAdd,
+    moodOf, baseSkillsOf, baseRoomOf, baseEffect, baseBonus, baseAssign, baseUnassign, dormRate, MOOD_MAX, eqSetCount, switchSet, sellMany, toggleLock, setBankTab,
     tick, save, load, exportSave, importSave, reset, completion, offlineCap,
     equipFam, unequipFam, activeSynergies, famMaxHit,
     townStats, townCost, townCanPay, townBuild, townDonate, townTrade, taskDone, claimTask, setTax, townCap, TOWN_TICK,

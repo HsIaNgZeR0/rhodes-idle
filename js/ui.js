@@ -1,6 +1,6 @@
 // 羅德島放置錄：介面
 (function () {
-  const R = window.RI, G = window.G, OPS = window.RI_OPS;
+  const R = window.RI, G = window.G, OPS = window.RI_OPS, BASE_ROOMS = window.RI_BASE_ROOMS || [];
   const { I, SK, A, E, AREAS, CLS, CLASS_PASSIVE, SHOP, BUY, CATS, NONCOMBAT, HUNT_AREAS, FARM, PLOTS, POT, GEAR_SLOTS, OBSTACLES, SPELLS, TACTICS, DUNGEONS, PETS, BOUNTY_SHOP, SLAYER_TIERS, TAROT_UNIQUE, FAM, SYNERGY, TOWN_RES, TOWN_B, TOWN_DONATE, TOWN_TRADE, TOWN_TASKS } = R;
   const $ = (s, r) => (r || document).querySelector(s);
   const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
@@ -35,6 +35,7 @@
       ${nav('bank', 'assets/bskill/bskill_man_spd_limit1.png', '倉庫', `<span class="lv" data-bankcap></span>`)}
       ${nav('shop', 'assets/item/GOLD.png', '商店')}
       ${nav('ops', 'assets/avatar/char_002_amiya.png', '幹員編隊')}
+      ${nav('base', 'assets/bskill/bskill_ctrl_t_spd.png', '基建派駐')}
       ${nav('gacha', 'assets/item/TKT_GACHA.png', '尋訪')}
       ${nav('completion', 'assets/item/act1lock_point_reward.png', '完成度')}
       ${nav('settings', 'assets/item/mod_unlock_token.png', '設定與存檔')}
@@ -58,9 +59,12 @@
     let html = '';
     try {
       if (page.startsWith('skill:')) html = renderSkill(page.slice(6));
-      else html = ({ bank: renderBank, shop: renderShop, ops: renderOps, gacha: renderGacha, completion: renderCompletion, settings: renderSettings, combat: renderCombat, command: renderCommand, bounty: renderBounty }[page] || renderBank)();
+      else html = ({ bank: renderBank, shop: renderShop, ops: renderOps, base: renderBase, gacha: renderGacha, completion: renderCompletion, settings: renderSettings, combat: renderCombat, command: renderCommand, bounty: renderBounty }[page] || renderBank)();
     } catch (e) { console.error(e); html = '<div class="card">頁面發生錯誤：' + esc(e.message) + '</div>'; }
+    const ae = document.activeElement, aeId = ae && ae.id && el.contains(ae) ? ae.id : null, selS = aeId ? ae.selectionStart : 0, selE = aeId ? ae.selectionEnd : 0;
     el.innerHTML = html;
+    if (page === 'bank') applyBankFilter();
+    if (aeId) { const n = document.getElementById(aeId); if (n) { n.focus(); try { n.setSelectionRange(selS, selE); } catch (er) { } } }
     el.scrollTop = st;
     renderNow(); live(); bars();
   }
@@ -365,7 +369,8 @@
       </div>
     </div>`;
     // 裝備
-    html += `<div class="sec-h">裝備模組 <small>點欄位更換</small></div><div class="equip">${Object.keys(GEAR_SLOTS).map(s => {
+    const nSets = G.eqSetCount();
+    html += `<div class="sec-h">裝備模組 <small>點欄位更換${nSets > 1 ? '' : '・商店可購買額外裝備組'}</small></div>${nSets > 1 ? `<div class="row" style="margin-bottom:6px">${Array.from({ length: nSets }, (_, i) => `<button class="btn sm ${i === S.eqSet ? 'pri' : ''}" data-act="eqset" data-i="${i}">裝備組 ${i + 1}</button>`).join('')}</div>` : ''}<div class="equip">${Object.keys(GEAR_SLOTS).map(s => {
       const id = S.equip[s];
       return `<button class="eslot" data-act="slot" data-slot="${s}">${id ? ic(id) : '<span class="ic empty"></span>'}<span class="small">${GEAR_SLOTS[s]}</span><span class="small dim">${id ? I[id].name : '空'}</span></button>`;
     }).join('')}</div>`;
@@ -426,16 +431,39 @@
   }
 
   // ═════ 倉庫 ═════
+  const BANK_TABS = 9;
+  const SORTS = { cat: '類別', value: '總價值', name: '名稱', qty: '數量' };
   function renderBank() {
-    const S = G.S;
-    const ids = Object.keys(S.bank);
+    const S = G.S, ids = Object.keys(S.bank), bt = +(tab.btab || 0), sort = S.opts.bankSort || 'cat', sel = tab.sel || (tab.sel = new Set());
     let value = 0; ids.forEach(id => value += (I[id].sell || 0) * S.bank[id]);
-    const groups = {};
-    ids.forEach(id => { const c = I[id].cat; (groups[c] = groups[c] || []).push(id); });
-    let html = `<h1 class="ph">倉庫 <small>${G.bankUsed()} / ${G.bankMax()} 格・總值 ${fmt(value)} 龍門幣</small></h1>`;
-    for (const c of Object.keys(CATS)) if (groups[c]) html += `<div class="sec-h">${CATS[c]}</div><div class="grid-items">${groups[c].map(id => `<button class="slot" data-act="item" data-id="${id}">${ic(id)}<span class="n" data-have="${id}">${fmt(S.bank[id])}</span></button>`).join('')}</div>`;
-    if (!ids.length) html += '<div class="card dim">倉庫是空的。</div>';
+    const tabOf = id => Math.min(BANK_TABS - 1, S.bankTab[id] || 0);
+    const cnt = Array(BANK_TABS).fill(0); ids.forEach(id => cnt[tabOf(id)]++);
+    const catOrder = Object.keys(CATS);
+    const cmp = { cat: (a, b) => catOrder.indexOf(I[a].cat) - catOrder.indexOf(I[b].cat), value: (a, b) => (I[b].sell || 0) * S.bank[b] - (I[a].sell || 0) * S.bank[a], name: (a, b) => I[a].name.localeCompare(I[b].name, 'zh-Hant'), qty: (a, b) => S.bank[b] - S.bank[a] }[sort];
+    const sorted = ids.slice().sort(cmp);
+    const slot = id => `<button class="slot${S.bankLock[id] ? ' locked' : ''}${sel.has(id) ? ' sel' : ''}" data-act="${tab.sellMode ? 'bsel' : 'item'}" data-id="${id}" data-t="${tabOf(id)}" data-name="${esc(I[id].name)}">${ic(id)}<span class="n" data-have="${id}">${fmt(S.bank[id])}</span>${S.bankLock[id] ? '<span class="lock">鎖</span>' : ''}</button>`;
+    let html = `<h1 class="ph">倉庫 <small>${G.bankUsed()} / ${G.bankMax()} 格・總值 ${fmt(value)} 龍門幣</small></h1>
+      <div class="bank-tools"><input id="bankSearch" type="search" placeholder="搜尋物品（跨分頁）" value="${esc(tab.bankQ || '')}" autocomplete="off">
+      <select id="bankSort">${Object.keys(SORTS).map(k => `<option value="${k}" ${k === sort ? 'selected' : ''}>排序：${SORTS[k]}</option>`).join('')}</select>
+      <button class="btn sm ${tab.sellMode ? 'pri' : ''}" data-act="sellMode">${tab.sellMode ? '結束出售模式' : '出售模式'}</button></div>
+      <div class="btabs">${cnt.map((n, i) => `<button class="btn sm ${i === bt ? 'pri' : ''}" data-act="btab" data-t="${i}">${i ? i + 1 : '主分頁'} <span class="dim">${n}</span></button>`).join('')}</div>`;
+    if (tab.sellMode) {
+      let sv = 0; sel.forEach(id => { if (S.bank[id]) sv += (I[id].sell || 0) * S.bank[id]; });
+      html += `<div class="card row sellbar"><span>已選 <b>${sel.size}</b> 種・價值 <b class="acc">${fmt(sv)}</b> 龍門幣</span><button class="btn sm" data-act="bselAll">全選目前顯示（不含鎖定）</button><button class="btn sm" data-act="bselNone">清除</button><button class="btn sm red" data-act="bsellSel" ${sel.size ? '' : 'disabled'}>全部出售</button></div>`;
+    }
+    html += '<div id="bankBody">';
+    if (sort === 'cat') { for (const c of catOrder) { const l = sorted.filter(id => I[id].cat === c); if (l.length) html += `<div class="bsec"><div class="sec-h">${CATS[c]}</div><div class="grid-items">${l.map(slot).join('')}</div></div>`; } }
+    else html += `<div class="bsec"><div class="grid-items" style="margin-top:10px">${sorted.map(slot).join('')}</div></div>`;
+    html += `<div class="card dim" id="bankNone" hidden>${ids.length ? '這裡沒有物品。' : '倉庫是空的。'}</div></div>`;
+    html += '<div class="small dim" style="margin-top:8px">鎖定的物品不會被出售。在物品視窗可鎖定或移到其他分頁；搜尋會找遍所有分頁。</div>';
     return html;
+  }
+  function applyBankFilter() {
+    const box = $('#bankBody'); if (!box) return;
+    const q = (tab.bankQ || '').trim().toLowerCase(), bt = String(+(tab.btab || 0));
+    $$('.slot', box).forEach(s => { s.hidden = q ? !s.dataset.name.toLowerCase().includes(q) : s.dataset.t !== bt; });
+    $$('.bsec', box).forEach(sc => { sc.hidden = !$$('.slot', sc).some(s => !s.hidden); });
+    const none = $('#bankNone'); if (none) none.hidden = $$('.slot', box).some(s => !s.hidden);
   }
   function usesOf(id) {
     const r = [];
@@ -451,12 +479,14 @@
     if (it.potion) btns.push(`<button class="btn pri sm" data-act="use" data-id="${id}">使用（${it.charges} 次）</button>`);
     if (it.prayer) btns.push(`<button class="btn sm" data-act="bury" data-id="${id}" data-n="999999">全部收容</button>`);
     if (it.use) btns.push(`<button class="btn pri sm" data-act="use" data-id="${id}">使用／打開</button>`);
+    btns.push(`<button class="btn sm" data-act="lock" data-id="${id}">${G.S.bankLock[id] ? '解除鎖定' : '鎖定'}</button>`);
     if (it.fam) [0, 1].forEach(i => btns.push(`<button class="btn ${i ? '' : 'pri'} sm" data-act="famEq" data-id="${id}" data-slot="${i}">裝備到欄位 ${i + 1}</button>`));
     openModal(`<div class="row">${ic(id, null, 'l')}<div><h2 style="margin:0">${it.name}</h2><div class="dim small">${CATS[it.cat] || ''}・持有 ${fmt(n)}・單價 ${fmt(it.sell)} 龍門幣</div></div></div>
       ${it.desc ? `<p class="dim">${it.desc}</p>` : ''}${it.heal ? `<p>回復生命 ${it.heal}</p>` : ''}${it.gear ? `<p class="small">${gearLine(id)}</p>` : ''}${it.potion ? `<p class="small acc">${it.txt}</p>` : ''}${it.fam ? `<p class="small">${famDesc(FAM[id])}</p>` : ''}
       ${uses.length ? `<details><summary class="small">用途（${uses.length}）</summary><div class="small dim">${uses.slice(0, 40).join('<br>')}</div></details>` : ''}
       <div class="row" style="margin:10px 0">${btns.join('')}</div>
-      ${it.sell ? `<div class="row"><span class="small">出售：</span><button class="btn sm" data-act="sell" data-id="${id}" data-n="1">1</button><button class="btn sm" data-act="sell" data-id="${id}" data-n="10">10</button><button class="btn sm" data-act="sell" data-id="${id}" data-n="${Math.max(0, n - 1)}">保留 1</button><button class="btn sm red" data-act="sell" data-id="${id}" data-n="${n}">全部（${fmt(n * it.sell)}）</button></div>` : ''}
+      <div class="row" style="margin-bottom:8px"><span class="small">分頁：</span>${Array.from({ length: BANK_TABS }, (_, i) => `<button class="btn sm ${(G.S.bankTab[id] || 0) === i ? 'pri' : ''}" data-act="mvtab" data-id="${id}" data-t="${i}">${i + 1}</button>`).join('')}</div>
+      ${G.S.bankLock[id] ? '<div class="small dim">已鎖定，無法出售。</div>' : ''}${it.sell && !G.S.bankLock[id] ? `<div class="row"><span class="small">出售：</span><button class="btn sm" data-act="sell" data-id="${id}" data-n="1">1</button><button class="btn sm" data-act="sell" data-id="${id}" data-n="10">10</button><button class="btn sm" data-act="sell" data-id="${id}" data-n="${Math.max(0, n - 1)}">保留 1</button><button class="btn sm red" data-act="sell" data-id="${id}" data-n="${n}">全部（${fmt(n * it.sell)}）</button></div>` : ''}
       <div style="margin-top:12px"><button class="btn" data-act="close">關閉</button></div>`);
   }
 
@@ -507,7 +537,50 @@
       ${ec ? `<div class="card"><b>精英化 ${st.elite} → ${st.elite + 1}</b> <span class="small dim">需等級 ${ph.max}・龍門幣 ${fmt(ec.gold)}</span>
         <div class="mat-list">${ec.mats.map(([m, n]) => `<div class="m">${ic(m)}<span class="${G.have(m) >= n ? 'ok' : 'bad'}">${fmt(G.have(m))}/${n}</span></div>`).join('')}</div>
         <button class="btn pri sm" data-act="elite" data-id="${id}" ${G.canElite(id) ? '' : 'disabled'}>精英化</button></div>` : '<div class="card dim small">已達最高精英階段。</div>'}
+      ${baseCard(id)}
       <div class="row">${inSq ? `<button class="btn sm" data-act="sqOut" data-id="${id}">移出編隊</button>${S.squad[0] !== id ? `<button class="btn sm" data-act="sqLead" data-id="${id}">設為隊長</button>` : ''}` : `<button class="btn pri sm" data-act="sqIn" data-id="${id}" ${S.squad.length >= G.squadSlots() ? 'disabled' : ''}>加入編隊</button>`}<button class="btn sm" data-act="close">關閉</button></div>`);
+  }
+
+  // ═════ 基建派駐 ═════
+  const roomName = r => (BASE_ROOMS.find(x => x.id === r) || {}).name || '';
+  const bIcon = s => `<img class="bsk" src="assets/bskill/${s[3]}.png" alt="">`;
+  function bEffTxt(s) {
+    if (s[4] === 'DORMITORY') return `宿舍心情恢復 +${s[5]}/小時、宿舍炊事間隔 −${(s[5] * 5).toFixed(1).replace(/\.0$/, '')}%`;
+    const v = (s[5] * 0.3).toFixed(1).replace(/\.0$/, '');
+    return s[6].split(',').map(t => t === 'town' ? '城鎮稅收 +' + v + '%' : SK[t].name).join('、').replace(/([^%])$/, '$1 間隔 −' + v + '%');
+  }
+  function moodBar(id) { const m = G.moodOf(id); return `<div class="bar mood ${m < 6 ? 'red' : 'green'}" title="心情 ${m.toFixed(1)}/24"><i style="width:${m / G.MOOD_MAX * 100}%"></i></div>`; }
+  function baseCard(id) {
+    const st = G.S.ops[id], L = window.RI_BASE[id] || [], room = G.baseRoomOf(id), act = G.baseSkillsOf(id);
+    const rows = L.map(slot => slot.map(b => { const on = act.includes(b); const ok = st.elite > b[0] || (st.elite === b[0] && st.lv >= b[1]); return `<div class="bskl ${on ? '' : 'mute'}">${bIcon(b)}<div><b>${b[2]}</b> <span class="small dim">${roomName(b[4])}${ok ? '' : `・精${b[0]} Lv ${b[1]} 解鎖`}</span><div class="small">${bEffTxt(b)}</div></div></div>`; }).join('')).join('');
+    return `<div class="card"><b>基建技能</b> <span class="small dim">${room ? '進駐中：' + roomName(room) : '未進駐'}・心情 ${G.moodOf(id).toFixed(1)}/24</span>${moodBar(id)}${rows || '<div class="small dim">沒有基建技能。</div>'}</div>`;
+  }
+  function bonusTxt(k, v) { return k === 'townTax' ? `城鎮稅收 +${v}%` : `${SK[k.slice(4)].name} 動作間隔 −${v}%`; }
+  function renderBase() {
+    const S = G.S, bb = G.baseBonus(), n = Object.values(S.base.rooms).reduce((s, l) => s + l.length, 0);
+    let html = `<h1 class="ph">基建派駐 <small>進駐 ${n} 名</small></h1>
+      <div class="card small">幹員進駐設施後發揮其<b>官方基建技能</b>（只有與該設施相符的技能生效，未解鎖的技能需精英化或升級）。工作中每小時消耗 1 點心情（上限 24），心情歸零就無法發揮技能；進駐宿舍每小時恢復 <b>${G.dormRate().toFixed(2).replace(/\.?0+$/, '')}</b> 點。同一技能的加成上限 20%。幹員進駐時仍可出擊作戰。</div>
+      <div class="card"><b>目前加成</b><div class="small" style="margin-top:4px">${Object.keys(bb).length ? Object.keys(bb).map(k => `<span class="tag2">${bonusTxt(k, bb[k])}</span>`).join(' ') : '<span class="dim">尚無加成：讓擁有對應基建技能的幹員進駐。</span>'}</div></div><div class="base-grid">`;
+    for (const r of BASE_ROOMS) {
+      const L = S.base.rooms[r.id] || [];
+      html += `<div class="card room"><div class="row"><img class="bsk l" src="${r.icon}" alt=""><div><b>${r.name}</b> <span class="small dim">${L.length}/${r.n}</span><div class="small dim">${r.desc}</div></div></div><div class="squad">`;
+      for (let i = 0; i < r.n; i++) {
+        const id = L[i];
+        if (id) { const sk = G.baseSkillsOf(id).filter(s => s[4] === r.id); html += `<button class="opc r${OPS[id].r}" data-act="baseOut" data-id="${id}" title="點擊撤離"><img src="assets/avatar/${id}.png" alt=""><span class="nm">${OPS[id].name}</span>${moodBar(id)}<span class="sub">${sk.length ? sk.map(s => s[2]).join('・') : '無對應技能'}</span></button>`; }
+        else html += `<button class="opc empty" data-act="baseAdd" data-room="${r.id}">＋ 進駐</button>`;
+      }
+      html += '</div></div>';
+    }
+    return html + '</div>';
+  }
+  function baseModal(room) {
+    const S = G.S, r = BASE_ROOMS.find(x => x.id === room);
+    const score = id => G.baseSkillsOf(id).filter(s => s[4] === room).reduce((s, b) => s + G.baseEffect(b), 0);
+    const list = Object.keys(S.ops).sort((a, b) => score(b) - score(a) || G.moodOf(b) - G.moodOf(a) || OPS[b].r - OPS[a].r);
+    openModal(`<h2>進駐${r.name}</h2><div class="small dim">${r.desc}。有對應技能的幹員排在前面。</div><div class="squad" style="margin-top:10px">${list.map(id => {
+      const sk = G.baseSkillsOf(id).filter(s => s[4] === room), cur = G.baseRoomOf(id);
+      return `<button class="opc r${OPS[id].r}" data-act="baseIn" data-room="${room}" data-id="${id}"><img src="assets/avatar/${id}.png" alt="" loading="lazy"><span class="nm">${OPS[id].name}</span>${moodBar(id)}<span class="sub ${sk.length ? 'ok' : ''}">${sk.length ? sk.map(s => s[2]).join('・') : '無對應技能'}</span>${cur ? `<span class="sub">（${roomName(cur)}）</span>` : ''}</button>`;
+    }).join('')}</div><div style="margin-top:10px"><button class="btn" data-act="close">關閉</button></div>`);
   }
 
   // ═════ 尋訪 ═════
@@ -642,7 +715,9 @@
     if (e.target.id === 'optDrops') { G.S.opts.notifyDrops = e.target.checked; G.save(); }
     if (e.target.id === 'useCompost') tab.compost = e.target.checked;
     if (e.target.id === 'taxSel') G.setTax(+e.target.value);
+    if (e.target.id === 'bankSort') { G.S.opts.bankSort = e.target.value; G.save(); render(); }
   });
+  document.addEventListener('input', e => { if (e.target.id === 'bankSearch') { tab.bankQ = e.target.value; applyBankFilter(); } });
   document.addEventListener('click', e => {
     const b = e.target.closest('[data-act]'); if (!b || b.disabled) return;
     const d = b.dataset, S = G.S;
@@ -676,6 +751,18 @@
       case 'task': G.newTask(+d.i); break;
       case 'bountyBuy': G.buyBounty(d.id); break;
       case 'item': itemModal(d.id); return;
+      case 'btab': tab.btab = +d.t; tab.bankQ = ''; break;
+      case 'sellMode': tab.sellMode = !tab.sellMode; tab.sel = new Set(); break;
+      case 'bsel': { const s = tab.sel || (tab.sel = new Set()); if (S.bankLock[d.id]) { toast('warn', I[d.id].name + ' 已鎖定'); return; } if (s.has(d.id)) s.delete(d.id); else s.add(d.id); break; }
+      case 'bselAll': { const s = tab.sel || (tab.sel = new Set()); $$('#bankBody .slot').forEach(x => { if (!x.hidden && !S.bankLock[x.dataset.id]) s.add(x.dataset.id); }); break; }
+      case 'bselNone': tab.sel = new Set(); break;
+      case 'bsellSel': if (confirm('確定出售已選的 ' + tab.sel.size + ' 種物品（全部數量）？')) { G.sellMany([...tab.sel]); tab.sel = new Set(); } break;
+      case 'lock': G.toggleLock(d.id); itemModal(d.id); return;
+      case 'mvtab': G.setBankTab(d.id, +d.t); itemModal(d.id); break;
+      case 'eqset': G.switchSet(+d.i); break;
+      case 'baseAdd': baseModal(d.room); return;
+      case 'baseIn': G.baseAssign(d.room, d.id); closeModal(); break;
+      case 'baseOut': G.baseUnassign(d.id); break;
       case 'sell': G.sell(d.id, +d.n); if (G.have(d.id) > 0) itemModal(d.id); else closeModal(); break;
       case 'use': G.useItem(d.id); if (G.have(d.id) > 0 && !I[d.id].potion) itemModal(d.id); else closeModal(); break;
       case 'setFood': G.setFood(d.id); toast('lv', '已設為作戰料理：' + I[d.id].name, I[d.id].icon); break;

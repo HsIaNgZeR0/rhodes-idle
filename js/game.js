@@ -121,19 +121,29 @@
   const mKey = (skill, id) => skill + ':' + id;
   function masteryXP(skill, id) { return S.mastery[mKey(skill, id)] || 0; }
   function masteryLv(skill, id) { return levelOf(masteryXP(skill, id)); }
-  function poolMax(skill) { return (A[skill] || []).length * 50000 || 1; }
+  function poolMax(skill) { return (A[skill] || []).length * 500000 || 1; } // 梅沃爾：每個項目 500,000
   function poolPct(skill) { return (S.pool[skill] || 0) / poolMax(skill); }
   function poolCP(skill, i) { return poolPct(skill) >= [0.1, 0.25, 0.5, 0.95][i]; }
   const POOL_CP = ['精通經驗 +5%', '動作間隔 −3%', '雙倍機率 +5%', '材料保留／額外產出 +10%'];
   const POOL_CP_FISH = ['精通經驗 +5%', '不再釣到雜物', '雙倍機率 +5%', '釣到特殊收穫時，25% 機率再得一件'];
   function poolCPText(skill) { return skill === 'hunting' ? POOL_CP_FISH : POOL_CP; }
+  // 梅沃爾精通經驗：[(已解鎖項目 × 總精通/最大總精通) + (項目精通等級 × 項目數/10)] × 動作秒數 × 0.5 × (1 + 加成)
+  const mTotCache = {};
+  function masteryTotals(skill) {
+    const lv = skillLv(skill), c = mTotCache[skill];
+    if (c && c.lv === lv) return c;
+    const acts = A[skill] || []; let unlocked = 0, tot = 0;
+    for (const a of acts) { if (lv >= (a.lv || 1)) unlocked++; tot += masteryLv(skill, a.id); }
+    return (mTotCache[skill] = { lv, unlocked, tot, n: acts.length || 1 });
+  }
   function addMastery(skill, id, timeSec) {
-    const k = mKey(skill, id);
-    let x = timeSec * 2.5 * (1 + skillLv(skill) / 10) * (1 + (mod('masteryXP') + (poolCP(skill, 0) ? 5 : 0)) / 100);
-    const before = levelOf(S.mastery[k] || 0);
+    const k = mKey(skill, id), T = masteryTotals(skill), ml = masteryLv(skill, id);
+    const x = (T.unlocked * T.tot / (T.n * MAX_LV) + ml * T.n / 10) * timeSec * 0.5 * (1 + (mod('masteryXP') + (poolCP(skill, 0) ? 5 : 0)) / 100);
+    const before = ml;
     S.mastery[k] = (S.mastery[k] || 0) + x;
-    S.pool[skill] = Math.min(poolMax(skill), (S.pool[skill] || 0) + x * 0.25);
-    if (!batch && levelOf(S.mastery[k]) > before && levelOf(S.mastery[k]) % 10 === 0) emit('mastery', { skill, id });
+    S.pool[skill] = Math.min(poolMax(skill), (S.pool[skill] || 0) + x * (skillLv(skill) >= 99 ? 0.5 : 0.25));
+    const after = levelOf(S.mastery[k]);
+    if (after > before) { delete mTotCache[skill]; if (!batch && after % 10 === 0) emit('mastery', { skill, id }); }
   }
   function spendPool(skill, id, levels) {
     const k = mKey(skill, id);
@@ -142,7 +152,7 @@
       const lv = levelOf(S.mastery[k] || 0); if (lv >= MAX_LV) break;
       const need = XP_TABLE[lv + 1] - (S.mastery[k] || 0);
       if ((S.pool[skill] || 0) < need) break;
-      S.pool[skill] -= need; S.mastery[k] = XP_TABLE[lv + 1]; n++;
+      S.pool[skill] -= need; S.mastery[k] = XP_TABLE[lv + 1]; n++; delete mTotCache[skill];
     }
     if (!n) notify('warn', '精通池經驗不足'); else save();
     emit('refresh');
@@ -275,7 +285,7 @@
       const mul = Math.random() < stealDoubleChance(a) ? 2 : 1;
       if (Math.random() < 0.75) { const id = a.loot[Math.floor(Math.random() * a.loot.length)]; if (!produce(id, (I[id].cat === 'seed' ? rnd(1, 3) : 1) * mul)) return 'full'; }
       if (Math.random() < uniqueChance(a) && produce(a.unique, mul)) notify('op', '取得稀有情報：' + I[a.unique].name, I[a.unique].icon);
-      addXP(sk, a.xp); addMastery(sk, a.id, ivSec); chargePot('intel'); useSummonFor('intel'); rollPet(sk, ivSec / 60000 * (1 + skillLv(sk) / 99));
+      addXP(sk, a.xp); addMastery(sk, a.id, ivSec); chargePot('intel'); useSummonFor('intel'); rollPet(sk, ivSec * skillLv(sk) / 25e6);
       S.stats.actions++;
       return 'ok';
     }
@@ -322,10 +332,10 @@
     if (sk === 'mining' && Math.random() < 0.01) { const g = pickW(GEMS); produce(g[0], g[2]); }
     if (sk === 'salvage' && Math.random() < 0.005) produce('nest', 1);
     addXP(sk, a.xp * (a.burn && !mult ? 0.2 : 1) * xpMul);
-    addMastery(sk, a.id, ivSec);
+    addMastery(sk, a.id, SK[sk].type === 'artisan' ? a.time : ivSec); // 梅沃爾：加工類以基礎時間計
     chargePot(sk);
     useSummonFor(sk);
-    rollPet(sk, ivSec / 60000 * (1 + skillLv(sk) / 99));
+    rollPet(sk, ivSec * skillLv(sk) / 25e6);
     S.stats.actions++;
     if (!batch) emit('done', { skill: sk, id: a.id });
     return 'ok';
@@ -388,7 +398,7 @@
       S.action.progress -= S.action.iv;
       const ob = list[S.action.idx % list.length];
       addXP('training', ob.xp); add('GOLD', ob.gold); addMastery('training', ob.id, S.action.iv / 1000);
-      rollPet('training', S.action.iv / 60000);
+      rollPet('training', S.action.iv / 1000 * skillLv('training') / 25e6);
       S.stats.actions++;
       S.action.idx = (S.action.idx + 1) % list.length;
       S.action.iv = obInterval(list[S.action.idx]);
@@ -444,7 +454,7 @@
     if (!add(c.prod[0], n)) { S.farm.plots[type][idx] = p; notify('warn', '倉庫已滿'); return null; }
     chargePot('farming');
     addXP('farming', c.xp * n * 0.6); S.stats.harvests++;
-    rollPet('farming', c.time / 3600000 * 0.05);
+    rollPet('farming', 1 - Math.pow(1 - c.time / 1000 * skillLv('farming') / 25e6, n)); // 梅沃爾：每單位收成擲一次
     notify('drop', '收成 ' + I[c.prod[0]].name + ' ×' + n, I[c.prod[0]].icon);
     emit('refresh'); save();
     return n;
@@ -995,7 +1005,10 @@
           autoEat();
           if (S.hp <= 0) {
             S.stats.deaths++; S.hp = P.maxHp; S.loot = [];
-            notify('warn', '作戰失敗：被 ' + e.name + ' 擊退，戰利品遺失');
+            // 梅沃爾死亡懲罰：隨機選一個裝備欄位，該欄位的裝備永久遺失（約 6/14 機率）
+            const slots = Object.keys(R.GEAR_SLOTS), sl = slots[Math.floor(Math.random() * 14)], lost = sl && S.equip[sl]; // 梅沃爾有 14 個欄位，本作 6 個：以 14 格擲骰，維持相同的遺失機率
+            if (lost) { delete S.equip[sl]; invalidate(); if (batch) batch.notes.push('陣亡時遺失裝備：' + I[lost].name); }
+            notify('warn', '作戰失敗：被 ' + e.name + ' 擊退，戰利品遺失' + (lost ? '，並遺失了 ' + I[lost].name : ''));
             if (batch) batch.died = e.name;
             stopAction(); return;
           }

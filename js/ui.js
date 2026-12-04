@@ -370,7 +370,7 @@
     </div>`;
     // 裝備
     const nSets = G.eqSetCount();
-    html += `<div class="sec-h">裝備模組 <small>點欄位更換${nSets > 1 ? '' : '・商店可購買額外裝備組'}</small></div>${nSets > 1 ? `<div class="row" style="margin-bottom:6px">${Array.from({ length: nSets }, (_, i) => `<button class="btn sm ${i === S.eqSet ? 'pri' : ''}" data-act="eqset" data-i="${i}">裝備組 ${i + 1}</button>`).join('')}</div>` : ''}<div class="equip">${Object.keys(GEAR_SLOTS).map(s => {
+    html += `<div class="sec-h">裝備模組 <small>點欄位更換・<span class="bad">陣亡時有機率隨機遺失一件模組</span>${nSets > 1 ? '' : '・商店可購買額外裝備組'}</small></div>${nSets > 1 ? `<div class="row" style="margin-bottom:6px">${Array.from({ length: nSets }, (_, i) => `<button class="btn sm ${i === S.eqSet ? 'pri' : ''}" data-act="eqset" data-i="${i}">裝備組 ${i + 1}</button>`).join('')}</div>` : ''}<div class="equip">${Object.keys(GEAR_SLOTS).map(s => {
       const id = S.equip[s];
       return `<button class="eslot" data-act="slot" data-slot="${s}">${id ? ic(id) : '<span class="ic empty"></span>'}<span class="small">${GEAR_SLOTS[s]}</span><span class="small dim">${id ? I[id].name : '空'}</span></button>`;
     }).join('')}</div>`;

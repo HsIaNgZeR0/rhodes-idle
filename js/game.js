@@ -1,7 +1,7 @@
 // 羅德島放置錄：核心引擎
 (function () {
   const R = window.RI;
-  const { I, SK, A, E, AREAS, CLS, ELITE_GOLD, SHOP, NONCOMBAT, GATHER, ARTISAN_PRES, GEMS, HUNT_AREAS, FISH_SPECIAL, FISH_JUNK, FARM, PLOTS, POT, OBSTACLES, SPELLS, TACTICS, DUNGEONS, PETS, BOUNTY_SHOP, SLAYER_TIERS, FAM, SYNERGY, TOWN_RES, TOWN_B, TOWN_DONATE, TOWN_TRADE, TOWN_TASKS } = R;
+  const { I, SK, A, E, AREAS, CLS, ELITE_GOLD, SHOP, NONCOMBAT, GATHER, ARTISAN_PRES, GEMS, HUNT_AREAS, FISH_SPECIAL, FISH_JUNK, FARM, PLOTS, POT, OBSTACLES, SPELLS, CURSES, AURAS, TACTICS, DUNGEONS, PETS, BOUNTY_SHOP, SLAYER_TIERS, FAM, SYNERGY, TOWN_RES, TOWN_B, TOWN_DONATE, TOWN_TRADE, TOWN_TASKS } = R;
   const TOWN_TICK = 5 * 60000;
   const OPS = window.RI_OPS, BASE = window.RI_BASE || {}, BASE_ROOMS = window.RI_BASE_ROOMS || [];
   const SAVE_KEY = 'rhodesIdle.save.v2';
@@ -36,7 +36,7 @@
       loot: [], dungeons: {}, kills: {}, found: {}, pity: 0,
       stats: { actions: 0, kills: 0, deaths: 0, goldEarned: 0, pulls: 0, dungeons: 0, steals: 0, stuns: 0, harvests: 0 },
       opts: { notifyDrops: true }, milestones: {}, petMap12: 1,
-      bankLock: {}, bankTab: {}, gloves: {}, eqSet: 0, eqSets: [null, {}, {}], base: { rooms: {}, mood: {} },
+      bankLock: {}, bankTab: {}, gloves: {}, curse: null, aura: null, eqSet: 0, eqSets: [null, {}, {}], base: { rooms: {}, mood: {} },
       summon: { slots: [null, null] }, fishUnlock: {},
       town: { last: Date.now(), pop: 6, res: { food: 150, build: 120, stone: 80, metal: 0, med: 0 }, b: { dorm: 1, farm: 1 }, tax: 10, tasks: {}, ticks: 0 },
     };
@@ -728,30 +728,42 @@
     if (leader === 'SNIPER') interval *= 0.85;
     if (leader === 'CASTER') acc *= 1.25;
     interval *= 1 - eq.spd / 100;
+    // 增益術式（梅沃爾 Auroras）：僅源石技藝攻擊時生效
+    const au = auraOn(type), fx = au ? au.fx : {};
+    let evaM = evaMelee * (1 + ((fx.eva || 0) + (fx.mEva0 || 0)) / 100), evaG = evaMagic * (1 + (fx.mEva || 0) / 100);
+    if (au) { interval = (interval - (fx.intMs || 0)) * (1 - (fx.intPct || 0) / 100); maxHit = Math.floor(maxHit * (1 + (fx.mMax || 0) / 100)) + (fx.maxFlat || 0); }
     dr = Math.min(75, dr);
     const maxHp = lv('hitpoints') * 10 + eq.hp + hpB + mod('hp');
     const regenMul = 1 + (eq.regen + mod('regen') + (tm.regen || 0)) / 100;
-    P = { type, style: st, xpTo, maxHp, acc: Math.floor(acc), evaMelee: Math.floor(evaMelee), evaMagic: Math.floor(evaMagic), maxHit: Math.max(1, maxHit), dr, interval, leader, atk, def, hp, regenMul, eq, tm };
+    const wpn = S.equip.weapon && I[S.equip.weapon].gear.special;
+    P = { type, style: st, xpTo, maxHp, acc: Math.floor(acc), evaMelee: Math.floor(evaM), evaMagic: Math.floor(evaG), maxHit: Math.max(1, maxHit), minHit: fx.minHit || 0, life: fx.life || 0, special: wpn || null, aura: au, dr, interval, leader, atk, def, hp, regenMul, eq, tm };
     if (S.hp > maxHp) S.hp = maxHp;
     return P;
   }
   function getP() { return P || recalc(); }
+  function auraOn(type) { if (type !== 'magic' || !S.aura) return null; const a = AURAS.find(x => x.id === S.aura); return a && skillLv('arts') >= a.lv ? a : null; }
+  function curseFx(e) { const c = S.combat; if (!c || !c.cursed || E[c.enemy] !== e) return {}; const cu = CURSES.find(x => x.id === c.cursed); return cu ? cu.fx : {}; }
+  function runesOk(list) { return list.every(([id, n]) => have(id) >= n); }
+  function payRunes(list) { if (!(Math.random() * 100 < mod('runePres'))) list.forEach(([id, n]) => add(id, -n)); }
+  function setCurse(id) { if (id && skillLv('arts') < CURSES.find(x => x.id === id).lv) { notify('warn', '源石技藝等級不足'); return; } S.curse = S.curse === id ? null : id; if (S.combat) S.combat.cursed = null; invalidate(); emit('refresh'); save(); }
+  function setAura(id) { if (id && skillLv('arts') < AURAS.find(x => x.id === id).lv) { notify('warn', '源石技藝等級不足'); return; } S.aura = S.aura === id ? null : id; invalidate(); emit('refresh'); save(); }
   function hitChance(acc, eva) { return acc < eva ? 0.5 * acc / eva : 1 - 0.5 * eva / acc; }
   const BEATS = { melee: 'ranged', ranged: 'magic', magic: 'melee' };
   function triangle(pt, et) { return BEATS[pt] === et ? 1 : BEATS[et] === pt ? -1 : 0; }
   function playerHitChance(e) {
     const p = getP();
-    const eva = e.eva * (p.type === 'magic' ? (e.type === 'magic' ? 1.15 : 0.9) : 1);
+    const cf = curseFx(e);
+    const eva = e.eva * (p.type === 'magic' ? (e.type === 'magic' ? 1.15 : 0.9) : 1) * (1 - ((p.type === 'magic' ? cf.eMEva || 0 : 0) + (cf.eEva || 0)) / 100);
     return hitChance(p.acc, eva);
   }
   function enemyHitChance(e) {
-    const p = getP();
-    const acc = e.acc * (p.leader === 'SUPPORT' ? 0.85 : 1);
+    const p = getP(), cf = curseFx(e);
+    const acc = e.acc * (p.leader === 'SUPPORT' ? 0.85 : 1) * (1 - (cf.eAcc || 0) / 100);
     return hitChance(acc, e.type === 'magic' ? p.evaMagic : p.evaMelee);
   }
   function enemyMaxHit(e) {
     const p = getP(), tri = triangle(p.type, e.type);
-    let m = e.maxHit * (1 - p.dr / 100) * (tri > 0 ? 0.8 : tri < 0 ? 1.2 : 1);
+    let m = e.maxHit * (1 - p.dr / 100) * (tri > 0 ? 0.8 : tri < 0 ? 1.2 : 1) * (1 - (curseFx(e).eMax || 0) / 100);
     if (p.tm && S.tactics.some(t => TACTICS.find(x => x.id === t).mods.prot === e.type)) m *= 0.4;
     return Math.max(1, Math.floor(m));
   }
@@ -772,7 +784,7 @@
     spawn(c);
     emit('action');
   }
-  function spawn(c) { const e = E[c.enemy]; c.ehp = e.hp; c.pT = P.interval; c.eT = e.interval * 1000; c.spawn = 0; }
+  function spawn(c) { const e = E[c.enemy]; c.ehp = e.hp; c.pT = P.interval; c.eT = e.interval * 1000; c.spawn = 0; c.cursed = null; c.cn = 0; c.stun = 0; }
   function startCombat(eid) {
     const why = canFight(eid); if (why) { notify('warn', why); return; }
     if (combatType() === 'magic' && !hasRunes()) { notify('warn', '術式結晶不足，無法施放源石技藝'); return; }
@@ -811,20 +823,39 @@
   function playerAttack(c, e) {
     if (P.type === 'magic') {
       if (!hasRunes()) { notify('warn', '術式結晶用完，作戰停止'); stopAction(); return false; }
-      if (!(Math.random() * 100 < mod('runePres'))) spell().runes.forEach(([id, n]) => add(id, -n));
+      payRunes(spell().runes);
+      // 增益術式：每次攻擊消耗結晶；結晶不足即解除
+      if (P.aura) { if (runesOk(P.aura.runes)) payRunes(P.aura.runes); else { notify('warn', '結晶不足，已解除' + P.aura.name); S.aura = null; invalidate(); recalc(); } }
+      // 弱化術式：第一次攻擊與之後每 3 次攻擊施放一次
+      const cu = S.curse && CURSES.find(x => x.id === S.curse);
+      c.cn = (c.cn || 0) + 1;
+      if (cu && skillLv('arts') >= cu.lv && (c.cn - 1) % 3 === 0) {
+        if (runesOk(cu.runes)) { payRunes(cu.runes); if (c.cursed !== cu.id) clog(c, '施放 ' + cu.name); c.cursed = cu.id; }
+        else { notify('warn', '結晶不足，已解除' + cu.name); S.curse = null; c.cursed = null; }
+      }
     }
     if (S.tactics.length) {
       const cost = tacticCost();
       if (S.prayer < cost) { S.tactics = []; invalidate(); recalc(); notify('warn', '指揮點數耗盡，戰術已解除'); }
       else S.prayer -= Math.max(1, Math.ceil(cost * (1 - mod('prayCost') / 100)));
     }
-    if (Math.random() < playerHitChance(e)) {
-      const dmg = rnd(1, playerMaxHit(e));
-      const d = Math.min(dmg, c.ehp);
-      c.ehp -= dmg; giveCombatXP(d);
-      clog(c, '你造成 ' + dmg + ' 點傷害');
-      if (!batch) emit('hit', { who: 'p', dmg });
-    } else { clog(c, '你的攻擊被閃避'); if (!batch) emit('hit', { who: 'p', dmg: 0 }); }
+    // 武器特殊攻擊（梅沃爾：依機率取代一般攻擊）
+    const sp = P.special && Math.random() * 100 < P.special.chance ? P.special : null;
+    const hits = sp ? sp.hits : 1, cf = curseFx(e), mh = playerMaxHit(e);
+    if (sp) clog(c, '特殊攻擊：' + sp.name);
+    for (let h = 0; h < hits && c.ehp > 0; h++) {
+      if ((sp && sp.sure) || Math.random() < playerHitChance(e)) {
+        let dmg = Math.floor(rnd(Math.min(mh, Math.max(1, P.minHit)), mh) * (sp ? sp.mult : 1) * (1 + (cf.eTaken || 0) / 100));
+        if (cf.conf) dmg += Math.min(10000, Math.floor(c.ehp * cf.conf / 100)); // 梅沃爾 Confusion／Decay：剩餘生命百分比，上限 10K
+        dmg = Math.max(1, dmg);
+        const d = Math.min(dmg, c.ehp);
+        c.ehp -= dmg; giveCombatXP(d);
+        if (P.life) S.hp = Math.min(P.maxHp, S.hp + Math.floor(d * P.life / 100));
+        clog(c, '你造成 ' + dmg + ' 點傷害');
+        if (!batch) emit('hit', { who: 'p', dmg });
+      } else { clog(c, '你的攻擊被閃避'); if (!batch) emit('hit', { who: 'p', dmg: 0 }); }
+    }
+    if (sp && sp.stun && c.ehp > 0) { c.stun = (c.stun || 0) + sp.stun; clog(c, E[c.enemy].name + ' 暈眩了'); }
     if (P.leader === 'MEDIC') S.hp = Math.min(P.maxHp, S.hp + P.maxHp * 0.015);
     chargePot('combat');
     famCombat(c);
@@ -1052,7 +1083,8 @@
       }
       if (c.eT <= 0) {
         c.eT += e.interval * 1000;
-        if (Math.random() < enemyHitChance(e)) {
+        if (c.stun > 0) { c.stun--; clog(c, e.name + ' 處於暈眩，無法行動'); }
+        else if (Math.random() < enemyHitChance(e)) {
           const dmg = rnd(1, enemyMaxHit(e));
           S.hp -= dmg; clog(c, e.name + ' 造成 ' + dmg + ' 點傷害');
           if (!batch) emit('hit', { who: 'e', dmg });
@@ -1257,7 +1289,7 @@
     XP_TABLE, MAX_LV, levelOf, skillLv, masteryLv, masteryXP, have, upg, mods, mod, bankMax, bankUsed,
     poolMax, poolPct, poolCP, POOL_CP, poolCPText, spendPool, fishRoll, fishAreaOpen,
     on: f => listeners.push(f), emit, notify,
-    findAct, actInterval, doubleChance, presChance, burnChance, stealChance, uniqueChance, stealDoubleChance, areaUniqueChance, buyCape, buyGlove, stealGold, stealthOf, canDo, startSkill, stopAction, xpMult,
+    findAct, actInterval, doubleChance, presChance, burnChance, stealChance, uniqueChance, stealDoubleChance, areaUniqueChance, buyCape, buyGlove, setCurse, setAura, curseFx, stealGold, stealthOf, canDo, startSkill, stopAction, xpMult,
     lightBonfire, bonfireOn, courseList, buildObstacle, destroyObstacle, tarotState, tarotCost, tarotUpgrade,
     plotUnlockCost, unlockPlot, plant, plotReady, harvest, harvestAll, makeCompost,
     startCombat, startDungeon, dungeonUnlocked, canFight, eat, playerHitChance, enemyHitChance, enemyMaxHit, playerMaxHit, recalc, triangle, combatType, combatLevel,

@@ -1,7 +1,7 @@
 // 羅德島放置錄：介面
 (function () {
   const R = window.RI, G = window.G, OPS = window.RI_OPS, BASE_ROOMS = window.RI_BASE_ROOMS || [];
-  const { I, SK, A, E, AREAS, CLS, CLASS_PASSIVE, SHOP, BUY, CATS, NONCOMBAT, HUNT_AREAS, FARM, PLOTS, POT, GEAR_SLOTS, OBSTACLES, SPELLS, TACTICS, DUNGEONS, PETS, BOUNTY_SHOP, SLAYER_TIERS, TAROT_UNIQUE, FAM, SYNERGY, TOWN_RES, TOWN_B, TOWN_DONATE, TOWN_TRADE, TOWN_TASKS } = R;
+  const { I, SK, A, E, AREAS, CLS, CLASS_PASSIVE, SHOP, BUY, CATS, NONCOMBAT, HUNT_AREAS, FARM, PLOTS, POT, GEAR_SLOTS, OBSTACLES, SPELLS, CURSES, AURAS, TACTICS, DUNGEONS, PETS, BOUNTY_SHOP, SLAYER_TIERS, TAROT_UNIQUE, FAM, SYNERGY, TOWN_RES, TOWN_B, TOWN_DONATE, TOWN_TRADE, TOWN_TASKS } = R;
   const $ = (s, r) => (r || document).querySelector(s);
   const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -205,7 +205,7 @@
     const g = I[id].gear;
     const p = [];
     if (g.acc) p.push('命中 +' + g.acc); if (g.str) p.push('近戰強度 +' + g.str); if (g.rstr) p.push('遠程強度 +' + g.rstr); if (g.mdmg) p.push('技藝傷害 +' + g.mdmg + '%');
-    if (g.def) p.push('防禦 +' + g.def); if (g.dr) p.push('減傷 +' + g.dr); if (g.hp) p.push('生命 +' + g.hp); if (g.regen) p.push('回復 +' + g.regen + '%'); if (g.spd) p.push('攻速 +' + g.spd + '%');
+    if (g.special) p.push('特殊攻擊「' + g.special.name + '」' + g.special.desc); if (g.def) p.push('防禦 +' + g.def); if (g.dr) p.push('減傷 +' + g.dr); if (g.hp) p.push('生命 +' + g.hp); if (g.regen) p.push('回復 +' + g.regen + '%'); if (g.spd) p.push('攻速 +' + g.spd + '%');
     const it = I[id], req = g.skill === 'all' ? (g.req ? '需所有技能 99' : '需完成度 100%') : '需' + SK[g.skill].name + ' ' + g.req;
     if (it.capeOf || it.capeMax || it.glove || (g.mods && it.desc)) p.push(it.desc.replace(/（需有剩餘次數.*$/, ''));
     if (it.glove) p.push('剩餘 ' + fmt(G.S.gloves[id] || 0) + ' 次');
@@ -352,7 +352,8 @@
         <div class="bar hp"><i id="pHP"></i><span class="lbl" id="pHPt"></span></div>
         <div class="bar" style="margin-top:4px"><i id="pAtk" class="atkbar"></i></div>
         <div class="style-sel" style="margin-top:8px">${styles.map(([k, n]) => `<button class="${P.style === k ? 'on' : ''}" data-act="style" data-v="${k}">${n}</button>`).join('')}</div>
-        ${type === 'magic' ? `<div class="spells">${SPELLS.map(sp => `<button class="spell ${S.spell === sp.id ? 'on' : ''} ${G.skillLv('arts') < sp.lv ? 'lock' : ''}" data-act="spell" data-id="${sp.id}" title="${sp.name}：Lv ${sp.lv}，最大傷害 ${sp.max}"><img src="${sp.icon}" alt=""><span>${sp.name}</span><span class="ins">${sp.runes.map(([r, n]) => ic(r, n, 's')).join('')}</span></button>`).join('')}</div>` : ''}
+        ${type === 'magic' ? `<div class="spells">${SPELLS.map(sp => `<button class="spell ${S.spell === sp.id ? 'on' : ''} ${G.skillLv('arts') < sp.lv ? 'lock' : ''}" data-act="spell" data-id="${sp.id}" title="${sp.name}：Lv ${sp.lv}，最大傷害 ${sp.max}"><img src="${sp.icon}" alt=""><span>${sp.name}</span><span class="ins">${sp.runes.map(([r, n]) => ic(r, n, 's')).join('')}</span></button>`).join('')}</div>
+          ${[['弱化術式', CURSES, 'curse', S.curse, '每 3 次攻擊施放一次'], ['增益術式', AURAS, 'aura', S.aura, '每次攻擊消耗結晶']].map(([h, list, k, cur, note]) => `<div class="small dim" style="margin:6px 0 2px">${h}（${note}，再點一次取消）${cur ? '：<b class="acc">' + list.find(x => x.id === cur).name + '</b>・' + list.find(x => x.id === cur).desc : ''}</div><div class="spells">${list.map(x => `<button class="spell ${cur === x.id ? 'on' : ''} ${G.skillLv('arts') < x.lv ? 'lock' : ''}" data-act="${k}" data-id="${x.id}" title="${x.name}：Lv ${x.lv}，${x.desc}"><img src="${x.icon}" alt=""><span>${x.name}</span><span class="ins">${x.runes.map(([r, n]) => ic(r, n, 's')).join('')}</span></button>`).join('')}</div>`).join('')}` : ''}
         <div class="stats">
           <span>攻擊間隔 <b>${sec(P.interval)}</b></span><span>最大傷害 <b>${e ? G.playerMaxHit(e) : P.maxHit}</b></span>
           <span>命中值 <b>${fmt(P.acc)}</b></span><span>命中率 <b>${e ? pct(G.playerHitChance(e)) : '—'}</b></span>
@@ -758,6 +759,8 @@
       case 'dungeon': G.startDungeon(d.id); break;
       case 'style': G.setStyle(d.v); break;
       case 'spell': G.setSpell(d.id); break;
+      case 'curse': G.setCurse(d.id); break;
+      case 'aura': G.setAura(d.id); break;
       case 'eat': G.eat(); break;
       case 'lootAll': G.lootAll(); break;
       case 'slot': slotModal(d.slot); return;

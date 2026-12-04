@@ -213,6 +213,16 @@
     item('g_' + CLS[k].key + t, nm, 'equip/uniequip_002_' + img, t, [0, 30, 150, 600, 2400, 9000, 30000][t], 'gear',
       { gear: Object.assign(g, { tier: t, req: EQUIP_REQ[t], cls: k }), desc: CLS[k].name + '模組・第 ' + t + ' 階（原型：' + op + '的模組）' });
   }
+  // 武器特殊攻擊（梅沃爾 Special Attacks：只有少數高階武器才有）
+  const SPECIALS = {
+    g_guard5: { name: '熱能過載', chance: 25, hits: 2, mult: 1, desc: '25% 機率連續攻擊 2 次' },
+    g_guard6: { name: '耀陽裁決', chance: 20, hits: 3, mult: 0.8, sure: true, desc: '20% 機率發動 3 次必中攻擊，每次 80% 傷害' },
+    g_sniper5: { name: '狙殺', chance: 25, hits: 1, mult: 1.5, sure: true, desc: '25% 機率發動必中攻擊，傷害 ×1.5' },
+    g_sniper6: { name: '過載模式', chance: 20, hits: 5, mult: 0.45, desc: '20% 機率連射 5 次，每次 45% 傷害' },
+    g_caster5: { name: '迴響', chance: 25, hits: 2, mult: 0.9, desc: '25% 機率施放 2 次，每次 90% 傷害' },
+    g_caster6: { name: '時之鎖', chance: 20, hits: 1, mult: 1.2, stun: 1, desc: '20% 機率造成 120% 傷害並使敵人暈眩 1 回合' },
+  };
+  for (const id in SPECIALS) if (I[id]) { I[id].gear.special = SPECIALS[id]; I[id].desc += '。特殊攻擊「' + SPECIALS[id].name + '」：' + SPECIALS[id].desc; }
   // 梅沃爾 14 欄：主武器＋5 件護具（本作為 5 種模組）＋掛墜、飾品、手套、彈藥、斗篷、消耗品＋2 個召喚欄（召喚頁）
   Object.assign(GEAR_SLOTS, { amulet: '掛墜', ring: '飾品', gloves: '手套', quiver: '彈藥', cape: '斗篷', consumable: '消耗品' });
   // 技能斗篷（梅沃爾 Skillcape：技能 99 級，商店 1,000,000）——效果比照原作對應技能
@@ -459,6 +469,36 @@
     { id: 'sp7', name: '灼地', icon: P('skill/ifrit_3'), lv: 70, max: 245, runes: [['rn4', 3], ['rn5', 2]] },
     { id: 'sp8', name: '黃昏', icon: P('skill/surtr_3'), lv: 85, max: 300, runes: [['rn5', 3], ['rn6', 2]] },
   ];
+  // 弱化術式（梅沃爾 Curses）：只能搭配源石技藝攻擊，每 3 次攻擊自動施放一次並消耗結晶
+  const CURSES = [
+    ['cu_bl1', '眩光術式', 'folivo_2', 10, 0, { eAcc: 5 }, '敵人命中 −5%', [['rn2', 2], ['rn1', 1]]],
+    ['cu_ss1', '破法術式', 'chiave_2', 15, 0, { eMEva: 5 }, '敵人法術閃避 −5%', [['rn2', 1], ['rn1', 1], ['rn3', 1]]],
+    ['cu_wk1', '衰弱術式', 'tinman_1', 20, 0, { eMax: 5 }, '敵人最大傷害 −5%', [['rn3', 3], ['rn1', 1]]],
+    ['cu_an1', '脆弱術式', 'ela_3', 30, 0, { eTaken: 5 }, '敵人受到傷害 +5%', [['rn3', 2], ['rn2', 1]]],
+    ['cu_bl2', '眩光術式', 'folivo_2', 30, 1, { eAcc: 10 }, '敵人命中 −10%', [['rn3', 3], ['rn2', 1]]],
+    ['cu_ss2', '破法術式', 'chiave_2', 35, 1, { eMEva: 10 }, '敵人法術閃避 −10%', [['rn3', 2], ['rn2', 2], ['rn4', 1]]],
+    ['cu_wk2', '衰弱術式', 'tinman_1', 40, 1, { eMax: 10 }, '敵人最大傷害 −10%', [['rn4', 3], ['rn2', 1]]],
+    ['cu_cf', '精神侵蝕', 'haini_1', 45, 0, { conf: 2 }, '命中時額外造成敵人剩餘生命 2% 的傷害', [['rn4', 3], ['rn3', 2], ['rn2', 1]]],
+    ['cu_an2', '脆弱術式', 'ela_3', 50, 1, { eTaken: 10 }, '敵人受到傷害 +10%', [['rn4', 3], ['rn3', 2]]],
+    ['cu_bl3', '眩光術式', 'folivo_2', 50, 2, { eAcc: 15 }, '敵人命中 −15%', [['rn4', 4], ['rn3', 2], ['rn5', 1]]],
+    ['cu_ss3', '破法術式', 'chiave_2', 55, 2, { eMEva: 15 }, '敵人法術閃避 −15%', [['rn4', 3], ['rn3', 3], ['rn5', 1]]],
+    ['cu_wk3', '衰弱術式', 'tinman_1', 60, 2, { eMax: 15 }, '敵人最大傷害 −15%', [['rn5', 3], ['rn4', 2]]],
+    ['cu_an3', '脆弱術式', 'ela_3', 70, 2, { eTaken: 15 }, '敵人受到傷害 +15%', [['rn5', 4], ['rn4', 3]]],
+    ['cu_dc', '源石侵蝕', 'botany_1', 80, 0, { conf: 2.5, eEva: 10 }, '命中時額外造成敵人剩餘生命 2.5% 的傷害、敵人閃避 −10%', [['rn6', 2], ['rn5', 1], ['rn4', 3]]],
+  ].map(([id, name, ic, lv, tier, fx, desc, runes]) => ({ id, name: name + (tier || /[123]$/.test(id) ? ' ' + ['I', 'II', 'III'][tier] : ''), icon: P('skill/' + ic), lv, tier, fx, desc, runes }));
+  // 增益術式（梅沃爾 Auroras）：只能搭配源石技藝攻擊，每次攻擊消耗結晶
+  const AURAS = [
+    ['au_sg1', '迅捷術式', 'skcom_quickattack', 15, 0, { eva: 5, intMs: 100 }, '閃避 +5%、攻擊間隔 −0.1 秒', [['rn2', 3], ['rn1', 1]]],
+    ['au_fy1', '怒火術式', 'mlynar_1', 25, 0, { mEva: 5, maxFlat: 25 }, '法術閃避 +5%、最大傷害 +25', [['rn3', 3], ['rn1', 1]]],
+    ['au_fv1', '汲取術式', 'nightm_1', 35, 0, { mEva0: 5, life: 5 }, '近戰閃避 +5%、吸血 5%', [['rn3', 3], ['rn2', 1]]],
+    ['au_sg2', '迅捷術式', 'skcom_quickattack', 40, 1, { eva: 10, intMs: 200 }, '閃避 +10%、攻擊間隔 −0.2 秒', [['rn4', 4], ['rn2', 2]]],
+    ['au_cr', '能量結晶', 'sktok_flame', 40, 0, { mMax: 10 }, '源石技藝最大傷害 +10%', [['rn3', 3], ['rn4', 3], ['rn2', 3]]],
+    ['au_ch1', '充能術式', 'akkord_1', 45, 0, { minHit: 10 }, '最小傷害 +10', [['rn3', 2], ['rn4', 2], ['rn2', 1]]],
+    ['au_fy2', '怒火術式', 'mlynar_1', 50, 1, { mEva: 10, maxFlat: 50 }, '法術閃避 +10%、最大傷害 +50', [['rn4', 4], ['rn3', 2]]],
+    ['au_fv2', '汲取術式', 'nightm_1', 60, 1, { mEva0: 10, life: 10 }, '近戰閃避 +10%、吸血 10%', [['rn5', 4], ['rn3', 2]]],
+    ['au_ch2', '充能術式', 'akkord_1', 70, 1, { minHit: 20 }, '最小傷害 +20', [['rn5', 3], ['rn4', 3], ['rn3', 2]]],
+    ['au_cs', '純淨結晶', 'sktok_sglink', 85, 0, { intPct: 2, eva: 15, mEva: 15 }, '攻擊間隔 −2%、所有閃避 +15%', [['rn6', 3], ['rn5', 4], ['rn4', 4]]],
+  ].map(([id, name, ic, lv, tier, fx, desc, runes]) => ({ id, name: name + (/[12]$/.test(id) ? ' ' + ['I', 'II'][tier] : ''), icon: P('skill/' + ic), lv, tier, fx, desc, runes }));
   // ═════ 指揮戰術（祈禱）═════
   const TACTICS = [
     { id: 'tc1', name: '戰地鼓舞', icon: P('skill/sktok_mercha'), lv: 1, cost: 1, mods: { acc: 5 }, desc: '命中值 +5%' },
@@ -716,6 +756,6 @@
   ['farming', ...Object.keys(A)].forEach(k => { if (SK[k] && !I['mtok_' + k]) item('mtok_' + k, SK[k].name + '精通代幣', 'MTL_SKILL2', 3, 0, 'misc', { mtok: k, use: 'mtok', desc: '使用後「' + SK[k].name + '」精通池增加上限的 0.1%。' }); });
   BOUNTY_SHOP.push({ id: 'autoFight', name: '自動懸賞作戰', desc: '自動接取的新懸賞會直接切換為作戰目標（地城中不會切換；可在懸賞頁關閉）', icon: P('item/1stact'), price: 3000, once: true });
   window.RI = { I, SK, A, E, AREAS, CLS, CLASS_PASSIVE, ELITE_GOLD, SHOP, BUY, CATS, LINES, NONCOMBAT, GATHER, ARTISAN_PRES, GEMS, HUNT_AREAS, FISH_SPECIAL, FISH_JUNK,
-    FARM, PLOTS, INTEL_AREAS, CAPES, GLOVES, POT, POTIONS, GEAR_SLOTS, OBSTACLES, SPELLS, TACTICS, DUNGEONS, PETS, BOUNTY_SHOP, SLAYER_TIERS, TAROT_UNIQUE,
+    FARM, PLOTS, INTEL_AREAS, CAPES, GLOVES, POT, POTIONS, GEAR_SLOTS, OBSTACLES, SPELLS, CURSES, AURAS, TACTICS, DUNGEONS, PETS, BOUNTY_SHOP, SLAYER_TIERS, TAROT_UNIQUE,
     FAM, SYNERGY, TOWN_RES, TOWN_B, TOWN_DONATE, TOWN_TRADE, TOWN_TASKS };
 })();

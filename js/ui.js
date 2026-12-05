@@ -327,17 +327,23 @@
   // 演習
   function renderTraining() {
     const S = G.S, lv = G.skillLv('training'), cm = 1 - G.mod('trainCost') / 100;
-    let html = `<div class="card"><div class="row" style="justify-content:space-between"><div><b>演習路線</b><div class="dim small">依序演練已建造的關卡；建造後的被動效果永久生效（不需在演習中）。</div></div>
+    let html = `<div class="card"><div class="row" style="justify-content:space-between"><div><b>演習路線</b><div class="dim small">依序演練已建造的關卡；建造後的被動效果永久生效（不需在演習中）。比照梅沃爾：關卡加成需前面每一關都已建造才生效；每建造同一關一次，材料費 −4%（最多 −40%）。</div></div>
       <button class="btn pri" data-act="train">${S.action && S.action.skill === 'training' ? '停止演習' : '開始演習'}</button></div></div><div class="obst">`;
     OBSTACLES.forEach((pair, slot) => {
       const lockLv = pair[0].lv, built = S.train.built[slot];
       html += `<div class="oslot ${lv < lockLv ? 'lock' : ''}"><div class="sh">第 ${slot + 1} 關 <small>${lv < lockLv ? '需要 Lv ' + lockLv : built ? '已建造' : '未建造'}</small></div>
         ${pair.map(ob => `<div class="ob ${built === ob.id ? 'on' : ''}"><img src="${ob.icon}" alt=""><div class="info"><b>${ob.name}</b>
           <div class="small dim">${ob.time} 秒・${ob.xp} XP・${ob.gold} 龍門幣</div><div class="small acc">${modText(ob.mods)}</div>
-          ${built === ob.id ? `<button class="btn sm red" data-act="destroy" data-slot="${slot}">拆除</button>` : `<div class="ins">${ob.cost.map(([m, n0]) => { const n = Math.ceil(n0 * cm); return `<span class="req ${G.have(m) >= n ? '' : 'bad'}">${ic(m, null, 's')}${n}</span>`; }).join('')}<span class="req ${S.gold >= Math.ceil(ob.buildGold * cm) ? '' : 'bad'}"><img src="assets/item/GOLD.png" style="width:22px;height:22px" alt="">${fmt(Math.ceil(ob.buildGold * cm))}</span></div>
+          ${built === ob.id ? `<button class="btn sm red" data-act="destroy" data-slot="${slot}">拆除</button>` : `<div class="ins">${ob.cost.map(([m, n0]) => { const n = Math.ceil(n0 * cm * G.obCostMul(ob.id)); return `<span class="req ${G.have(m) >= n ? '' : 'bad'}">${ic(m, null, 's')}${n}</span>`; }).join('')}<span class="req ${S.gold >= Math.ceil(ob.buildGold * cm) ? '' : 'bad'}"><img src="assets/item/GOLD.png" style="width:22px;height:22px" alt="">${fmt(Math.ceil(ob.buildGold * cm))}</span></div>
           <button class="btn sm" data-act="build" data-id="${ob.id}" ${lv < lockLv ? 'disabled' : ''}>${built ? '改建' : '建造'}</button>`}</div></div>`).join('')}</div>`;
     });
-    return html + '</div>';
+    html += '</div>';
+    const full = OBSTACLES.every((_, s) => S.train.built[s]);
+    html += `<div class="sec-h">被動支柱 <small>演習 99 級、10 關全部建造後可建；同時只能啟用一座，更換需重新付費</small></div><div class="obst"><div class="oslot ${lv < 99 || !full ? 'lock' : ''}"><div class="sh">支柱 <small>${lv < 99 ? '需要 Lv 99' : !full ? '需建造全部 10 關' : S.train.pillar ? '已啟用' : '未建造'}</small></div>
+      ${R.PILLARS.map(p => `<div class="ob ${S.train.pillar === p.id ? 'on' : ''}"><img src="${p.icon}" alt="" style="width:56px;height:56px;object-fit:contain;background:#111215;padding:6px"><div class="info"><b>${p.name}</b><div class="small acc">${p.desc}</div>
+        ${S.train.pillar === p.id ? '<span class="ok small">啟用中</span>' : `<div class="ins">${p.cost.map(([m, n]) => `<span class="req ${G.have(m) >= n ? '' : 'bad'}">${ic(m, null, 's')}${fmt(n)}</span>`).join('')}<span class="req ${S.gold >= Math.ceil(p.gold * cm) ? '' : 'bad'}"><img src="assets/item/GOLD.png" style="width:22px;height:22px" alt="">${fmt(Math.ceil(p.gold * cm))}</span></div>
+        <button class="btn sm" data-act="pillar" data-id="${p.id}" ${lv < 99 || !full ? 'disabled' : ''}>建造</button>`}</div></div>`).join('')}</div></div>`;
+    return html;
   }
   // 塔羅
   function renderTarot() {
@@ -834,6 +840,7 @@
       case 'aura': G.setAura(d.id); break;
       case 'alt': G.startAlt(d.id); break;
       case 'raidStart': G.startRaid(+d.i); break;
+      case 'pillar': G.buildPillar(d.id); break;
       case 'shStart': G.startStronghold(d.id, +d.i); break;
       case 'enhOn': G.setEnh(d.id); break;
       case 'enhOff': G.setEnh(null, +d.i); break;

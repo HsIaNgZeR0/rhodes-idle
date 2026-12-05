@@ -357,7 +357,8 @@
   act('cooking', { lv: 65, time: 3, xp: 90, out: ['foodc4', 1], in: [['crop4', 2], ['30023', 1]], burn: true });
   act('cooking', { lv: 90, time: 4, xp: 180, out: ['foodc5', 2], in: [['30024', 1], ['crop4', 3], ['crop5', 2]], burn: true });
   // 發電站（生火）
-  [['fuel1', 1, 2, 10, 0.03], ['3112', 15, 2.5, 25, 0.05], ['3113', 35, 3, 55, 0.07], ['3114', 55, 3.5, 110, 0.09], ['fuel5', 75, 4, 170, 0.12]]
+  // 梅沃爾生火可燒 9 種木材；本作燃料為劣質燃料、碳系，以及可燃的酯類與醇類原料
+  [['fuel1', 1, 2, 10, 0.03], ['30031', 10, 2.3, 18, 0.04], ['3112', 15, 2.5, 25, 0.05], ['30032', 25, 2.8, 40, 0.06], ['3113', 35, 3, 55, 0.07], ['30073', 45, 3.2, 80, 0.08], ['3114', 55, 3.5, 110, 0.09], ['fuel5', 75, 4, 170, 0.12], ['30074', 90, 4.5, 230, 0.14]]
     .forEach(([id, lv, t, xp, boost]) => act('power', { id: 'burn_' + id, name: '燃燒' + I[id].name, icon: I[id].icon, lv, time: t, xp, out: ['ash', 1], in: [[id, 1]], fuel: id, boost }));
   // 加工站（鍛造）
   Object.keys(LINES).forEach((c, i) => act('workshop', { lv: 1 + i * 2, time: 2.5, xp: 8, out: [LINES[c][1], 1], in: [[LINES[c][0], 3]], cat: '基礎' }));
@@ -489,6 +490,13 @@
     [['伊比利亞海岸', 'act17side_01', 13, 84, 320, { 'farmYield': 15, 'xp:farming': 5 }, [['30024', 4]]], ['薩爾貢岩漠', 'act17d0_tr01', 13, 84, 320, { 'masteryXP': 5 }, [['30054', 4]]]],
     [['切爾諾伯格', 'camp_01', 15, 110, 420, { 'xpAll': 5, 'maxhit': 3 }, [['30115', 2]]], ['卡茲戴爾', 'act33side_tr01', 15, 110, 420, { 'acc': 6, 'eva': 6 }, [['30135', 2]]]],
   ];
+  // 被動支柱（梅沃爾 Passive Pillars）：演習 99 級且 10 關都已建造後可建；同時只能啟用一座，每次更換都要重新付費
+  const PILLARS = [
+    { id: 'pl1', name: '作戰支柱', icon: P('bskill/bskill_train_guard2'), mods: { eva: 10, regenFlat: 10, respawnMs: 200 }, desc: '閃避 +10%、每次回復額外 +10 生命、敵人重生時間 −0.2 秒' },
+    { id: 'pl2', name: '技藝支柱', icon: P('bskill/bskill_train_all'), mods: { masteryXP: 2, 'dbl:all': 3, farmYield: 10 }, desc: '精通經驗 +2%、所有技能雙倍機率 +3%、苗圃收成 +10%' },
+    { id: 'pl3', name: '慷慨支柱', icon: P('bskill/bskill_tra_limit_cost'), mods: { gold: 10, bankSlots: 10, potCharges: 5 }, desc: '龍門幣收入 +10%（不含出售）、倉庫格數 +10、合劑每瓶次數 +5' },
+  ];
+  PILLARS.forEach(p => { p.gold = 50000000; p.cost = [['3003', 5000], ['30013', 5000]]; });
   const OBSTACLES = OBST.map((pair, slot) => pair.map(([name, ic, t, xp, gold, mods, cost], k) => ({ id: 'ob' + slot + k, slot, name, icon: 'assets/stage/' + ic + '.jpg', time: t, xp, gold, mods, cost, buildGold: [500, 2000, 6000, 15000, 40000, 90000, 180000, 350000, 600000, 1000000][slot], lv: slot === 0 ? 1 : slot * 10 })));
 
   // ═════ 源石技藝（法術）═════
@@ -691,7 +699,7 @@
     SH_TIER.forEach((tt, t) => {
       const ids = s.enemies.map((bid, i) => {
         const b = E[bid], boss = i === s.enemies.length - 1, id = bid + '@' + s.id + t;
-        enemy(id, b.name, s.lv[t] + (boss ? 5 : i * 2), { boss, type: b.type, icon: b.icon, sh: s.id, pure: true });
+        enemy(id, b.name, s.lv[t] + (boss ? 5 : i * 2), { boss, type: b.type, icon: b.icon, sh: s.id, pure: true, base: bid });
         const e = E[id]; e.hp = Math.round(e.hp * tt.hp); e.maxHit = Math.round(e.maxHit * tt.mh); e.acc = Math.round(e.acc * tt.acc); e.eva = Math.round(e.eva * tt.acc);
         return id;
       });
@@ -736,6 +744,7 @@
     { id: 'autoEat', group: '一般', name: '自動進食', desc: '自動進食升階（第一階免費）：門檻 20% → 30% → 40%，回復效率 60% → 80% → 100%，吃到 40% → 60% → 80% 為止', icon: P('bskill/bskill_dorm_bd_dungeon'), costs: [50000, 400000], req: null },
     { id: 'eqSet', group: '一般', name: '額外裝備組', desc: '多一組可隨時切換的裝備模組組合（最多 3 組）。未使用的組會保管其模組，不佔倉庫', icon: P('bskill/bskill_train_defender1'), costs: [20000, 600000], req: null },
     { id: 'dgSwap', group: '一般', name: '地城換裝許可', desc: '允許在地城作戰途中切換裝備組', icon: P('bskill/bskill_man_spd_variable21'), costs: [1500000], req: null },
+    { id: 'shSwap', group: '一般', name: '據點換裝許可', desc: '允許在據點作戰途中更換裝備、食物與裝備組（比照梅沃爾 Stronghold Equipment Swapping）', icon: P('bskill/bskill_man_spd_add2'), costs: [30000000], req: null },
     { id: 'autoLoot', group: '一般', name: '自動拾取', desc: '戰利品直接存入倉庫，不需手動拾取', icon: P('bskill/bskill_man_limit_cost1'), costs: [80000], req: null },
     { id: 'squad', group: '一般', name: '編隊擴充', desc: '編隊欄位 +1（基本 4 名）', icon: P('bskill/bskill_ctrl_felyne'), costs: [50000, 500000], req: null },
   ];
@@ -863,5 +872,5 @@
   BOUNTY_SHOP.push({ id: 'autoFight', name: '自動懸賞作戰', desc: '自動接取的新懸賞會直接切換為作戰目標（地城中不會切換；可在懸賞頁關閉）', icon: P('item/1stact'), price: 3000, once: true });
   window.RI = { I, SK, A, E, AREAS, CLS, CLASS_PASSIVE, ELITE_GOLD, SHOP, BUY, CATS, LINES, NONCOMBAT, GATHER, ARTISAN_PRES, GEMS, HUNT_AREAS, FISH_SPECIAL, FISH_JUNK,
     FARM, PLOTS, INTEL_AREAS, CAPES, GLOVES, POT, POTIONS, GEAR_SLOTS, OBSTACLES, SPELLS, CURSES, AURAS, ALT_MAGIC, RAID, TACTICS, DUNGEONS, PETS, BOUNTY_SHOP, SLAYER_TIERS, TAROT_UNIQUE,
-    FAM, SYNERGY, TOWN_RES, TOWN_B, TOWN_DONATE, TOWN_TRADE, TOWN_TASKS, CONSUMABLES, STRONGHOLDS, SH_TIER, ENH, SH_RUNS };
+    FAM, SYNERGY, TOWN_RES, TOWN_B, TOWN_DONATE, TOWN_TRADE, TOWN_TASKS, CONSUMABLES, STRONGHOLDS, SH_TIER, ENH, SH_RUNS, PILLARS };
 })();

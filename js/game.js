@@ -32,7 +32,7 @@
       equip: {}, tactics: [], prayer: 0, pot: {},
       slayer: { task: null, tier: 0 },
       ops: { char_002_amiya: { lv: 1, elite: 0, pot: 1 } }, squad: ['char_002_amiya'],
-      upgrades: {}, farm, train: { built: {} }, tarot: {}, bonfire: null, pets: {},
+      upgrades: {}, farm, train: { built: {}, nb: {}, pillar: null }, tarot: {}, bonfire: null, pets: {},
       loot: [], dungeons: {}, kills: {}, found: {}, pity: 0,
       stats: { actions: 0, kills: 0, deaths: 0, goldEarned: 0, pulls: 0, dungeons: 0, steals: 0, stuns: 0, harvests: 0 },
       opts: { notifyDrops: true }, milestones: {}, petMap12: 1, ammoGift: 1,
@@ -57,7 +57,10 @@
   function mods() {
     if (modCache) return modCache;
     const m = {};
-    for (const slot in S.train.built) { const ob = OBSTACLES[slot].find(o => o.id === S.train.built[slot]); if (ob) addMods(m, ob.mods); }
+    // 梅沃爾：關卡加成需要前面每一關都已建造才生效；被動支柱需 10 關全部建造
+    let full = true;
+    for (let slot = 0; slot < OBSTACLES.length; slot++) { const ob = OBSTACLES[slot].find(o => o.id === S.train.built[slot]); if (!ob) { full = false; break; } addMods(m, ob.mods); }
+    if (full && S.train.pillar) { const pl = R.PILLARS.find(p => p.id === S.train.pillar); if (pl) addMods(m, pl.mods); }
     for (const p of PETS) if (S.pets[p.id]) addMods(m, p.mods);
     for (const a of A.tarot) {
       const t = S.tarot[a.id]; if (!t) continue;
@@ -94,7 +97,7 @@
 
   // ── 倉庫 ──
   function have(id) { return id === 'GOLD' ? S.gold : (S.bank[id] || 0); }
-  function bankMax() { return 40 + upg('bank') * 8; }
+  function bankMax() { return 40 + upg('bank') * 8 + mod('bankSlots'); }
   function bankUsed() { return Object.keys(S.bank).length; }
   function canAdd(id) { return id === 'GOLD' || S.bank[id] > 0 || bankUsed() < bankMax(); }
   function add(id, n) {
@@ -197,7 +200,7 @@
   function usePotion(id) {
     const it = I[id]; if (!it || !it.potion || have(id) < 1) return;
     add(id, -1);
-    S.pot[it.scope] = { id, charges: it.charges };
+    S.pot[it.scope] = { id, charges: it.charges + mod('potCharges') };
     notify('lv', '使用 ' + it.name, it.icon); emit('refresh'); save();
   }
   function chargePot(skill) {
@@ -205,7 +208,7 @@
       if (!potApplies(scope, skill)) continue;
       const p = S.pot[scope];
       if (--p.charges <= 0) {
-        if (have(p.id) > 0) { add(p.id, -1); p.charges = I[p.id].charges; }
+        if (have(p.id) > 0) { add(p.id, -1); p.charges = I[p.id].charges + mod('potCharges'); }
         else { delete S.pot[scope]; notify('warn', I[p.id].name + ' 已用完'); }
       }
     }
@@ -451,11 +454,22 @@
     const ob = OBSTACLES.flat().find(o => o.id === id);
     if (skillLv('training') < ob.lv) { notify('warn', '戰術演習等級不足'); return; }
     if (S.train.built[ob.slot] === id) return;
-    const cm = 1 - mod('trainCost') / 100, gc = Math.ceil(ob.buildGold * cm), mc = ob.cost.map(([m, n]) => [m, Math.ceil(n * cm)]);
+    const nb = (S.train.nb = S.train.nb || {}), im = 1 - Math.min(40, 4 * (nb[id] || 0)) / 100; // 梅沃爾：每建造同一關一次，材料費 −4%（最多 −40%）
+    const cm = 1 - mod('trainCost') / 100, gc = Math.ceil(ob.buildGold * cm), mc = ob.cost.map(([m, n]) => [m, Math.ceil(n * cm * im)]);
     if (S.gold < gc || !mc.every(([m, n]) => have(m) >= n)) { notify('warn', '建造材料不足'); return; }
     add('GOLD', -gc); mc.forEach(([m, n]) => add(m, -n));
-    S.train.built[ob.slot] = id; invalidate();
+    S.train.built[ob.slot] = id; nb[id] = (nb[id] || 0) + 1; invalidate();
     notify('lv', '建造完成：' + ob.name, ob.icon); emit('refresh'); save();
+  }
+  function obCostMul(id) { return 1 - Math.min(40, 4 * ((S.train.nb || {})[id] || 0)) / 100; }
+  function buildPillar(id) {
+    const pl = R.PILLARS.find(p => p.id === id); if (!pl || S.train.pillar === id) return;
+    if (skillLv('training') < 99) { notify('warn', '需要戰術演習 99 級'); return; }
+    if (OBSTACLES.some((_, s) => !S.train.built[s])) { notify('warn', '需要 10 個關卡都已建造'); return; }
+    const cm = 1 - mod('trainCost') / 100, gc = Math.ceil(pl.gold * cm);
+    if (S.gold < gc || !pl.cost.every(([m, n]) => have(m) >= n)) { notify('warn', '建造材料不足'); return; }
+    add('GOLD', -gc); pl.cost.forEach(([m, n]) => add(m, -n));
+    S.train.pillar = id; invalidate(); notify('lv', '被動支柱建造完成：' + pl.name, pl.icon); emit('refresh'); save();
   }
   function destroyObstacle(slot) { delete S.train.built[slot]; invalidate(); if (S.action && S.action.skill === 'training') stopAction(); emit('refresh'); save(); }
   function startTraining() {
@@ -691,8 +705,10 @@
   function setSquad(list) { S.squad = list.filter(id => S.ops[id]).slice(0, squadSlots()); invalidate(); emit('refresh'); save(); }
 
   // ── 裝備 ──
+  function shLocked() { return S.combat && S.combat.dungeon && R.SH_RUNS.find(x => x.id === S.combat.dungeon) && !upg('shSwap') ? (notify('warn', '據點作戰中無法更換裝備與食物（需要商店的「據點換裝許可」）'), true) : false; }
   function equip(id) {
     const it = I[id]; if (!it || !it.gear || have(id) < 1) return;
+    if (shLocked()) return;
     const g = it.gear;
     if (g.skill === 'all') { if (g.req && Object.keys(SK).some(k => skillLv(k) < 99)) { notify('warn', '需要所有技能 99 級'); return; } }
     else if (skillLv(g.skill) < g.req) { notify('warn', '需要' + SK[g.skill].name + ' ' + g.req + ' 級'); return; }
@@ -710,12 +726,13 @@
   function eqSetCount() { return 1 + upg('eqSet'); }
   function switchSet(n) {
     if (n === S.eqSet || n < 0 || n >= eqSetCount()) return;
+    if (shLocked()) return;
     if (S.combat && S.combat.dungeon && !upg('dgSwap')) { notify('warn', '地城中無法切換裝備組（需要商店的「地城換裝許可」）'); return; }
     S.eqSets[S.eqSet] = S.equip; S.equip = S.eqSets[n] || {}; S.eqSets[n] = null; S.eqSet = n;
     invalidate(); emit('refresh'); save();
   }
   const STK = { quiver: 'qn', consumable: 'cn' };
-  function unequip(slot) { const id = S.equip[slot]; if (!id) return; if (!add(id, STK[slot] ? S[STK[slot]][S.eqSet] || 0 : 1)) { notify('warn', '倉庫已滿'); return; } delete S.equip[slot]; if (STK[slot]) S[STK[slot]][S.eqSet] = 0; invalidate(); emit('refresh'); save(); }
+  function unequip(slot) { const id = S.equip[slot]; if (!id || shLocked()) return; if (!add(id, STK[slot] ? S[STK[slot]][S.eqSet] || 0 : 1)) { notify('warn', '倉庫已滿'); return; } delete S.equip[slot]; if (STK[slot]) S[STK[slot]][S.eqSet] = 0; invalidate(); emit('refresh'); save(); }
   // 消耗品：進行對應動作時消耗 1 個（梅沃爾）
   function useCons(sk) {
     const id = S.equip.consumable; if (!id || !I[id].cons.includes(sk) || !(S.cn[S.eqSet] > 0)) return;
@@ -1117,8 +1134,8 @@
     add('GOLD', g);
     addLoot(e.bone, 1);
     const drops = [];
-    if (!c.dungeon) {
-      const ar = areaOf(e.id);
+    if (!c.dungeon || e.sh) { // 梅沃爾：據點內的敵人照常掉落一般戰利品
+      const ar = areaOf(e.base || e.id);
       const loot = e.loot || (ar && ar.loot);
       const rate = e.dropRate != null ? e.dropRate : 0.75;
       if (loot && Math.random() < rate) {
@@ -1161,7 +1178,7 @@
       }
       c.enemy = d.enemies[c.idx];
     }
-    c.spawn = 1500;
+    c.spawn = Math.max(500, 1500 - mod('respawnMs'));
   }
   function advanceCombat(dt) {
     const c = S.combat;
@@ -1507,7 +1524,7 @@
     findAct, actInterval, doubleChance, presChance, burnChance, stealChance, uniqueChance, stealDoubleChance, areaUniqueChance, buyCape, buyGlove, setCurse, setAura, curseFx, startAlt, setAltSel, altReady, startRaid, endRaid, raidChoose, raidPause, buyRaid, raidP, raidCoins, stealGold, stealthOf, canDo, startSkill, stopAction, xpMult,
     lightBonfire, bonfireOn, courseList, buildObstacle, destroyObstacle, tarotState, tarotCost, tarotUpgrade,
     plotUnlockCost, unlockPlot, plant, plotReady, harvest, harvestAll, makeCompost,
-    startCombat, startDungeon, dungeonUnlocked, startStronghold, shLock, setEnh, dgById, canFight, eat, playerHitChance, enemyHitChance, enemyMaxHit, playerMaxHit, recalc, triangle, combatType, combatLevel,
+    startCombat, startDungeon, dungeonUnlocked, buildPillar, obCostMul, startStronghold, shLock, setEnh, dgById, canFight, eat, playerHitChance, enemyHitChance, enemyMaxHit, playerMaxHit, recalc, triangle, combatType, combatLevel,
     autoEatThreshold, lootAll, newTask, buyBounty, bury, toggleTactic, tacticCost, hasRunes, spell, equip, unequip, eqSum, useItem, usePotion, potVal,
     opStats, lvCost, levelUp, eliteCost, canElite, elite, squadSlots, setSquad, expAvail, gacha,
     shopCost, shopReqOk, buyUpgrade, buyItem, sell, canAdd,
@@ -1517,6 +1534,6 @@
     townStats, townCost, townCanPay, townBuild, townDonate, townTrade, taskDone, claimTask, setTax, townCap, TOWN_TICK,
     setStyle(s) { S.styles[combatType()] = s; invalidate(); emit('refresh'); save(); },
     setSpell(id) { const sp = SPELLS.find(x => x.id === id); if (skillLv('arts') < sp.lv) { notify('warn', '源石技藝等級不足'); return; } S.spell = id; invalidate(); emit('refresh'); save(); },
-    setFood(id) { S.food = id; emit('refresh'); save(); },
+    setFood(id) { if (shLocked()) return; S.food = id; emit('refresh'); save(); },
   };
 })();

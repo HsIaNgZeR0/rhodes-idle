@@ -813,6 +813,42 @@
     if (e.target.id === 'bankSort') { G.S.opts.bankSort = e.target.value; G.save(); render(); }
   });
   document.addEventListener('input', e => { if (e.target.id === 'bankSearch') { tab.bankQ = e.target.value; applyBankFilter(); } });
+  let SRC = null;
+  function buildSources() {
+    SRC = {};
+    const put = (id, t) => { if (!I[id]) return; (SRC[id] || (SRC[id] = [])).includes(t) || SRC[id].push(t); };
+    for (const s in A) for (const a of A[s]) {
+      if (a.out && a.out[0] !== 'GOLD' && a.out[0] !== 'OP' && a.out[0] !== 'NPC') put(a.out[0], SK[s].name + (a.name ? '：' + a.name : ''));
+      if (s === 'intel') { (a.loot || []).forEach(x => put(Array.isArray(x) ? x[0] : x, '情報蒐集：' + a.name)); [].concat(a.unique || []).forEach(x => put(x, '情報蒐集：' + a.name + '（稀有）')); }
+    }
+    (R.INTEL_AREAS || []).forEach(a => (a.uniques || []).forEach(x => put(x, '情報區域：' + a.name)));
+    (GATHER_EXTRA()).forEach(([id, t]) => put(id, t));
+    AREAS.forEach(a => (a.loot || []).forEach(x => put(x[0], '作戰區域：' + a.name)));
+    for (const k in E) { const e = E[k]; if (e.sh) continue; (e.loot || []).forEach(x => put(x[0], '敵人：' + e.name)); if (e.bone) put(e.bone, '擊敗敵人'); }
+    DUNGEONS.forEach(d => (d.reward || []).forEach(x => put(x[0], '地城：' + d.name)));
+    (R.SH_RUNS || []).forEach(d => (d.reward || []).forEach(x => put(x[0], '據點：' + d.name)));
+    (FARM || []).forEach(f => f.prod && put(f.prod[0], '種植：' + f.name));
+    (BUY || []).forEach(b => put(b.id, '商店購買'));
+    (TOWN_TRADE || []).forEach(t => put(t[2], '城鎮交易'));
+    (TOWN_TASKS || []).forEach(t => ((t.reward || {}).items || []).forEach(x => put(x[0], '城鎮任務：' + t.txt)));
+    ((R.RAID || {}).shop || []).forEach(u => u.item && put(u.item, '突襲演習商店'));
+    const chest = [...Object.values(R.LINES).map(l => l[1]), ...Object.values(R.LINES).map(l => l[2]), '30073', '30083', '30093', '30103'];
+    chest.forEach(x => put(x, '打開寶箱類物品'));
+    FARM.forEach(f => put(f.seed, '打開進貨通行證'));
+    (R.CAPES || []).forEach(c => put(c.id, c.skill === 'all' ? '商店購買（全技能 99 級）' : c.skill === 'comp' ? '商店購買（完成度 100%）' : '商店購買（' + SK[c.skill].name + ' 99 級）'));
+    (R.GLOVES || []).forEach(g => put(g[0], '商店購買'));
+    for (const k in SK) put('mtok_' + k, SK[k].name + '（依精通進度隨機獲得）');
+    put('bounty', '完成懸賞任務'); put('golddust', SK.tarot.name + '（2% 機率）'); put('burnt', SK.cooking.name + '（失敗）'); put('compost', '苗圃：以 10 爐渣製作');
+  }
+  function GATHER_EXTRA() {
+    const r = [];
+    (R.GEMS || []).forEach(g => r.push([g[0], '源石採掘（額外掉落）']));
+    (R.FISH_SPECIAL || []).forEach(g => r.push([g[0], SK.hunting.name + '（特殊漁獲）']));
+    (R.FISH_JUNK || []).forEach(g => r.push([g, SK.hunting.name + '（雜物）']));
+    r.push(['nest', SK.salvage.name + '（稀有）']);
+    return r;
+  }
+  function sourcesOf(id) { if (!SRC) buildSources(); return SRC[id] || []; }
   function tipHtml(id) {
     const it = I[id]; if (!it) return '';
     const eff = [];
@@ -821,7 +857,7 @@
     if (it.gear) eff.push(`<div>${gearLine(id)}</div>`);
     if (it.potion && it.txt) eff.push(`<div class="acc">${it.txt}</div>`);
     if (it.fam) eff.push(`<div>${famDesc(FAM[id])}</div>`);
-    return `<b class="r${it.r}">${esc(it.name)}</b><div class="dim">${CATS[it.cat] || ''}${it.sell ? '・單價 ' + fmt(it.sell) : ''}</div>${eff.join('')}<div class="tip-n">倉庫：${fmt(G.have(id))}</div>`;
+    return `<b class="r${it.r}">${esc(it.name)}</b><div class="dim">${CATS[it.cat] || ''}${it.sell ? '・單價 ' + fmt(it.sell) : ''}</div>${eff.join('')}${(() => { const src = sourcesOf(id); return src.length ? `<div class="tip-src">來源：${src.slice(0, 5).map(esc).join('、')}${src.length > 5 ? `　等 ${src.length} 處` : ''}</div>` : ''; })()}<div class="tip-n">倉庫：${fmt(G.have(id))}</div>`;
   }
   const tipEl = document.createElement('div'); tipEl.id = 'itip'; tipEl.hidden = true; document.body.appendChild(tipEl);
   let tipFor = null;

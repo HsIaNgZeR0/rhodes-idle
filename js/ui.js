@@ -237,7 +237,7 @@
       const s = S.summon.slots[i];
       if (!s) return `<div class="it"><span class="ic empty"></span><div class="info"><b>欄位 ${i + 1}：空</b><div class="d">從倉庫選擇召喚協議裝備。</div></div><button class="btn sm pri" data-act="famSlot" data-slot="${i}">裝備</button></div>`;
       const f = FAM[s.id];
-      return `<div class="it"><img src="${f.icon}" alt=""><div class="info"><b>${f.name}</b> <span class="small">剩 <b class="acc">${fmt(s.n)}</b> 次</span><div class="d">${famDesc(f)}</div></div><div class="row"><button class="btn sm" data-act="famSlot" data-slot="${i}">更換</button><button class="btn sm" data-act="famUn" data-slot="${i}">卸下</button></div></div>`;
+      return `<div class="it">${ic(s.id)}<div class="info"><b>${f.name}</b> <span class="small">剩 <b class="acc">${fmt(s.n)}</b> 次</span><div class="d">${famDesc(f)}</div></div><div class="row"><button class="btn sm" data-act="famSlot" data-slot="${i}">更換</button><button class="btn sm" data-act="famUn" data-slot="${i}">卸下</button></div></div>`;
     };
     return `<div class="card"><b>召喚欄位</b><div class="shop" style="margin-top:8px">${slot(0)}${slot(1)}</div>
       <details style="margin-top:8px"><summary class="small">協同效果（同時裝備兩個指定召喚物）</summary><div class="small">${SYNERGY.map(sy => `<div class="${act.includes(sy.name) ? 'ok' : 'dim'}">${act.includes(sy.name) ? '▶ ' : ''}${sy.name}：${FAM[sy.a].name} ＋ ${FAM[sy.b].name} → ${modText(sy.mods)}</div>`).join('')}</div></details></div>`;
@@ -481,7 +481,7 @@
         <div class="sec-h">突襲裝備</div><div class="equip">${Object.keys(GEAR_SLOTS).filter(s => !['cape', 'gloves', 'quiver', 'consumable'].includes(s)).map(s => `<div class="eslot">${r.eq[s] ? ic(r.eq[s]) : '<span class="ic empty"></span>'}<span class="small">${GEAR_SLOTS[s]}</span><span class="small dim">${r.eq[s] ? I[r.eq[s]].name : s === 'weapon' ? '制式短刀' : '空'}</span></div>`).join('')}</div>
         ${r.mods.length ? `<div class="small dim">修正：${r.mods.map(([k, v]) => (R.RAID.pos.concat(R.RAID.neg).find(x => x[0] === k && x[1] === v) || [, , k])[2]).join('、')}</div>` : ''}`;
     }
-    html += `<div class="sec-h">演習商店 <small>只影響突襲演習</small></div><div class="shop">${R.RAID.shop.map(u => { const n = up[u.id] || 0, c = u.price(n); return `<div class="it"><img src="${u.pet ? 'assets/avatar/' + u.pet + '.png' : u.item ? I[u.item].icon : R.RAID.coinIcon}" alt=""><div class="info"><b>${u.name}</b> ${u.item ? '' : `<span class="small dim">${n}/${u.max}</span>`}<div class="d">${u.desc}</div></div>${n >= u.max ? '<span class="ok small">已購買</span>' : `<button class="btn sm" data-act="raidBuy" data-id="${u.id}" ${(S.raidCoins || 0) < c ? 'disabled' : ''}>${fmt(c)}</button>`}</div>`; }).join('')}</div>`;
+    html += `<div class="sec-h">演習商店 <small>只影響突襲演習</small></div><div class="shop">${R.RAID.shop.map(u => { const n = up[u.id] || 0, c = u.price(n); return `<div class="it">${u.item ? ic(u.item) : `<img src="${u.pet ? 'assets/avatar/' + u.pet + '.png' : R.RAID.coinIcon}" alt="">`}<div class="info"><b>${u.name}</b> ${u.item ? '' : `<span class="small dim">${n}/${u.max}</span>`}<div class="d">${u.desc}</div></div>${n >= u.max ? '<span class="ok small">已購買</span>' : `<button class="btn sm" data-act="raidBuy" data-id="${u.id}" ${(S.raidCoins || 0) < c ? 'disabled' : ''}>${fmt(c)}</button>`}</div>`; }).join('')}</div>`;
     return html;
   }
 
@@ -838,7 +838,10 @@
     (R.CAPES || []).forEach(c => put(c.id, c.skill === 'all' ? '商店購買（全技能 99 級）' : c.skill === 'comp' ? '商店購買（完成度 100%）' : '商店購買（' + SK[c.skill].name + ' 99 級）'));
     (R.GLOVES || []).forEach(g => put(g[0], '商店購買'));
     for (const k in SK) put('mtok_' + k, SK[k].name + '（依精通進度隨機獲得）');
-    put('bounty', '完成懸賞任務'); put('golddust', SK.tarot.name + '（2% 機率）'); put('burnt', SK.cooking.name + '（失敗）'); put('compost', '苗圃：以 10 爐渣製作');
+    (R.ALT_MAGIC || []).forEach(sp => { if (sp.kind === 'learn') put('3141', '轉化術式：' + sp.name); if (sp.kind === 'bone') put('bone1', '轉化術式：' + sp.name); });
+    AREAS.forEach(a => a.rec && put(a.rec[0], '作戰區域：' + a.name + '（稀有）'));
+    put('7003', '地城首次通關');
+    (BOUNTY_SHOP || []).forEach(b => b.item && put(b.id, '懸賞商店'));    put('bounty', '完成懸賞任務'); put('golddust', SK.tarot.name + '（2% 機率）'); put('burnt', SK.cooking.name + '（失敗）'); put('compost', '苗圃：以 10 爐渣製作');
   }
   function GATHER_EXTRA() {
     const r = [];

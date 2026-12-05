@@ -334,3 +334,7 @@ img.bsk.l { width: 40px; height: 40px; }
 @media (max-width: 600px) { .base-grid { grid-template-columns: 1fr; } }
 .ic img.ovl { position: absolute; right: 1px; bottom: 1px; width: 45%; height: 45%; border-radius: 50%; background: #111; }
 .grid-items > .dim, .grid-items > p { grid-column: 1 / -1; }
+
+#itip { position: fixed; z-index: 9999; max-width: 260px; background: #17181c; border: 1px solid #3a3d45; border-radius: 6px; padding: 8px 10px; font-size: 12px; line-height: 1.5; pointer-events: none; box-shadow: 0 4px 14px rgba(0,0,0,.5); }
+#itip b { font-size: 13px; }
+#itip .tip-n { margin-top: 4px; color: #ffcf53; }

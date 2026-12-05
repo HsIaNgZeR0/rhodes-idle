@@ -11,7 +11,7 @@
   const pct = v => (v * 100).toFixed(1).replace(/\.0$/, '') + '%';
   function ic(id, q, size) {
     const it = I[id]; if (!it) return '';
-    return `<span class="ic r${it.r} ${size || ''}${it.cat === 'seed' ? ' seed' : ''}" title="${esc(it.name)}"><img src="${it.icon}" alt="${esc(it.name)}" loading="lazy">${it.mtok || it.capeOf ? `<img class="ovl" src="${SK[it.mtok || it.capeOf].icon}" alt="">` : ''}${it.potion ? `<span class="tier">${['I', 'II', 'III'][it.tier]}</span>` : ''}${q != null ? `<span class="q">${fmt(q)}</span>` : ''}</span>`;
+    return `<span class="ic r${it.r} ${size || ''}${it.cat === 'seed' ? ' seed' : ''}" data-tip="${id}"><img src="${it.icon}" alt="${esc(it.name)}" loading="lazy">${it.mtok || it.capeOf ? `<img class="ovl" src="${SK[it.mtok || it.capeOf].icon}" alt="">` : ''}${it.potion ? `<span class="tier">${['I', 'II', 'III'][it.tier]}</span>` : ''}${q != null ? `<span class="q">${fmt(q)}</span>` : ''}</span>`;
   }
   const stars = r => `<span class="stars r${r}">${'★'.repeat(r)}</span>`;
   const TYPE_NAME = { melee: '近戰', ranged: '遠程', magic: '法術' };
@@ -813,6 +813,37 @@
     if (e.target.id === 'bankSort') { G.S.opts.bankSort = e.target.value; G.save(); render(); }
   });
   document.addEventListener('input', e => { if (e.target.id === 'bankSearch') { tab.bankQ = e.target.value; applyBankFilter(); } });
+  function tipHtml(id) {
+    const it = I[id]; if (!it) return '';
+    const eff = [];
+    if (it.desc) eff.push(`<div class="dim">${it.desc}</div>`);
+    if (it.heal) eff.push(`<div>回復生命 ${it.heal}</div>`);
+    if (it.gear) eff.push(`<div>${gearLine(id)}</div>`);
+    if (it.potion && it.txt) eff.push(`<div class="acc">${it.txt}</div>`);
+    if (it.fam) eff.push(`<div>${famDesc(FAM[id])}</div>`);
+    return `<b class="r${it.r}">${esc(it.name)}</b><div class="dim">${CATS[it.cat] || ''}${it.sell ? '・單價 ' + fmt(it.sell) : ''}</div>${eff.join('')}<div class="tip-n">倉庫：${fmt(G.have(id))}</div>`;
+  }
+  const tipEl = document.createElement('div'); tipEl.id = 'itip'; tipEl.hidden = true; document.body.appendChild(tipEl);
+  let tipFor = null;
+  function showTip(el) {
+    tipFor = el; tipEl.innerHTML = tipHtml(el.dataset.tip); tipEl.hidden = false;
+    const r = el.getBoundingClientRect(), w = tipEl.offsetWidth, h = tipEl.offsetHeight;
+    let x = Math.min(window.innerWidth - w - 6, Math.max(6, r.left + r.width / 2 - w / 2)), y = r.top - h - 6;
+    if (y < 6) y = r.bottom + 6;
+    tipEl.style.left = x + 'px'; tipEl.style.top = y + 'px';
+  }
+  function hideTip() { tipFor = null; tipEl.hidden = true; }
+  document.addEventListener('mouseover', e => {
+    if (!matchMedia('(hover: hover)').matches) return;
+    const el = e.target.closest('.ic[data-tip]');
+    if (el && el !== tipFor) showTip(el); else if (!el && tipFor) hideTip();
+  });
+  document.addEventListener('scroll', hideTip, true);
+  document.addEventListener('click', e => {
+    const el = e.target.closest('.ic[data-tip]');
+    if (el && !e.target.closest('[data-act]')) { if (tipFor === el && !matchMedia('(hover: hover)').matches) hideTip(); else showTip(el); return; }
+    if (tipFor) hideTip();
+  }, true);
   document.addEventListener('click', e => {
     const b = e.target.closest('[data-act]'); if (!b || b.disabled) return;
     const d = b.dataset, S = G.S;

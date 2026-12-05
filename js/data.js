@@ -548,11 +548,11 @@
   function guessType(n) { return /術|巫|法|吟唱|輕語|飄航|血巫|浮海/.test(n) ? 'magic' : /弩|狙|射|炮|投|噴吐|偵察|雞尾酒/.test(n) ? 'ranged' : 'melee'; }
   function enemy(id, name, lv, opt) {
     opt = opt || {};
-    const m = opt.boss ? 4 : opt.elite ? 1.6 : 1;
+    const m = opt.boss ? 4 + lv / 12 : opt.elite ? 1.6 : 1; // 首領生命隨等級提高（梅沃爾高階首領需打 1～5 分鐘）
     E[id] = Object.assign({
       id, name, lv, icon: P('enemy/' + id), type: opt.type || guessType(name),
       hp: Math.round((20 + lv * 12) * m),
-      maxHit: Math.round((2 + lv * 2.1) * (opt.boss ? 1.3 : opt.elite ? 1.15 : 1)),
+      maxHit: Math.round((2 + lv * 2.1) * (opt.boss ? 1.3 + lv / 100 : opt.elite ? 1.15 : 1)),
       acc: Math.round((lv + 8) * (64 + lv * 1.25)),
       eva: Math.round((lv + 8) * (64 + lv * 1.2) * (opt.elite ? 1.1 : 1)),
       interval: opt.boss ? 2.8 : 2.6, bone: opt.boss ? 'bone3' : lv >= 40 ? 'bone2' : 'bone1',

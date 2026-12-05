@@ -402,7 +402,7 @@
     html += `<div class="sec-h">召喚物 <small>每次攻擊消耗 1 次協議</small></div>` + famPanel();
     // 戰利品
     html += `<div class="sec-h">戰利品 <small>${S.loot.length}/50 ${G.upg('autoLoot') ? '・已啟用自動拾取' : ''}</small></div>
-      <div class="card"><div class="grid-items loot">${S.loot.length ? S.loot.map(([id, n]) => `<div class="slot">${ic(id, n)}</div>`).join('') : '<span class="dim small">尚無戰利品。陣亡時未拾取的戰利品會遺失。</span>'}</div>
+      <div class="card"><div class="grid-items loot">${S.loot.length ? S.loot.map(([id, n]) => `<div class="slot">${ic(id, n)}</div>`).join('') : '<span class="dim small" style="grid-column:1/-1">尚無戰利品。陣亡時未拾取的戰利品會遺失。</span>'}</div>
       ${S.loot.length ? '<button class="btn pri sm" data-act="lootAll" style="margin-top:8px">全部拾取</button>' : ''}</div>`;
     if (t) html += `<div class="card small">懸賞任務：${E[t.enemy].name} 剩 <b>${t.left}</b> 隻（${SLAYER_TIERS[t.tier].name}）<button class="btn sm" data-act="fight" data-id="${t.enemy}">前往</button></div>`;
     // 區域

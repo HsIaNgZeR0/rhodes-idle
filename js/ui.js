@@ -287,7 +287,7 @@
     const donate = TOWN_DONATE.filter(([id]) => G.have(id) > 0);
     html += `<div class="sec-h">物資交流</div><div class="card"><b>捐贈倉庫物資</b> <span class="small dim">把材料轉成城鎮資源</span>
       ${donate.length ? `<div class="shop" style="margin-top:6px">${donate.map(([id, r, rate]) => `<div class="it">${ic(id, G.have(id))}<div class="info"><b>${I[id].name}</b><div class="d">1 個 → ${rate} ${TOWN_RES[r].name}</div></div><div class="row"><button class="btn sm" data-act="donate" data-id="${id}" data-n="10">×10</button><button class="btn sm" data-act="donate" data-id="${id}" data-n="999999">全部</button></div></div>`).join('')}</div>` : `<div class="small dim">倉庫中沒有可捐贈的物資。可捐：${TOWN_DONATE.map(([id]) => I[id].name).join('、')}</div>`}</div>
-      <div class="card"><b>城鎮物資換購</b> <span class="small dim">用城鎮資源換取倉庫物品</span><div class="shop" style="margin-top:6px">${TOWN_TRADE.map(([r, cost, id, tlv], i) => `<div class="it ${lv < tlv ? 'lock' : ''}">${ic(id)}<div class="info"><b>${I[id].name}</b><div class="d">${cost} ${TOWN_RES[r].name} → 1 個${lv < tlv ? `・<span class="bad">需 Lv ${tlv}</span>` : ''}</div></div><div class="row"><button class="btn sm" data-act="townTrade" data-i="${i}" data-n="1" ${lv < tlv ? 'disabled' : ''}>×1</button><button class="btn sm" data-act="townTrade" data-i="${i}" data-n="10" ${lv < tlv ? 'disabled' : ''}>×10</button></div></div>`).join('')}</div></div>`;
+      <div class="card"><b>城鎮物資換購</b> <span class="small dim">用城鎮資源換取倉庫物品</span><div class="shop" style="margin-top:6px">${TOWN_TRADE.map(([r, cost, id, tlv, qty], i) => `<div class="it ${lv < tlv ? 'lock' : ''}">${ic(id)}<div class="info"><b>${I[id].name}</b>${I[id].cons ? `<div class="small dim">${esc(I[id].desc.split('。')[0])}</div>` : ''}<div class="d">${cost} ${TOWN_RES[r].name} → ${qty || 1} 個${lv < tlv ? `・<span class="bad">需 Lv ${tlv}</span>` : ''}</div></div><div class="row"><button class="btn sm" data-act="townTrade" data-i="${i}" data-n="1" ${lv < tlv ? 'disabled' : ''}>×1</button><button class="btn sm" data-act="townTrade" data-i="${i}" data-n="10" ${lv < tlv ? 'disabled' : ''}>×10</button></div></div>`).join('')}</div></div>`;
     const rwText = rw => [rw.orundum ? '合成玉 ' + rw.orundum : '', rw.gold ? '龍門幣 ' + fmt(rw.gold) : '', ...(rw.items || []).map(([id, n]) => I[id].name + ' ×' + n)].filter(Boolean).join('、');
     html += `<div class="sec-h">城鎮任務 <small>${Object.keys(T.tasks).length}/${TOWN_TASKS.length}</small></div><div class="shop">${TOWN_TASKS.map(t => {
       const got = T.tasks[t.id], ok = G.taskDone(t);
@@ -385,7 +385,7 @@
         ${S.pot.combat ? `<div class="row small" style="margin-top:6px"><span class="potchip">${ic(S.pot.combat.id, null, 's')}${I[S.pot.combat.id].txt}・剩 ${S.pot.combat.charges}</span></div>` : ''}
       </div>
       <div class="fighter" id="fE">${e ? `
-        <div class="who"><img src="${e.icon}" alt=""><div style="flex:1"><b>${e.name}</b> ${typeBadge(e.type)}<div class="small dim">Lv ${e.lv}${c.dungeon ? '・地城「' + DUNGEONS.find(d => d.id === c.dungeon).name + '」第 ' + (c.idx + 1) + '/' + DUNGEONS.find(d => d.id === c.dungeon).enemies.length + ' 戰' : ''}</div></div>
+        <div class="who"><img src="${e.icon}" alt=""><div style="flex:1"><b>${e.name}</b> ${typeBadge(e.type)}<div class="small dim">Lv ${e.lv}${c.dungeon ? (G.dgById(c.dungeon).sh ? '・據點「' : '・地城「') + G.dgById(c.dungeon).name + '」第 ' + (c.idx + 1) + '/' + G.dgById(c.dungeon).enemies.length + ' 戰' : ''}</div></div>
           <button class="btn red sm" data-act="stop">撤退</button></div>
         <div class="bar hp e"><i id="eHP"></i><span class="lbl" id="eHPt"></span></div>
         <div class="bar" style="margin-top:4px"><i id="eAtk" class="atkbar e"></i></div>
@@ -397,7 +397,7 @@
     const nSets = G.eqSetCount();
     html += `<div class="sec-h">裝備模組 <small>點欄位更換・<span class="bad">陣亡時有機率隨機遺失一件模組</span>${nSets > 1 ? '' : '・商店可購買額外裝備組'}</small></div>${nSets > 1 ? `<div class="row" style="margin-bottom:6px">${Array.from({ length: nSets }, (_, i) => `<button class="btn sm ${i === S.eqSet ? 'pri' : ''}" data-act="eqset" data-i="${i}">裝備組 ${i + 1}</button>`).join('')}</div>` : ''}<div class="equip">${Object.keys(GEAR_SLOTS).map(s => {
       const id = S.equip[s];
-      return `<button class="eslot" data-act="slot" data-slot="${s}">${id ? ic(id, s === 'quiver' ? S.qn[S.eqSet] || 0 : null) : '<span class="ic empty"></span>'}<span class="small">${GEAR_SLOTS[s]}</span><span class="small dim">${id ? I[id].name : '空'}</span></button>`;
+      return `<button class="eslot" data-act="slot" data-slot="${s}">${id ? ic(id, s === 'quiver' ? S.qn[S.eqSet] || 0 : s === 'consumable' ? S.cn[S.eqSet] || 0 : null) : '<span class="ic empty"></span>'}<span class="small">${GEAR_SLOTS[s]}</span><span class="small dim">${id ? I[id].name : '空'}</span></button>`;
     }).join('')}</div>`;
     html += `<div class="sec-h">召喚物 <small>每次攻擊消耗 1 次協議</small></div>` + famPanel();
     // 戰利品
@@ -406,9 +406,21 @@
       ${S.loot.length ? '<button class="btn pri sm" data-act="lootAll" style="margin-top:8px">全部拾取</button>' : ''}</div>`;
     if (t) html += `<div class="card small">懸賞任務：${E[t.enemy].name} 剩 <b>${t.left}</b> 隻（${SLAYER_TIERS[t.tier].name}）<button class="btn sm" data-act="fight" data-id="${t.enemy}">前往</button></div>`;
     // 區域
-    const cats = ['主線作戰', '芯片與強敵', '懸賞區域', '地城'];
+    const cats = ['主線作戰', '芯片與強敵', '懸賞區域', '地城', '據點'];
     html += tabsHtml('combatArea', cats);
-    if (tab.combatArea === '地城') {
+    if (tab.combatArea === '據點') {
+      const own = S.enh.own, eq = S.enh.eq, ENHS = R.ENH;
+      const enhName = id => { const en = ENHS.find(x => x.id === id); return en ? en.name : ''; };
+      html += `<div class="card small dim">比照梅沃爾「據點」：固定敵人、三種難度。據點敵人造成<b class="bad">純粹傷害</b>（無視傷害減免）。通關標準／強化難度必得一枚該難度的強化元件（重複的換成龍門幣）；進入強化難度需裝備同一據點的三枚標準元件，卓越難度需三枚強化元件。卓越難度有 1% 機率得到卓越元件（可放任一欄），也只有卓越難度會出現夥伴。</div>`;
+      html += `<div class="sec-h">強化元件欄 <small>●／▲／■ 各放入對應欄位，卓越元件◆ 可放任一欄</small></div><div class="row" style="gap:8px;flex-wrap:wrap">${[0, 1, 2].map(k => `<div class="card" style="flex:1;min-width:180px;margin:0"><b>${['左欄 ●', '中欄 ▲', '右欄 ■'][k]}</b><div class="small">${eq[k] ? enhName(eq[k]) + `<div class="dim">${ENHS.find(x => x.id === eq[k]).desc}</div><button class="btn sm" data-act="enhOff" data-i="${k}">卸下</button>` : '<span class="dim">空</span>'}</div></div>`).join('')}</div>`;
+      html += R.STRONGHOLDS.map(s => {
+        const mine = ENHS.filter(x => x.sh === s.id);
+        return `<div class="sec-h">${s.name}<small>夥伴：${S.pets[s.pet] ? s.petName : '？？？'}</small></div><div class="enemies">${R.SH_TIER.map((tt, t) => {
+          const run = G.dgById(s.id + ':' + t), why = G.shLock(s.id, t), n = S.dungeons[run.id] || 0, boss = E[run.enemies[run.enemies.length - 1]];
+          return `<div class="enemy ${why ? 'lock' : ''} ${c && c.dungeon === run.id ? 'on' : ''}"><img src="${s.icon}" alt=""><div class="info"><b>${tt.name}</b><br>${run.enemies.length} 戰・首領 Lv ${boss.lv}（生命 ${fmt(boss.hp)}、最大傷害 ${boss.maxHit}）・通關 ${n} 次<br>${n ? '' : '首次通關：合成玉 ' + run.firstClear + '、尋訪憑證<br>'}${why ? `<span class="bad">${why}</span>` : ''}</div><button class="btn sm" data-act="shStart" data-id="${s.id}" data-i="${t}" ${why ? 'disabled' : ''}>進入</button></div>`;
+        }).join('')}</div><div class="small" style="margin:4px 0 10px">${mine.map(en => `<span class="chip ${own[en.id] ? '' : 'dim'}" style="display:inline-block;margin:2px 6px 2px 0">${own[en.id] ? `<button class="btn sm ${eq.includes(en.id) ? 'pri' : ''}" data-act="enhOn" data-id="${en.id}" title="${esc(en.desc)}">${en.name.replace(s.name + '・', '')}</button> <span class="dim">${en.desc}</span>` : `${en.name.replace(s.name + '・', '')}：？？？`}</span>`).join('<br>')}</div>`;
+      }).join('');
+    } else if (tab.combatArea === '地城') {
       html += `<div class="enemies">${DUNGEONS.map(d => {
         const ok = G.dungeonUnlocked(d), n = S.dungeons[d.id] || 0, pet = PETS.find(p => p.id === d.pet);
         return `<div class="enemy ${ok ? '' : 'lock'} ${c && c.dungeon === d.id ? 'on' : ''}"><img src="${d.icon}" alt=""><div class="info"><b>${d.name}</b>${d.side ? ' <span class="small dim">支線</span>' : ''}${d.enemies.length} 戰・推薦 Lv ${E[d.enemies[d.enemies.length - 1]].lv}・通關 ${n} 次<br>${n ? '' : '首次通關：合成玉 ' + d.firstClear + '、尋訪憑證<br>'}${ok ? '' : `<span class="bad">${d.slayerLv ? '需懸賞 ' + d.slayerLv : '需先通關前一地城'}</span><br>`}夥伴：${S.pets[d.pet] ? pet.name : '？？？'}</div>
@@ -432,7 +444,7 @@
     const list = Object.keys(S.bank).filter(id => I[id].gear && I[id].gear.slot === slot).sort((a, b) => I[b].gear.tier - I[a].gear.tier);
     openModal(`<h2>${GEAR_SLOTS[slot]}</h2>
       ${S.equip[slot] ? `<div class="card">目前：${ic(S.equip[slot])} ${I[S.equip[slot]].name}<div class="small dim">${gearLine(S.equip[slot])}</div><button class="btn sm" data-act="unequip" data-slot="${slot}">卸下</button></div>` : ''}
-      ${list.length ? list.map(id => `<div class="row card">${ic(id, G.have(id))}<div style="flex:1;min-width:0"><b>${I[id].name}</b><div class="small dim">${gearLine(id)}</div></div><button class="btn sm pri" data-act="equip" data-id="${id}">裝備</button></div>`).join('') : '<div class="dim">倉庫中沒有此欄位的裝備。' + ({ cape: '技能斗篷可在商店購買（技能 99 級）。', gloves: '技能手套可在商店購買。', amulet: '可在「模組工坊」的「首飾」製作。', ring: '可在「模組工坊」的「首飾」製作。', quiver: '彈藥可在「彈藥加工」製作；狙擊攻擊每次消耗 1 發。', consumable: '消耗品即將推出。' }[slot] || '可在「模組工坊」打造。') + '</div>'}
+      ${list.length ? list.map(id => `<div class="row card">${ic(id, G.have(id))}<div style="flex:1;min-width:0"><b>${I[id].name}</b><div class="small dim">${gearLine(id)}</div></div><button class="btn sm pri" data-act="equip" data-id="${id}">裝備</button></div>`).join('') : '<div class="dim">倉庫中沒有此欄位的裝備。' + ({ cape: '技能斗篷可在商店購買（技能 99 級）。', gloves: '技能手套可在商店購買。', amulet: '可在「模組工坊」的「首飾」製作。', ring: '可在「模組工坊」的「首飾」製作。', quiver: '彈藥可在「彈藥加工」製作；狙擊攻擊每次消耗 1 發。', consumable: '消耗品可在「城鎮建設」的交易所換取；進行對應動作時每次消耗 1 個。' }[slot] || '可在「模組工坊」打造。') + '</div>'}
       <button class="btn" data-act="close">關閉</button>`);
   }
 
@@ -463,7 +475,7 @@
         <div class="sec-h">突襲裝備</div><div class="equip">${Object.keys(GEAR_SLOTS).filter(s => !['cape', 'gloves', 'quiver', 'consumable'].includes(s)).map(s => `<div class="eslot">${r.eq[s] ? ic(r.eq[s]) : '<span class="ic empty"></span>'}<span class="small">${GEAR_SLOTS[s]}</span><span class="small dim">${r.eq[s] ? I[r.eq[s]].name : s === 'weapon' ? '制式短刀' : '空'}</span></div>`).join('')}</div>
         ${r.mods.length ? `<div class="small dim">修正：${r.mods.map(([k, v]) => (R.RAID.pos.concat(R.RAID.neg).find(x => x[0] === k && x[1] === v) || [, , k])[2]).join('、')}</div>` : ''}`;
     }
-    html += `<div class="sec-h">演習商店 <small>只影響突襲演習</small></div><div class="shop">${R.RAID.shop.map(u => { const n = up[u.id] || 0, c = u.price(n); return `<div class="it"><img src="${u.pet ? 'assets/avatar/' + u.pet + '.png' : R.RAID.coinIcon}" alt=""><div class="info"><b>${u.name}</b> <span class="small dim">${n}/${u.max}</span><div class="d">${u.desc}</div></div>${n >= u.max ? '<span class="ok small">已購買</span>' : `<button class="btn sm" data-act="raidBuy" data-id="${u.id}" ${(S.raidCoins || 0) < c ? 'disabled' : ''}>${fmt(c)}</button>`}</div>`; }).join('')}</div>`;
+    html += `<div class="sec-h">演習商店 <small>只影響突襲演習</small></div><div class="shop">${R.RAID.shop.map(u => { const n = up[u.id] || 0, c = u.price(n); return `<div class="it"><img src="${u.pet ? 'assets/avatar/' + u.pet + '.png' : u.item ? I[u.item].icon : R.RAID.coinIcon}" alt=""><div class="info"><b>${u.name}</b> ${u.item ? '' : `<span class="small dim">${n}/${u.max}</span>`}<div class="d">${u.desc}</div></div>${n >= u.max ? '<span class="ok small">已購買</span>' : `<button class="btn sm" data-act="raidBuy" data-id="${u.id}" ${(S.raidCoins || 0) < c ? 'disabled' : ''}>${fmt(c)}</button>`}</div>`; }).join('')}</div>`;
     return html;
   }
 
@@ -667,7 +679,7 @@
     const total = Object.keys(SK).reduce((s, k) => s + G.skillLv(k), 0);
     return `<h1 class="ph">完成度 <small>${pct(c.total)}</small></h1><div class="card">${row('技能等級', c.sk)}${row('精通', c.mastery)}${row('物品收集', c.items)}${row('敵人擊破', c.mons)}${row('夥伴', c.pets)}${row('幹員', c.ops)}</div>
       <div class="sec-h">技能 <small>總等級 ${total}</small></div><div class="sklist">${Object.keys(SK).map(k => `<div class="skl"><img src="${SK[k].icon}" alt=""><span>${SK[k].name}</span><b>${G.skillLv(k)}</b></div>`).join('')}</div>
-      <div class="sec-h">夥伴 <small>${PETS.filter(p => S.pets[p.id]).length}/${PETS.length}</small></div><div class="squad">${PETS.map(p => `<div class="opc ${S.pets[p.id] ? '' : 'lockpet'}"><img src="${p.icon}" alt=""><span class="nm">${S.pets[p.id] ? p.name : '？？？'}</span><span class="sub">${p.src === 'dungeon' ? '地城' : SK[p.src].name}</span>${S.pets[p.id] ? `<span class="sub acc">${modText(p.mods)}</span>` : ''}</div>`).join('')}</div>
+      <div class="sec-h">夥伴 <small>${PETS.filter(p => S.pets[p.id]).length}/${PETS.length}</small></div><div class="squad">${PETS.map(p => `<div class="opc ${S.pets[p.id] ? '' : 'lockpet'}"><img src="${p.icon}" alt=""><span class="nm">${S.pets[p.id] ? p.name : '？？？'}</span><span class="sub">${({ dungeon: '地城', raid: '突襲演習', stronghold: '據點' })[p.src] || (SK[p.src] ? SK[p.src].name : p.src)}</span>${S.pets[p.id] ? `<span class="sub acc">${modText(p.mods)}</span>` : ''}</div>`).join('')}</div>
       <div class="sec-h">統計</div><div class="card kv">${[['總動作次數', S.stats.actions], ['擊破敵人', S.stats.kills], ['陣亡次數', S.stats.deaths], ['地城通關', S.stats.dungeons], ['情報成功', S.stats.steals], ['被識破', S.stats.stuns], ['收成次數', S.stats.harvests], ['累計龍門幣', S.stats.goldEarned], ['尋訪次數', S.stats.pulls]].map(([a, b]) => `<span>${a}</span><span>${fmt(b)}</span>`).join('')}</div>
       <div class="sec-h">物品圖鑑 <small>${Object.keys(S.found).length}/${Object.keys(I).length}</small></div><div class="grid-items">${Object.keys(I).map(id => `<div class="slot ${S.found[id] ? '' : 'unfound'}">${ic(id)}</div>`).join('')}</div>`;
   }
@@ -822,6 +834,9 @@
       case 'aura': G.setAura(d.id); break;
       case 'alt': G.startAlt(d.id); break;
       case 'raidStart': G.startRaid(+d.i); break;
+      case 'shStart': G.startStronghold(d.id, +d.i); break;
+      case 'enhOn': G.setEnh(d.id); break;
+      case 'enhOff': G.setEnh(null, +d.i); break;
       case 'raidPick': G.raidChoose(+d.i); break;
       case 'raidPause': G.raidPause(); break;
       case 'raidQuit': if (confirm('確定撤退？將依目前完成的波數結算演習信用。')) G.endRaid('撤退'); break;

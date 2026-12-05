@@ -256,6 +256,20 @@
     ['gl_gem', '礦石分揀手套', 'uniequip_002_rope', 'mining', 500000, '每次採掘必定額外獲得一個隨機礦石結晶', { gemAll: 1 }],
   ];
   GLOVES.forEach(([id, n, ic, sk, price, txt, m]) => item(id, n, 'equip/' + ic, 5, 0, 'gear', { glove: sk, gear: { slot: 'gloves', tier: 5, req: 1, skill: sk, mods: m }, desc: txt + '（需有剩餘次數；進行「{SK}」時每次消耗 1 次）。商店每次購買 +500 次。' }));
+  // 消耗品（梅沃爾 Consumables：主要由城鎮交易所取得；裝備後每進行一次對應動作消耗 1 個，效果不隨數量疊加）
+  const GATHER_SK = ['salvage', 'mining', 'hunting', 'intel', 'farming'], PROD_SK = ['cooking', 'workshop', 'crafting', 'fletching', 'refining', 'pharmacy', 'power', 'factory', 'summon'];
+  const CONSUMABLES = [
+    ['cs_gath', '技巧概要・採集篇', 'MTL_SKILL1', 2, GATHER_SK, '採集類技能（廢墟回收、源石採掘、釣魚、情報蒐集、苗圃種植）經驗 +5%', Object.fromEntries(GATHER_SK.map(k => ['xp:' + k, 5])), ['build', 60, 100, 5]],
+    ['cs_prod', '技巧概要・製造篇', 'MTL_SKILL3', 3, PROD_SK, '製造類技能經驗 +5%', Object.fromEntries(PROD_SK.map(k => ['xp:' + k, 5])), ['stone', 60, 100, 10]],
+    ['cs_cook', '秘製食譜', 'act36side_token_recipe', 2, ['cooking'], '宿舍炊事成功率 +10%、雙倍機率 +5%', { cookSucc: 10, 'dbl:cooking': 5 }, ['food', 50, 100, 8]],
+    ['cs_flint', '燧石', 'act3mainss_token_flint', 2, ['power'], '發電站經驗 +10%', { 'xp:power': 10 }, ['build', 40, 100, 12]],
+    ['cs_fur', '毛皮漁具套', 'act27side_token_fur', 3, ['hunting'], '釣魚雙倍機率 +5%', { 'dbl:hunting': 5 }, ['food', 60, 100, 15]],
+    ['cs_petal', '乾燥花香包', 'act18mini_token_petals', 3, ['pharmacy'], '醫療部藥劑材料保留 +5%', { 'pres:pharmacy': 5 }, ['med', 40, 100, 20]],
+    ['cs_sugar', '方糖', 'act33side_token_sugar', 3, ['combat'], '作戰：生命回復 +30%（每擊破 1 名敵人消耗 1 個）', { regen: 30 }, ['food', 80, 50, 25]],
+    ['cs_mod', '模組強化包', 'itempack_mod_4', 4, ['combat'], '作戰：最大傷害 +3%、命中 +3%（每擊破 1 名敵人消耗 1 個）', { maxhit: 3, acc: 3 }, ['metal', 90, 50, 35]],
+    ['cs_mod2', '精良模組強化包', 'itempack_mod_6', 5, ['combat'], '作戰：最大傷害 +6%、命中 +6%、傷害減免 +2%（每擊破 1 名敵人消耗 1 個）', { maxhit: 6, acc: 6, dr: 2 }, ['metal', 200, 50, 60]],
+  ];
+  CONSUMABLES.forEach(([id, n, ic, r, sk, txt, m, tr]) => item(id, n, ic, r, 2, 'gear', { cons: sk, gear: { slot: 'consumable', tier: r, req: tr[3], skill: 'town', mods: m }, desc: txt + '。裝備在「消耗品」欄，整組放入，進行對應動作時每次消耗 1 個。城鎮交易所取得。' }));
   // 掛墜／飾品（梅沃爾由工藝製作首飾；本作在模組工坊製作）
   const JEWELRY = [
     ['jw_a1', '魔方掛墜', 'uniequip_002_kafka', 'amulet', 15, { acc: 15, str: 5, rstr: 5 }, [['30052', 4], ['30012', 4]], 2000],
@@ -429,6 +443,7 @@
   item('nu_coin', '賞金獵人金幣', '1stact', 6, 0, 'misc', { use: 'purse', goldR: [8000, 25000], desc: '賞金獵人迷信的幸運金幣。在倉庫中使用：換成 8,000～25,000 龍門幣。重犯的專屬掉落。' });
   // 區域專屬掉落（梅沃爾：每件 1/500，精通池 95% 時 ×3）
   item('au_medal', '終極企鵝勳章', 'act5d0_point_medal', 5, 4000, 'loot', { desc: '由大帝本人頒發的純金勳章。龍門外環的區域專屬掉落。' });
+  item('raid_crate', '演習補給箱', 'randomMaterial_1', 4, 0, 'misc', { use: 'openChest', desc: '可在倉庫中打開，獲得隨機材料。突襲演習商店購買。' });
   item('au_crate', '羅德島補給箱', 'itempack_main_1', 4, 0, 'misc', { use: 'openChest', desc: '可在倉庫中打開，獲得隨機材料。敘拉古街區的區域專屬掉落。' });
   item('au_model', '騎士領紀念模型', 'act13side_token_model', 5, 8000, 'loot', { desc: '騎士之國的縮影。卡西米爾荒野的區域專屬掉落。' });
   item('au_purse', '「神秘動物的口袋」', 'randomMaterial_message4', 5, 0, 'misc', { use: 'purse', goldR: [5000, 20000], desc: '毛茸茸的背包口袋。在倉庫中使用：換成 5,000～20,000 龍門幣。暗巷黑市的區域專屬掉落。' });
@@ -652,6 +667,38 @@
     ['char_423_blemsh', '瑕光', 'dungeon', { 'dr': 2 }], ['char_4080_lin', '林', 'dungeon', { 'gold': 5 }],
   ].map(([id, name, src, mods]) => ({ id, name, src, mods, icon: P('avatar/' + id) }));
 
+  // ═════ 據點（梅沃爾 Strongholds）═════
+  // 固定敵人、三種難度（標準／強化／卓越）；據點敵人造成「純粹傷害」（無視傷害減免）
+  // 通關標準／強化必得一枚對應難度的強化元件；進入更高難度需裝備前一難度的三枚元件；夥伴只會在卓越難度出現
+  const SH_TIER = [{ name: '標準', hp: 1, mh: 0.85, acc: 1, lt: 3 }, { name: '強化', hp: 1.6, mh: 1.15, acc: 1.15, lt: 4 }, { name: '卓越', hp: 2.5, mh: 1.5, acc: 1.3, lt: 4 }];
+  const SHAPES = ['●', '▲', '■'];
+  const STRONGHOLDS = [
+    { id: 's1', name: '整合運動據點', lv: [40, 60, 80], enemies: ['enemy_1035_haxe', 'enemy_1029_shdsbr', 'enemy_1037_lunsbr', 'enemy_1039_breakr', 'enemy_1500_skulsr'], pet: 'char_112_siege', petName: '推進之王',
+      enh: [[{ gold: 3 }, '作戰龍門幣 +3%'], [{ maxhit: 3 }, '最大傷害 +3%'], [{ xpAll: 2 }, '非作戰技能經驗 +2%']], sup: [{ gold: 6, maxhit: 6, xpAll: 4, acc: 5 }, '作戰龍門幣 +6%、最大傷害 +6%、非作戰技能經驗 +4%、命中 +5%'] },
+    { id: 's2', name: '源石技藝研究所', lv: [55, 75, 95], enemies: ['enemy_1038_lunmag', 'enemy_1022_dmage', 'enemy_1068_snmage', 'enemy_1110_uamord', 'enemy_1505_frstar'], pet: 'char_134_ifrit', petName: '伊芙利特',
+      enh: [[{ runePres: 2 }, '術式結晶保留 +2%'], [{ maxhit: 3 }, '最大傷害 +3%'], [{ 'dbl:all': 1 }, '所有技能雙倍機率 +1%']], sup: [{ runePres: 4, maxhit: 6, 'dbl:all': 2, eva: 5 }, '術式結晶保留 +4%、最大傷害 +6%、雙倍機率 +2%、閃避 +5%'] },
+    { id: 's3', name: '龍門狙擊陣地', lv: [65, 85, 105], enemies: ['enemy_1024_mortar_2', 'enemy_1109_uabone', 'enemy_1013_airdrp_2', 'enemy_1149_dsbow', 'enemy_1504_cqbw'], pet: 'char_010_chen', petName: '陳',
+      enh: [[{ acc: 3 }, '命中 +3%'], [{ masteryXP: 2 }, '精通經驗 +2%'], [{ dgDmg: 3 }, '對地城／據點敵人傷害 +3%']], sup: [{ acc: 6, masteryXP: 4, dgDmg: 6, ammoPres: 5 }, '命中 +6%、精通經驗 +4%、對地城／據點敵人傷害 +6%、彈藥保留 +5%'] },
+    { id: 's4', name: '烏薩斯前線', lv: [75, 95, 115], enemies: ['enemy_1107_uoffcr', 'enemy_1108_uterer', 'enemy_1111_ucommd', 'enemy_1113_empace', 'enemy_1506_patrt'], pet: 'char_115_headbr', petName: '凜冬',
+      enh: [[{ eva: 3 }, '閃避 +3%'], [{ dr: 1 }, '傷害減免 +1%'], [{ hp: 2 }, '最大生命 +2%']], sup: [{ eva: 6, dr: 2, hp: 4, regen: 20 }, '閃避 +6%、傷害減免 +2%、最大生命 +4%、生命回復 +20%'] },
+  ];
+  const ENH = [], SH_RUNS = [];
+  STRONGHOLDS.forEach(s => {
+    s.icon = P('enemy/' + s.enemies[s.enemies.length - 1]);
+    [0, 1].forEach(t => s.enh.forEach(([m, txt], k) => ENH.push({ id: s.id + '_' + t + '_' + k, sh: s.id, tier: t, slot: k, name: s.name + '・' + SH_TIER[t].name + SHAPES[k], mods: Object.fromEntries(Object.entries(m).map(([a, v]) => [a, v * (t + 1)])), desc: txt.replace(/\d+/, d => d * (t + 1)) })));
+    ENH.push({ id: s.id + '_sup', sh: s.id, tier: 2, slot: -1, name: s.name + '・卓越◆', mods: s.sup[0], desc: s.sup[1] });
+    SH_TIER.forEach((tt, t) => {
+      const ids = s.enemies.map((bid, i) => {
+        const b = E[bid], boss = i === s.enemies.length - 1, id = bid + '@' + s.id + t;
+        enemy(id, b.name, s.lv[t] + (boss ? 5 : i * 2), { boss, type: b.type, icon: b.icon, sh: s.id, pure: true });
+        const e = E[id]; e.hp = Math.round(e.hp * tt.hp); e.maxHit = Math.round(e.maxHit * tt.mh); e.acc = Math.round(e.acc * tt.acc); e.eva = Math.round(e.eva * tt.acc);
+        return id;
+      });
+      SH_RUNS.push({ id: s.id + ':' + t, sh: s.id, tier: t, name: s.name + '（' + tt.name + '）', icon: s.icon, enemies: ids, reward: t < 2 ? L(T(tt.lt), 10, 1 + t, 3 + t * 2) : [...L(T(4), 10, 3, 6), ['30115', 3, 1, 2], ['30125', 3, 1, 2], ['30135', 3, 1, 2], ['4002', 1, 1, 1]], firstClear: [400, 800, 1500][t] });
+    });
+  });
+  STRONGHOLDS.forEach(s => PETS.push({ id: s.pet, name: s.petName, src: 'stronghold', mods: { maxhit: 2, dr: 1 }, icon: P('avatar/' + s.pet) }));
+
   // ═════ 突襲演習（梅沃爾 Golbin Raid）═════
   const RAID = {
     coinIcon: P('item/SOCIAL_PT'), foodIcon: P('item/act12d6_token_pancake'), icon: P('skill/skcom_atk_up'),
@@ -662,6 +709,7 @@
     enemies: ['enemy_1002_nsabr', 'enemy_1003_ncbow', 'enemy_1011_wizard', 'enemy_1006_shield', 'enemy_1027_mob', 'enemy_1014_rogue', 'enemy_1029_shdsbr', 'enemy_1013_airdrp', 'enemy_1035_haxe', 'enemy_1039_breakr'],
     shop: [
       { id: 'rFood', name: '口糧加成', desc: '開始時蜜餅 +5（每級）', price: n => 1500, max: 20 },
+      { id: 'rCrate', name: '演習補給箱', desc: '可在倉庫打開，獲得隨機材料（比照原作 Golbin Crate，可重複購買）', price: n => 1000, max: Infinity, item: 'raid_crate' },
       { id: 'rSpawn', name: '快速集結', desc: '敵人出現間隔 −0.1 秒（每級）', price: n => 20000 + 20000 * n, max: 5 },
       { id: 'rPet1', name: '夥伴：銀灰', desc: '突襲開始時直接持有第 3 階近衛模組（比照原作 Jerry the Giraffe）', price: n => 100000, max: 1, pet: 'char_172_svrash' },
       { id: 'rPet2', name: '夥伴：斯卡蒂', desc: '突襲開始時蜜餅 ×10（比照原作 Preston the Platypus 的起始物資加成）', price: n => 100000, max: 1, pet: 'char_263_skadi' },
@@ -786,6 +834,7 @@
     ['fuel1', 'build', 2], ['30061', 'build', 3], ['3112', 'build', 5], ['30011', 'stone', 2], ['30012', 'stone', 8], ['30041', 'metal', 2], ['30042', 'metal', 8], ['herb1', 'med', 3], ['herb2', 'med', 6]];
   // 城鎮資源 → 倉庫物資 [資源, 數量, 物品, 城鎮等級]
   const TOWN_TRADE = [['food', 25, 'food1', 1], ['build', 40, '3112', 5], ['stone', 30, '30012', 10], ['metal', 30, '30042', 15], ['med', 25, 'herb3', 25], ['metal', 120, '3003', 30], ['food', 150, 'food6', 40]];
+  CONSUMABLES.forEach(c => { const [r, cost, qty, lv] = c[7]; TOWN_TRADE.push([r, cost, c[0], lv, qty]); });
   const TOWN_TASKS = [
     { id: 't1', kind: 'pop', n: 10, txt: '人口達到 10', reward: { gold: 2000, items: [['7001', 1]] } },
     { id: 't2', kind: 'b', key: 'farm', n: 3, txt: '擁有 3 座便攜式種植槽', reward: { orundum: 50 } },
@@ -812,5 +861,5 @@
   BOUNTY_SHOP.push({ id: 'autoFight', name: '自動懸賞作戰', desc: '自動接取的新懸賞會直接切換為作戰目標（地城中不會切換；可在懸賞頁關閉）', icon: P('item/1stact'), price: 3000, once: true });
   window.RI = { I, SK, A, E, AREAS, CLS, CLASS_PASSIVE, ELITE_GOLD, SHOP, BUY, CATS, LINES, NONCOMBAT, GATHER, ARTISAN_PRES, GEMS, HUNT_AREAS, FISH_SPECIAL, FISH_JUNK,
     FARM, PLOTS, INTEL_AREAS, CAPES, GLOVES, POT, POTIONS, GEAR_SLOTS, OBSTACLES, SPELLS, CURSES, AURAS, ALT_MAGIC, RAID, TACTICS, DUNGEONS, PETS, BOUNTY_SHOP, SLAYER_TIERS, TAROT_UNIQUE,
-    FAM, SYNERGY, TOWN_RES, TOWN_B, TOWN_DONATE, TOWN_TRADE, TOWN_TASKS };
+    FAM, SYNERGY, TOWN_RES, TOWN_B, TOWN_DONATE, TOWN_TRADE, TOWN_TASKS, CONSUMABLES, STRONGHOLDS, SH_TIER, ENH, SH_RUNS };
 })();

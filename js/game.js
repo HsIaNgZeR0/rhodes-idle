@@ -36,7 +36,7 @@
       loot: [], dungeons: {}, kills: {}, found: {}, pity: 0,
       stats: { actions: 0, kills: 0, deaths: 0, goldEarned: 0, pulls: 0, dungeons: 0, steals: 0, stuns: 0, harvests: 0 },
       opts: { notifyDrops: true }, milestones: {}, petMap12: 1, ammoGift: 1,
-      bankLock: {}, bankTab: {}, gloves: {}, curse: null, aura: null, qn: [0, 0, 0], altSel: {}, raid: null, raidCoins: 0, raidUp: {}, raidBest: 0, eqSet: 0, eqSets: [null, {}, {}], base: { rooms: {}, mood: {} },
+      bankLock: {}, bankTab: {}, gloves: {}, curse: null, aura: null, qn: [0, 0, 0], cn: [0, 0, 0], enh: { own: {}, eq: [null, null, null] }, altSel: {}, raid: null, raidCoins: 0, raidUp: {}, raidBest: 0, eqSet: 0, eqSets: [null, {}, {}], base: { rooms: {}, mood: {} },
       summon: { slots: [null, null] }, fishUnlock: {},
       town: { last: Date.now(), pop: 6, res: { food: 150, build: 120, stone: 80, metal: 0, med: 0 }, b: { dorm: 1, farm: 1 }, tax: 10, tasks: {}, ticks: 0 },
     };
@@ -80,9 +80,12 @@
     for (const slot in S.equip) {
       const it = I[S.equip[slot]]; if (!it || !it.gear) continue;
       if (it.glove && !(S.gloves[it.id] > 0)) continue;
+      if (it.cons && !(S.cn[S.eqSet] > 0)) continue;
       if (it.capeMax) R.CAPES.forEach(c => { if (I[c.id].capeOf) addMods(m, I[c.id].gear.mods); });
       if (it.gear.mods) addMods(m, it.gear.mods);
     }
+    // 據點強化元件
+    (S.enh.eq || []).forEach(id => { const en = id && R.ENH.find(x => x.id === id); if (en) addMods(m, en.mods); });
     // 基建派駐
     const bb = baseBonus(); for (const k in bb) m[k] = (m[k] || 0) + bb[k];
     return (modCache = m);
@@ -312,7 +315,7 @@
       if (a.unique && Math.random() < uniqueChance(a) && produce(a.unique, 1)) notify('op', '取得專屬掉落：' + I[a.unique].name, I[a.unique].icon);
       const ar = R.INTEL_AREAS.find(x => x.id === a.area);
       if (ar) for (const u of ar.uniques) if (Math.random() < areaUniqueChance() && produce(u, 1)) notify('op', '取得區域專屬掉落：' + I[u].name, I[u].icon);
-      addXP(sk, a.xp * (poolCP('intel', 0) ? 1.03 : 1)); addMastery(sk, a.id, ivSec); rollToken(sk); chargePot('intel'); useGlove(sk); useSummonFor('intel'); rollPet(sk, ivSec * skillLv(sk) / 25e6);
+      addXP(sk, a.xp * (poolCP('intel', 0) ? 1.03 : 1)); addMastery(sk, a.id, ivSec); rollToken(sk); chargePot('intel'); useGlove(sk); useCons(sk); useSummonFor('intel'); rollPet(sk, ivSec * skillLv(sk) / 25e6);
       S.stats.actions++;
       return 'ok';
     }
@@ -363,7 +366,7 @@
     addMastery(sk, a.id, SK[sk].type === 'artisan' ? a.time : ivSec); // 梅沃爾：加工類以基礎時間計
     rollToken(sk);
     chargePot(sk);
-    useGlove(sk);
+    useGlove(sk); useCons(sk);
     useSummonFor(sk);
     rollPet(sk, ivSec * skillLv(sk) / 25e6);
     S.stats.actions++;
@@ -529,7 +532,7 @@
     n = Math.max(1, Math.round(n * yieldP));
     if (!add(c.prod[0], n)) { S.farm.plots[type][idx] = p; notify('warn', '倉庫已滿'); return null; }
     chargePot('farming');
-    addXP('farming', c.xp * n * 0.6); S.stats.harvests++;
+    addXP('farming', c.xp * n * 0.6); useCons('farming'); S.stats.harvests++;
     addMastery('farming', c.id, c.time / 1000 * n / (c.type === 'tree' ? 10 : 3)); rollToken('farming');
     // 梅沃爾：精通 16 級起，收成作物與藥草時有機會取回種苗
     if (c.type !== 'tree' && fml >= 16) { const back = rnd(0, Math.floor(fml / 15)); if (back) add(c.seed, back); }
@@ -694,10 +697,10 @@
     if (g.skill === 'all') { if (g.req && Object.keys(SK).some(k => skillLv(k) < 99)) { notify('warn', '需要所有技能 99 級'); return; } }
     else if (skillLv(g.skill) < g.req) { notify('warn', '需要' + SK[g.skill].name + ' ' + g.req + ' 級'); return; }
     const old = S.equip[g.slot];
-    if (g.slot === 'quiver') { // 彈藥整組放入彈藥欄
-      const n = have(id), qi = S.eqSet;
-      if (old && old !== id && !add(old, S.qn[qi] || 0)) { notify('warn', '倉庫已滿'); return; }
-      add(id, -n); S.qn[qi] = (old === id ? S.qn[qi] || 0 : 0) + n; S.equip.quiver = id; invalidate(); emit('refresh'); save(); return;
+    if (STK[g.slot]) { // 彈藥／消耗品整組放入欄位
+      const n = have(id), qi = S.eqSet, arr = S[STK[g.slot]];
+      if (old && old !== id && !add(old, arr[qi] || 0)) { notify('warn', '倉庫已滿'); return; }
+      add(id, -n); arr[qi] = (old === id ? arr[qi] || 0 : 0) + n; S.equip[g.slot] = id; invalidate(); emit('refresh'); save(); return;
     }
     add(id, -1);
     if (old && !add(old, 1)) { add(id, 1); notify('warn', '倉庫已滿'); return; }
@@ -711,7 +714,13 @@
     S.eqSets[S.eqSet] = S.equip; S.equip = S.eqSets[n] || {}; S.eqSets[n] = null; S.eqSet = n;
     invalidate(); emit('refresh'); save();
   }
-  function unequip(slot) { const id = S.equip[slot]; if (!id) return; if (!add(id, slot === 'quiver' ? S.qn[S.eqSet] || 0 : 1)) { notify('warn', '倉庫已滿'); return; } delete S.equip[slot]; if (slot === 'quiver') S.qn[S.eqSet] = 0; invalidate(); emit('refresh'); save(); }
+  const STK = { quiver: 'qn', consumable: 'cn' };
+  function unequip(slot) { const id = S.equip[slot]; if (!id) return; if (!add(id, STK[slot] ? S[STK[slot]][S.eqSet] || 0 : 1)) { notify('warn', '倉庫已滿'); return; } delete S.equip[slot]; if (STK[slot]) S[STK[slot]][S.eqSet] = 0; invalidate(); emit('refresh'); save(); }
+  // 消耗品：進行對應動作時消耗 1 個（梅沃爾）
+  function useCons(sk) {
+    const id = S.equip.consumable; if (!id || !I[id].cons.includes(sk) || !(S.cn[S.eqSet] > 0)) return;
+    if (--S.cn[S.eqSet] <= 0) { S.cn[S.eqSet] = 0; delete S.equip.consumable; invalidate(); if (P) recalc(); notify('warn', I[id].name + ' 用完了', I[id].icon); }
+  }
   // 手套次數（梅沃爾：每次購買 +500 次；進行對應技能才消耗）
   function useGlove(sk) {
     const id = S.equip.gloves; if (!id || I[id].glove !== sk || !(S.gloves[id] > 0)) return;
@@ -814,11 +823,11 @@
   }
   function enemyMaxHit(e) {
     const p = getP(), tri = triangle(p.type, e.type);
-    let m = e.maxHit * (1 - p.dr / 100) * (tri > 0 ? 0.8 : tri < 0 ? 1.2 : 1) * (1 - (curseFx(e).eMax || 0) / 100);
+    let m = e.maxHit * (1 - (e.pure ? 0 : p.dr) / 100) * (tri > 0 ? 0.8 : tri < 0 ? 1.2 : 1) * (1 - (curseFx(e).eMax || 0) / 100);
     if (p.tm && S.tactics.some(t => TACTICS.find(x => x.id === t).mods.prot === e.type)) m *= 0.4;
     return Math.max(1, Math.floor(m));
   }
-  function playerMaxHit(e) { const p = getP(), tri = triangle(p.type, e.type), task = S.slayer && S.slayer.task && E[S.slayer.task.enemy] === e; return Math.max(1, Math.floor(p.maxHit * (tri > 0 ? 1.1 : tri < 0 ? 0.85 : 1) * (task ? 1 + mod('slayerDmg') / 100 : 1))); }
+  function playerMaxHit(e) { const p = getP(), tri = triangle(p.type, e.type), task = S.slayer && S.slayer.task && E[S.slayer.task.enemy] === e; return Math.max(1, Math.floor(p.maxHit * (tri > 0 ? 1.1 : tri < 0 ? 0.85 : 1) * (task ? 1 + mod('slayerDmg') / 100 : 1) * (S.combat && S.combat.dungeon ? 1 + mod('dgDmg') / 100 : 1))); }
 
   // ── 作戰流程 ──
   function areaOf(eid) { return AREAS.find(a => a.enemies.includes(eid)); }
@@ -845,9 +854,39 @@
   function dungeonUnlocked(d) { if (d.slayerLv && skillLv('bounty') < d.slayerLv) return false; return !d.prev || (S.dungeons[d.prev] || 0) > 0; }
   function startDungeon(did) {
     if (raidBusy()) return;
-    const d = DUNGEONS.find(x => x.id === did);
+    const d = dgById(did);
     if (!dungeonUnlocked(d)) { notify('warn', d.slayerLv ? '需要懸賞 ' + d.slayerLv + ' 級' : '需先通關前一個地城'); return; }
     beginCombat({ enemy: d.enemies[0], dungeon: did, idx: 0, log: [] });
+  }
+  // ── 據點（梅沃爾 Strongholds）──
+  function dgById(id) { return DUNGEONS.find(x => x.id === id) || R.SH_RUNS.find(x => x.id === id); }
+  function shLock(sid, t) {
+    if (t === 0) return null;
+    const need = R.ENH.filter(x => x.sh === sid && x.tier === t - 1);
+    return need.every(x => S.enh.eq.includes(x.id)) ? null : '需裝備「' + R.STRONGHOLDS.find(s => s.id === sid).name + '」的三枚' + R.SH_TIER[t - 1].name + '強化元件';
+  }
+  function startStronghold(sid, t) {
+    if (raidBusy()) return;
+    const why = shLock(sid, t); if (why) { notify('warn', why); return; }
+    const d = dgById(sid + ':' + t);
+    if (combatType() === 'magic' && !hasRunes()) { notify('warn', '術式結晶不足，無法施放源石技藝'); return; }
+    beginCombat({ enemy: d.enemies[0], dungeon: d.id, idx: 0, log: [] });
+  }
+  function gainEnh(id) {
+    const en = R.ENH.find(x => x.id === id), had = S.enh.own[id] || 0;
+    S.enh.own[id] = had + 1;
+    if (had) { add('GOLD', 5000 * (en.tier + 1)); notify('drop', '重複的強化元件「' + en.name + '」已換成 ' + (5000 * (en.tier + 1)).toLocaleString() + ' 龍門幣'); }
+    else notify('op', '獲得強化元件：' + en.name + '（' + en.desc + '）');
+  }
+  function setEnh(id, slot) {
+    if (S.combat && S.combat.dungeon && R.SH_RUNS.find(x => x.id === S.combat.dungeon)) { notify('warn', '據點作戰中無法更換強化元件'); return; }
+    if (id) {
+      const en = R.ENH.find(x => x.id === id); if (!en || !S.enh.own[id]) return;
+      S.enh.eq = S.enh.eq.map(x => x === id ? null : x);
+      if (en.slot >= 0) slot = en.slot; else if (slot == null) { slot = S.enh.eq.indexOf(null); if (slot < 0) slot = 0; }
+    }
+    if (slot < 0 || slot > 2) return;
+    S.enh.eq[slot] = id || null; invalidate(); emit('refresh'); save();
   }
   // 梅沃爾自動進食三階：門檻 20/30/40%、效率 60/80/100%、吃到 40/60/80% 為止（本作第一階免費）
   const AUTO_EAT = [[0.2, 0.6, 0.4], [0.3, 0.8, 0.6], [0.4, 1, 0.8]];
@@ -1032,11 +1071,11 @@
     emit('refresh'); save();
   }
   function townTrade(i, n) {
-    const [r, cost, id, lv] = TOWN_TRADE[i];
+    const [r, cost, id, lv, qty] = TOWN_TRADE[i];
     if (skillLv('town') < lv) { notify('warn', '城鎮建設等級不足'); return; }
     n = Math.min(n, Math.floor(S.town.res[r] / cost));
     if (n <= 0) { notify('warn', TOWN_RES[r].name + '不足'); return; }
-    if (!add(id, n)) { notify('warn', '倉庫已滿'); return; }
+    if (!add(id, n * (qty || 1))) { notify('warn', '倉庫已滿'); return; }
     S.town.res[r] -= n * cost;
     emit('refresh'); save();
   }
@@ -1071,7 +1110,7 @@
   }
   function lootAll() { S.loot = S.loot.filter(([id, n]) => !add(id, n)); if (S.loot.length) notify('warn', '倉庫已滿，部分戰利品未能拾取'); emit('refresh'); save(); }
   function killEnemy(c, e) {
-    S.kills[e.id] = (S.kills[e.id] || 0) + 1; S.stats.kills++;
+    S.kills[e.id] = (S.kills[e.id] || 0) + 1; S.stats.kills++; useCons('combat');
     let g = Math.floor(e.lv * (3 + Math.random() * 6) * (e.boss ? 4 : 1) * (1 + (mod('gold') + (P.tm.gold || 0)) / 100));
     if (P.leader === 'PIONEER') g = Math.floor(g * 1.25);
     add('GOLD', g);
@@ -1105,7 +1144,7 @@
     clog(c, '擊破 ' + e.name + '，龍門幣 +' + g);
     // 地城
     if (c.dungeon) {
-      const d = DUNGEONS.find(x => x.id === c.dungeon);
+      const d = dgById(c.dungeon);
       c.idx++;
       if (c.idx >= d.enemies.length) {
         S.dungeons[d.id] = (S.dungeons[d.id] || 0) + 1; S.stats.dungeons++;
@@ -1113,7 +1152,10 @@
         const [id, , a, b] = pickW(d.reward); const n = rnd(a, b); addLoot(id, n);
         addOrundum(rnd(20, 60));
         notify('lv', '「' + d.name + '」通關：' + I[id].name + ' ×' + n, d.icon);
-        rollPetById(d.pet, 0.04);
+        if (d.sh) {
+          if (d.tier < 2) { const opts = R.ENH.filter(x => x.sh === d.sh && x.tier === d.tier); gainEnh(opts[Math.floor(Math.random() * opts.length)].id); }
+          else { if (Math.random() < 0.01) gainEnh(d.sh + '_sup'); rollPetById(R.STRONGHOLDS.find(s => s.id === d.sh).pet, 0.02); }
+        } else rollPetById(d.pet, 0.04);
         c.idx = 0;
       }
       c.enemy = d.enemies[c.idx];
@@ -1151,7 +1193,7 @@
             S.stats.deaths++; S.hp = P.maxHp; S.loot = [];
             // 梅沃爾死亡懲罰：隨機選一個裝備欄位，該欄位的裝備永久遺失（約 6/14 機率）
             const slots = Object.keys(R.GEAR_SLOTS), sl = slots[Math.floor(Math.random() * 14)], lost = sl && S.equip[sl]; // 梅沃爾有 14 個欄位，本作 6 個：以 14 格擲骰，維持相同的遺失機率
-            if (lost) { delete S.equip[sl]; if (sl === 'quiver') S.qn[S.eqSet] = 0; invalidate(); if (batch) batch.notes.push('陣亡時遺失裝備：' + I[lost].name); }
+            if (lost) { delete S.equip[sl]; if (STK[sl]) S[STK[sl]][S.eqSet] = 0; invalidate(); if (batch) batch.notes.push('陣亡時遺失裝備：' + I[lost].name); }
             notify('warn', '作戰失敗：被 ' + e.name + ' 擊退，戰利品遺失' + (lost ? '，並遺失了 ' + I[lost].name : ''));
             if (batch) batch.died = e.name;
             stopAction(); return;
@@ -1277,6 +1319,7 @@
     const u = R.RAID.shop.find(x => x.id === id); if (!u) return; S.raidUp = S.raidUp || {};
     const n = S.raidUp[id] || 0; if (n >= u.max) return; const c = u.price(n);
     if ((S.raidCoins || 0) < c) { notify('warn', '演習信用不足'); return; }
+    if (u.item) { if (!add(u.item, 1)) { notify('warn', '倉庫已滿'); return; } S.raidCoins -= c; notify('drop', '獲得' + I[u.item].name, I[u.item].icon); emit('refresh'); save(); return; }
     S.raidCoins -= c; S.raidUp[id] = n + 1; if (u.pet) { S.pets[u.pet] = true; invalidate(); notify('pet', '夥伴加入：' + PETS.find(p => p.id === u.pet).name + '！', PETS.find(p => p.id === u.pet).icon); }
     emit('refresh'); save();
   }
@@ -1444,7 +1487,7 @@
   function reset() { S = newState(); invalidate(); S.hp = recalc().maxHp; save(); emit('reload'); }
 
   function completion() {
-    const ids = Object.keys(I), en = Object.keys(E);
+    const ids = Object.keys(I), en = Object.keys(E).filter(id => !E[id].sh);
     const items = ids.filter(id => S.found[id]).length / ids.length;
     const sk = Object.keys(SK).reduce((s, k) => s + skillLv(k), 0) / (Object.keys(SK).length * MAX_LV);
     let mt = 0, mn = 0; for (const s of [...Object.keys(A), 'farming']) for (const a of mItems(s)) { mt += masteryLv(s, a.id); mn += MAX_LV; }
@@ -1463,7 +1506,7 @@
     findAct, actInterval, doubleChance, presChance, burnChance, stealChance, uniqueChance, stealDoubleChance, areaUniqueChance, buyCape, buyGlove, setCurse, setAura, curseFx, startAlt, setAltSel, altReady, startRaid, endRaid, raidChoose, raidPause, buyRaid, raidP, raidCoins, stealGold, stealthOf, canDo, startSkill, stopAction, xpMult,
     lightBonfire, bonfireOn, courseList, buildObstacle, destroyObstacle, tarotState, tarotCost, tarotUpgrade,
     plotUnlockCost, unlockPlot, plant, plotReady, harvest, harvestAll, makeCompost,
-    startCombat, startDungeon, dungeonUnlocked, canFight, eat, playerHitChance, enemyHitChance, enemyMaxHit, playerMaxHit, recalc, triangle, combatType, combatLevel,
+    startCombat, startDungeon, dungeonUnlocked, startStronghold, shLock, setEnh, dgById, canFight, eat, playerHitChance, enemyHitChance, enemyMaxHit, playerMaxHit, recalc, triangle, combatType, combatLevel,
     autoEatThreshold, lootAll, newTask, buyBounty, bury, toggleTactic, tacticCost, hasRunes, spell, equip, unequip, eqSum, useItem, usePotion, potVal,
     opStats, lvCost, levelUp, eliteCost, canElite, elite, squadSlots, setSquad, expAvail, gacha,
     shopCost, shopReqOk, buyUpgrade, buyItem, sell, canAdd,

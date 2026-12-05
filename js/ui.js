@@ -594,7 +594,7 @@
       if (id) { const o = OPS[id], st = S.ops[id]; html += `<button class="opc r${o.r}" data-act="op" data-id="${id}">${i === 0 ? '<span class="lead">隊長</span>' : ''}<span class="elite">精${st.elite}</span><img src="assets/avatar/${id}.png" alt=""><span class="nm">${o.name}</span><span class="sub">Lv ${st.lv}・${CLS[o.cls].name}</span></button>`; }
       else html += `<div class="opc empty">空位</div>`;
     }
-    html += `</div><div class="small dim" style="margin-top:8px">編隊合計：生命 ${fmt(hp)}・攻擊 ${fmt(atk)}・防禦 ${fmt(def)}　→ 作戰加成：命中 +${Math.floor(atk / 16)}、強度 +${Math.floor(atk / 32)}、防禦 +${Math.floor(def / 8)}、最大生命 +${Math.floor(hp / 40)}、減傷 +${Math.floor(def / 80)}%</div>
+    html += `</div><div class="small dim" style="margin-top:8px">編隊合計：生命 ${fmt(hp)}・攻擊 ${fmt(atk)}・防禦 ${fmt(def)}　→ 作戰加成：命中與最大傷害 +${(Math.min(15, atk / 300)).toFixed(1)}%（上限 15%）、閃避 +${(Math.min(10, def / 200)).toFixed(1)}%（上限 10%）、最大生命 +${Math.min(100, Math.floor(hp / 150))}（上限 100）、減傷 +${Math.min(5, Math.floor(def / 400))}%（上限 5%）</div>
       ${S.squad[0] ? `<div class="small acc">${CLASS_PASSIVE[OPS[S.squad[0]].cls]}</div>` : ''}</div>`;
     const list = Object.keys(S.ops).sort((a, b) => OPS[b].r - OPS[a].r || S.ops[b].elite - S.ops[a].elite || S.ops[b].lv - S.ops[a].lv);
     html += `<div class="sec-h">全部幹員 <small>作戰記錄經驗 ${fmt(G.expAvail())}</small></div><div class="squad">${list.map(id => { const o = OPS[id], st = S.ops[id]; return `<button class="opc r${o.r} ${S.squad.includes(id) ? 'insq' : ''}" data-act="op" data-id="${id}"><span class="elite">精${st.elite}</span><img src="assets/avatar/${id}.png" alt="" loading="lazy"><span class="nm">${o.name}</span>${stars(o.r)}<span class="sub">Lv ${st.lv}・潛${st.pot}</span></button>`; }).join('')}</div>`;

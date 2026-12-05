@@ -634,7 +634,7 @@
       if (!S.ops[id] || moodOf(id) <= 0) continue;
       for (const s of baseSkillsOf(id)) { if (s[4] !== room) continue; for (const t of s[6].split(',')) { const k = t === 'town' ? 'townTax' : 'int:' + t; b[k] = (b[k] || 0) + baseEffect(s); } }
     }
-    for (const k in b) b[k] = Math.round(Math.min(20, b[k]) * 10) / 10;
+    for (const k in b) b[k] = Math.round(Math.min(10, b[k]) * 10) / 10; // 基建派駐（方舟特色）每項上限 10%，避免與精通、斗篷等梅沃爾加成疊到上限
     return b;
   }
   function baseAssign(room, id) {
@@ -757,7 +757,8 @@
     const leader = S.squad[0] ? OPS[S.squad[0]].cls : null;
     const eq = eqSum(), tm = tacticMods(), type = combatType(), st = S.styles[type];
     const lv = k => skillLv(k);
-    const atkB = Math.floor(atk / 16), defB = Math.floor(def / 8), hpB = Math.floor(hp / 40);
+    // 編隊加成（方舟特色）：改為有上限的百分比，避免取代梅沃爾以裝備與等級為主的成長（滿編 5 名頂級幹員約 +13% 命中與傷害、+8% 閃避）
+    const atkP = Math.min(15, atk / 300) / 100, defP = Math.min(10, def / 200) / 100, hpB = Math.min(100, Math.floor(hp / 150)), atkB = 0, defB = 0;
     const accP = 1 + (mod('acc') + (tm.acc || 0) + potVal('acc', 'combat')) / 100;
     const hitP = 1 + (mod('maxhit') + (tm.maxhit || 0) + potVal('str', 'combat')) / 100;
     const evaP = 1 + (mod('eva') + (tm.eva || 0) + potVal('def', 'combat')) / 100;
@@ -775,22 +776,22 @@
     } else {
       const sp = SPELLS.find(s => s.id === S.spell) || SPELLS[0];
       acc = (lv('arts') + 8 + 3) * (64 + eq.acc + atkB);
-      maxHit = Math.floor(sp.max * (1 + (eq.mdmg + (tm.mdmg || 0)) / 100) * (1 + lv('arts') / 200) * (1 + atkB / 400));
+      maxHit = Math.floor(sp.max * (1 + (eq.mdmg + (tm.mdmg || 0)) / 100) * (1 + lv('arts') / 200));
       interval = 3000;
       xpTo = st === 'defmagic' ? 'arts+defence' : 'arts';
     }
-    acc *= accP; maxHit = Math.floor(maxHit * hitP);
+    acc *= accP * (1 + atkP); maxHit = Math.floor(maxHit * hitP * (1 + atkP));
     const evaMelee = (lv('defence') + 8 + ((type === 'melee' && st === 'defence') || st === 'long' || st === 'defmagic' ? 3 : 0)) * (64 + eq.def + defB) * evaP;
     const evaMagic = (Math.floor(lv('defence') * 0.3 + lv('arts') * 0.7) + 8) * (64 + Math.floor(eq.def / 2) + defB) * evaP;
-    let dr = eq.dr + Math.floor(def / 80) + mod('dr') + potVal('dr', 'combat');
-    if (leader === 'WARRIOR') maxHit = Math.floor(maxHit * 1.12);
-    if (leader === 'TANK') dr += 8;
-    if (leader === 'SNIPER') interval *= 0.85;
-    if (leader === 'CASTER') acc *= 1.25;
+    let dr = eq.dr + Math.min(5, Math.floor(def / 400)) + mod('dr') + potVal('dr', 'combat');
+    if (leader === 'WARRIOR') maxHit = Math.floor(maxHit * 1.06);
+    if (leader === 'TANK') dr += 4;
+    if (leader === 'SNIPER') interval *= 0.93;
+    if (leader === 'CASTER') acc *= 1.12;
     interval *= 1 - eq.spd / 100;
     // 增益術式（梅沃爾 Auroras）：僅源石技藝攻擊時生效
     const au = auraOn(type), fx = au ? au.fx : {};
-    let evaM = evaMelee * (1 + ((fx.eva || 0) + (fx.mEva0 || 0)) / 100), evaG = evaMagic * (1 + (fx.mEva || 0) / 100);
+    let evaM = evaMelee * (1 + defP) * (1 + ((fx.eva || 0) + (fx.mEva0 || 0)) / 100), evaG = evaMagic * (1 + defP) * (1 + (fx.mEva || 0) / 100);
     if (au) { interval = (interval - (fx.intMs || 0)) * (1 - (fx.intPct || 0) / 100); maxHit = Math.floor(maxHit * (1 + (fx.mMax || 0) / 100)) + (fx.maxFlat || 0); }
     dr = Math.min(75, dr);
     const maxHp = lv('hitpoints') * 10 + eq.hp + hpB + mod('hp');
@@ -818,7 +819,7 @@
   }
   function enemyHitChance(e) {
     const p = getP(), cf = curseFx(e);
-    const acc = e.acc * (p.leader === 'SUPPORT' ? 0.85 : 1) * (1 - (cf.eAcc || 0) / 100);
+    const acc = e.acc * (p.leader === 'SUPPORT' ? 0.92 : 1) * (1 - (cf.eAcc || 0) / 100);
     return hitChance(acc, e.type === 'magic' ? p.evaMagic : p.evaMelee);
   }
   function enemyMaxHit(e) {
@@ -953,7 +954,7 @@
       } else { clog(c, '你的攻擊被閃避'); if (!batch) emit('hit', { who: 'p', dmg: 0 }); }
     }
     if (sp && sp.stun && c.ehp > 0) { c.stun = (c.stun || 0) + sp.stun; clog(c, E[c.enemy].name + ' 暈眩了'); }
-    if (P.leader === 'MEDIC') S.hp = Math.min(P.maxHp, S.hp + P.maxHp * 0.015);
+    if (P.leader === 'MEDIC') S.hp = Math.min(P.maxHp, S.hp + P.maxHp * 0.0075);
     chargePot('combat');
     famCombat(c);
     return true;
@@ -1112,7 +1113,7 @@
   function killEnemy(c, e) {
     S.kills[e.id] = (S.kills[e.id] || 0) + 1; S.stats.kills++; useCons('combat');
     let g = Math.floor(e.lv * (3 + Math.random() * 6) * (e.boss ? 4 : 1) * (1 + (mod('gold') + (P.tm.gold || 0)) / 100));
-    if (P.leader === 'PIONEER') g = Math.floor(g * 1.25);
+    if (P.leader === 'PIONEER') g = Math.floor(g * 1.12);
     add('GOLD', g);
     addLoot(e.bone, 1);
     const drops = [];
@@ -1177,7 +1178,7 @@
       c.pT -= step; c.eT -= step; dt -= step; regen(step);
       if (c.pT <= 0) {
         if (!playerAttack(c, e)) return;
-        if (P.leader === 'SPECIAL' && c.ehp > 0 && Math.random() < 0.12) playerAttack(c, e);
+        if (P.leader === 'SPECIAL' && c.ehp > 0 && Math.random() < 0.06) playerAttack(c, e);
         c.pT += P.interval;
         if (c.ehp <= 0) { killEnemy(c, e); continue; }
       }

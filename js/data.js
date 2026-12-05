@@ -36,7 +36,7 @@
     item('32' + c.n + '3', c.name + '雙芯片', 'MTL_ASC_' + c.code + '3', 5, 3000, 'chip');
   }
   item('32001', '芯片助劑', 'MTL_ASC_DI', 4, 2000, 'chip');
-  item('3003', '赤金', 'MTL_GOLD3', 4, 300, 'misc', { desc: '可在貿易站換成龍門幣。' });
+  item('3003', '赤金', 'MTL_GOLD3', 4, 40, 'misc', { desc: '可在貿易站換成龍門幣。' });
   item('2001', '基礎作戰記錄', 'sprite_exp_card_t1', 2, 20, 'exp', { exp: 200 });
   item('2002', '初級作戰記錄', 'sprite_exp_card_t2', 3, 45, 'exp', { exp: 400 });
   item('2003', '中級作戰記錄', 'sprite_exp_card_t3', 4, 110, 'exp', { exp: 1000 });
@@ -419,9 +419,9 @@
   act('factory', { lv: 35, time: 9, xp: 28, out: ['2003', 1] });
   act('factory', { lv: 55, time: 12, xp: 50, out: ['2004', 1] });
   act('factory', { lv: 75, time: 20, xp: 200, out: ['32001', 1], in: [['3003', 10], ['30014', 1]] });
-  // 貿易站
+  // 貿易站：訂單價值為赤金售價的 1.5～2.4 倍；赤金由製造站免費產出，故不可讓這條鏈遠高於梅沃爾式技能收入
   [[1, 2, 1000, 8, 12], [20, 3, 1600, 10, 20], [40, 4, 2300, 12, 30], [60, 6, 3600, 15, 48], [80, 8, 5200, 18, 70], [90, 10, 6800, 20, 90], [99, 12, 8400, 22, 115]]
-    .forEach(([lv, g, money, t, xp], i) => act('trade', { id: 'order' + (i + 1), name: '赤金訂單 ×' + g, icon: P('item/GOLD'), lv, time: t, xp, out: ['GOLD', money], in: [['3003', g]], orundum: lv >= 80 ? [0.1, 20] : null }));
+    .forEach(([lv, g, money, t, xp], i) => act('trade', { id: 'order' + (i + 1), name: '赤金訂單 ×' + g, icon: P('item/GOLD'), lv, time: t, xp, out: ['GOLD', Math.round(g * 40 * (1.5 + 0.15 * i))], in: [['3003', g]], orundum: lv >= 80 ? [0.1, 20] : null }));
   // 公開招募
   act('recruit', { id: 'rec1', name: '公開招募', icon: P('item/TKT_RECRUIT'), lv: 1, time: 30, xp: 40, out: ['OP', 1], in: [['7001', 1]], w: [80, 18, 2, 0] });
   act('recruit', { id: 'rec1b', name: '加急公開招募', icon: P('item/TKT_RECRUIT'), lv: 20, time: 40, xp: 85, out: ['OP', 1], in: [['7001', 2]], w: [55, 35, 9, 1] });
@@ -717,8 +717,8 @@
   };
   PETS.push({ id: 'char_172_svrash', name: '銀灰', src: 'raid', mods: {}, icon: P('avatar/char_172_svrash') }, { id: 'char_263_skadi', name: '斯卡蒂', src: 'raid', mods: {}, icon: P('avatar/char_263_skadi') });
   const CLASS_PASSIVE = {
-    PIONEER: '先鋒：擊破敵人時龍門幣 +25%', WARRIOR: '近衛：最大傷害 +12%', TANK: '重裝：傷害減免額外 +8', SNIPER: '狙擊：攻擊間隔 −15%',
-    CASTER: '術師：命中值 +25%', MEDIC: '醫療：每次攻擊回復 1.5% 最大生命', SUPPORT: '輔助：敵人命中值 −15%', SPECIAL: '特種：12% 機率追加一次攻擊',
+    PIONEER: '先鋒：擊破敵人時龍門幣 +12%', WARRIOR: '近衛：最大傷害 +6%', TANK: '重裝：傷害減免額外 +4', SNIPER: '狙擊：攻擊間隔 −7%',
+    CASTER: '術師：命中值 +12%', MEDIC: '醫療：每次攻擊回復 0.75% 最大生命', SUPPORT: '輔助：敵人命中值 −8%', SPECIAL: '特種：6% 機率追加一次攻擊',
   };
   const ELITE_GOLD = { 3: [10000], 4: [15000, 60000], 5: [20000, 120000], 6: [30000, 180000] };
 
@@ -833,7 +833,7 @@
   const TOWN_DONATE = [['crop1', 'food', 3], ['crop2', 'food', 5], ['crop3', 'food', 8], ['raw1', 'food', 3], ['raw2', 'food', 5], ['raw3', 'food', 7],
     ['fuel1', 'build', 2], ['30061', 'build', 3], ['3112', 'build', 5], ['30011', 'stone', 2], ['30012', 'stone', 8], ['30041', 'metal', 2], ['30042', 'metal', 8], ['herb1', 'med', 3], ['herb2', 'med', 6]];
   // 城鎮資源 → 倉庫物資 [資源, 數量, 物品, 城鎮等級]
-  const TOWN_TRADE = [['food', 25, 'food1', 1], ['build', 40, '3112', 5], ['stone', 30, '30012', 10], ['metal', 30, '30042', 15], ['med', 25, 'herb3', 25], ['metal', 120, '3003', 30], ['food', 150, 'food6', 40]];
+  const TOWN_TRADE = [['food', 25, 'food1', 1], ['build', 40, '3112', 5], ['stone', 30, '30012', 10], ['metal', 30, '30042', 15], ['med', 25, 'herb3', 25], ['metal', 120, '3003', 30, 10], ['food', 150, 'food6', 40]];
   CONSUMABLES.forEach(c => { const [r, cost, qty, lv] = c[7]; TOWN_TRADE.push([r, cost, c[0], lv, qty]); });
   const TOWN_TASKS = [
     { id: 't1', kind: 'pop', n: 10, txt: '人口達到 10', reward: { gold: 2000, items: [['7001', 1]] } },

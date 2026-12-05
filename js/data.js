@@ -788,9 +788,10 @@
     ['dedant', '斯卡蒂的海嗣', 'token_10017_skadi2_dedant', 95, ['combat'], { maxhit: 8, hp: 80 }, 200, 'sh4', 6, '30024', 1],
   ];
   const FAM = {};
+  // 售價＝材料成本＋目標淨收入（同等級技能中段：每小時約 1.5 萬＋等級×600），避免召喚協議成為賺錢捷徑
   FAMS.forEach(([k, n, tok, lv, skills, mods, dmg, sh, shn, sec, secn]) => {
     const id = 'fam_' + k, combat = skills[0] === 'combat';
-    item(id, n, 'avatar/' + tok, Math.min(6, 2 + Math.floor(lv / 20)), 2 + Math.floor(lv / 4), 'summon', { fam: true, desc: '召喚協議：裝備在召喚欄位後生效，每次協助消耗 1 次。' });
+    item(id, n, 'avatar/' + tok, Math.min(6, 2 + Math.floor(lv / 20)), Math.max(1, Math.round(((I[sh].sell || 0) * shn + (I[sec].sell || 0) * secn + (12000 + lv * 550) / 720) / 25)), 'summon', { fam: true, desc: '召喚協議：裝備在召喚欄位後生效，每次協助消耗 1 次。' });
     FAM[id] = { id, name: n, icon: P('avatar/' + tok), lv, skills, combat, mods, dmg, useXp: Math.max(1, Math.round(lv / 6)) };
     act('summon', { id, lv, time: 5, xp: Math.round(8 + lv * 1.6), out: [id, 25], in: [[sh, shn], [sec, secn]], cat: combat ? '作戰召喚物' : '基建召喚物' });
   });

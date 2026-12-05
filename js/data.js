@@ -35,7 +35,7 @@
     item('32' + c.n + '2', c.name + '芯片組', 'MTL_ASC_' + c.code + '2', 4, 900, 'chip');
     item('32' + c.n + '3', c.name + '雙芯片', 'MTL_ASC_' + c.code + '3', 5, 3000, 'chip');
   }
-  item('32001', '芯片助劑', 'MTL_ASC_DI', 4, 2000, 'chip');
+  item('32001', '芯片助劑', 'MTL_ASC_DI', 4, 1000, 'chip');
   item('3003', '赤金', 'MTL_GOLD3', 4, 40, 'misc', { desc: '可在貿易站換成龍門幣。' });
   item('2001', '基礎作戰記錄', 'sprite_exp_card_t1', 2, 20, 'exp', { exp: 200 });
   item('2002', '初級作戰記錄', 'sprite_exp_card_t2', 3, 45, 'exp', { exp: 400 });
@@ -399,7 +399,8 @@
     ['am6', '刺針式合金爆破彈', 'equip/uniequip_003_ash', 75, 60, [['30043', 2], ['30083', 1], ['rn3', 2]], 46],
   ];
   AMMO.forEach(([id, n, ic, lv, rstr, inp, xp], i) => {
-    item(id, n, ic, Math.min(6, i + 1), Math.ceil(lv / 6) + 1, 'gear', { ammo: true, gear: { slot: 'quiver', tier: i + 1, req: lv, skill: 'ranged', rstr }, desc: '彈藥：遠程力量 +' + rstr + '。狙擊攻擊時每次消耗 1 發（整組放入彈藥欄）。' });
+    // 售價讓每小時淨收入落在同等級其他技能的中段（梅沃爾箭矢單價很低，主要用途是自己作戰消耗）
+    item(id, n, ic, Math.min(6, i + 1), [1, 2, 3, 4, 6, 14][i], 'gear', { ammo: true, gear: { slot: 'quiver', tier: i + 1, req: lv, skill: 'ranged', rstr }, desc: '彈藥：遠程力量 +' + rstr + '。狙擊攻擊時每次消耗 1 發（整組放入彈藥欄）。' });
     act('fletching', { id, lv, time: 2, xp, out: [id, 15], in: inp });
   });
   JEWELRY.forEach(([id, , , , lv, , inp, gold]) => act('crafting', { id, lv, time: 4, xp: Math.round(10 + lv * lv / 8), out: [id, 1], in: inp, gold, cat: '首飾' }));

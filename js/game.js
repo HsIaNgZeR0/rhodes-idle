@@ -384,6 +384,8 @@
     if (!sp.runes.every(([id, n]) => have(id) >= n)) return warn('術式結晶不足');
     const sel = S.altSel[sp.kind];
     if (sp.kind === 'learn' || sp.kind === 'alch') { if (!sel || have(sel) < 1 || S.bankLock[sel]) return warn('請先選擇倉庫中的物品（鎖定的物品不可使用）'); }
+    if (sp.kind === 'r2r') { if (!sel || !R.FISH_JUNK.includes(sel) || have(sel) < 1) return warn('請先選擇倉庫中的釣魚雜物'); }
+    if (sp.kind === 'r2r2' && have(sp.input[0]) < sp.input[1]) return warn('需要 ' + I[sp.input[0]].name);
     if (sp.kind === 'heat') { const w = findAct('workshop', sel); if (!w || w.cat !== HEAT_CAT) return warn('請先選擇加工站「基礎」配方'); if (skillLv('workshop') < w.lv) return warn('加工站等級不足'); if (!w.in.every(([id, n]) => have(id) >= n)) return warn('配方材料不足'); }
     return true;
   }
@@ -400,7 +402,8 @@
     const sel = S.altSel[sp.kind];
     if (sp.kind === 'learn') { add(sel, -1); if (!produce('3141', 1)) return 'full'; }
     else if (sp.kind === 'alch') { add(sel, -1); add('GOLD', Math.floor((I[sel].sell || 0) * sp.pct / 100 * (1 + mod('gold') / 100))); }
-    else if (sp.kind === 'bone') { if (!produce('bone1', 3)) return 'full'; }
+    else if (sp.kind === 'bone') { if (!produce(sp.out || 'bone1', 3)) return 'full'; }
+    else if (sp.kind === 'r2r' || sp.kind === 'r2r2') { if (sp.kind === 'r2r') add(sel, -1); else add(sp.input[0], -sp.input[1]); const g = R.GEMS[Math.floor(Math.random() * R.GEMS.length)]; if (!produce(g[0], g[2])) return 'full'; }
     else if (sp.kind === 'heat') { const w = findAct('workshop', sel); w.in.forEach(([id, n]) => add(id, -n)); if (!produce(w.out[0], w.out[1] * sp.n * (Math.random() < doubleChance(w) ? 2 : 1))) return 'full'; }
     payRunes(sp.runes);
     addXP('arts', sp.xp);
@@ -767,12 +770,12 @@
     for (const slot in S.equip) { const g = I[S.equip[slot]].gear; for (const k in s) s[k] += g[k] || 0; }
     return s;
   }
-  function tacticMods() { const m = {}; S.tactics.forEach(t => { const tc = TACTICS.find(x => x.id === t); for (const k in tc.mods) if (typeof tc.mods[k] === 'number') m[k] = (m[k] || 0) + tc.mods[k]; }); return m; }
+  function tacticMods(type) { const m = {}; S.tactics.forEach(t => { const tc = TACTICS.find(x => x.id === t); if (tc.style && type && tc.style !== type) return; for (const k in tc.mods) if (typeof tc.mods[k] === 'number') m[k] = (m[k] || 0) + tc.mods[k]; }); return m; }
   function recalc() {
     let hp = 0, atk = 0, def = 0;
     S.squad.forEach(id => { const s = opStats(id); hp += s.hp; atk += s.atk; def += s.def; });
     const leader = S.squad[0] ? OPS[S.squad[0]].cls : null;
-    const eq = eqSum(), tm = tacticMods(), type = combatType(), st = S.styles[type];
+    const eq = eqSum(), type = combatType(), tm = tacticMods(type), st = S.styles[type];
     const lv = k => skillLv(k);
     // 編隊加成（方舟特色）：改為有上限的百分比，避免取代梅沃爾以裝備與等級為主的成長（滿編 5 名頂級幹員約 +13% 命中與傷害、+8% 閃避）
     const atkP = Math.min(15, atk / 300) / 100, defP = Math.min(10, def / 200) / 100, hpB = Math.min(100, Math.floor(hp / 150)), atkB = 0, defB = 0;
@@ -800,7 +803,7 @@
     acc *= accP * (1 + atkP); maxHit = Math.floor(maxHit * hitP * (1 + atkP));
     const evaMelee = (lv('defence') + 8 + ((type === 'melee' && st === 'defence') || st === 'long' || st === 'defmagic' ? 3 : 0)) * (64 + eq.def + defB) * evaP;
     const evaMagic = (Math.floor(lv('defence') * 0.3 + lv('arts') * 0.7) + 8) * (64 + Math.floor(eq.def / 2) + defB) * evaP;
-    let dr = eq.dr + Math.min(5, Math.floor(def / 400)) + mod('dr') + potVal('dr', 'combat');
+    let dr = eq.dr + Math.min(5, Math.floor(def / 400)) + mod('dr') + potVal('dr', 'combat') + (tm.dr || 0);
     if (leader === 'WARRIOR') maxHit = Math.floor(maxHit * 1.06);
     if (leader === 'TANK') dr += 4;
     if (leader === 'SNIPER') interval *= 0.93;
@@ -1207,10 +1210,11 @@
           S.hp -= dmg; clog(c, e.name + ' 造成 ' + dmg + ' 點傷害');
           if (!batch) emit('hit', { who: 'e', dmg });
           autoEat();
+          if (S.hp > 0 && P.tm.redeem && S.hp < P.maxHp * 0.1) { S.hp = Math.min(P.maxHp, S.hp + Math.floor(P.maxHp * P.tm.redeem / 100)); clog(c, '緊急救援：回復生命'); }
           if (S.hp <= 0) {
             S.stats.deaths++; S.hp = P.maxHp; S.loot = [];
             // 梅沃爾死亡懲罰：隨機選一個裝備欄位，該欄位的裝備永久遺失（約 6/14 機率）
-            const slots = Object.keys(R.GEAR_SLOTS), sl = slots[Math.floor(Math.random() * 14)], lost = sl && S.equip[sl]; // 梅沃爾有 14 個欄位，本作 6 個：以 14 格擲骰，維持相同的遺失機率
+            const slots = Object.keys(R.GEAR_SLOTS), sl = P.tm.protect ? null : slots[Math.floor(Math.random() * 14)], lost = sl && S.equip[sl]; // 梅沃爾有 14 個欄位，本作 6 個：以 14 格擲骰，維持相同的遺失機率
             if (lost) { delete S.equip[sl]; if (STK[sl]) S[STK[sl]][S.eqSet] = 0; invalidate(); if (batch) batch.notes.push('陣亡時遺失裝備：' + I[lost].name); }
             notify('warn', '作戰失敗：被 ' + e.name + ' 擊退，戰利品遺失' + (lost ? '，並遺失了 ' + I[lost].name : ''));
             if (batch) batch.died = e.name;

@@ -169,7 +169,7 @@
     const itemOpts = items.map(id => [id, I[id].name + '（持有 ' + fmt(S.bank[id]) + '・售價 ' + fmt(I[id].sell || 0) + '）']);
     let html = `<h1 class="ph">非戰鬥源石技藝 <small>源石技藝 Lv ${lv}・經驗計入「源石技藝」・每次 2 秒（比照梅沃爾 Alt. Magic）</small></h1>`;
     html += cur ? `<div class="card cur-card hl"><div class="cur-act"><img class="big-ic" src="${cur.icon}" alt=""><div><div class="row" style="justify-content:space-between"><b>${cur.name}</b><button class="btn sm" data-act="stop">停止</button></div><div class="bar big" style="margin:6px 0"><i data-prog="altmagic:${cur.id}"></i></div><div class="dim small">${cur.desc}・經驗 ${cur.xp}</div></div></div></div>` : `<div class="card cur-card"><div class="dim">目前沒有施放中的術式。</div></div>`;
-    html += `<div class="card"><div class="small dim">轉換／鍊金用的物品（鎖定的物品不會出現）</div>${opt('learn', itemOpts, '入門術式的物品')} ${opt('alch', itemOpts, '鍊金的物品')}<div class="small dim" style="margin-top:6px">速熔術式的配方</div>${opt('heat', heat.map(w => [w.id, I[w.out[0]].name + '（' + w.in.map(([i, n]) => I[i].name + '×' + n).join('＋') + '・加工站 Lv ' + w.lv + '）']), '配方')}</div>`;
+    html += `<div class="card"><div class="small dim">轉換／鍊金用的物品（鎖定的物品不會出現）</div>${opt('learn', itemOpts, '入門術式的物品')} ${opt('alch', itemOpts, '鍊金的物品')}<div class="small dim" style="margin-top:6px">廢品變現 I 的雜物</div>${opt('r2r', R.FISH_JUNK.filter(id => S.bank[id] > 0).map(id => [id, I[id].name + '（持有 ' + fmt(S.bank[id]) + '）']), '釣魚雜物')}<div class="small dim" style="margin-top:6px">速熔術式的配方</div>${opt('heat', heat.map(w => [w.id, I[w.out[0]].name + '（' + w.in.map(([i, n]) => I[i].name + '×' + n).join('＋') + '・加工站 Lv ' + w.lv + '）']), '配方')}</div>`;
     html += `<div class="acts">${R.ALT_MAGIC.map(sp => { const on = cur && cur.id === sp.id, lock = lv < sp.lv; return `<button class="act ${on ? 'on' : ''} ${lock ? 'lock' : ''}" data-act="alt" data-id="${sp.id}"><div class="top"><img class="aic" src="${sp.icon}" alt=""><div style="min-width:0;flex:1"><div class="nm">${sp.name}</div><div class="meta">${lock ? `<span class="bad">需要 Lv ${sp.lv}</span>` : `Lv ${sp.lv}・2 秒・${sp.xp} XP`}</div></div></div><div class="meta">${sp.desc}</div><div class="ins">${sp.runes.map(([id, n]) => `<span class="req ${G.have(id) >= n ? '' : 'bad'}">${ic(id, null, 's')}${n}</span>`).join('')}</div>${on ? `<div class="bar pbar"><i data-prog="altmagic:${sp.id}"></i></div>` : ''}</button>`; }).join('')}</div>`;
     return html;
   }
@@ -330,12 +330,13 @@
     let html = `<div class="card"><div class="row" style="justify-content:space-between"><div><b>演習路線</b><div class="dim small">依序演練已建造的關卡；建造後的被動效果永久生效（不需在演習中）。比照梅沃爾：關卡加成需前面每一關都已建造才生效；每建造同一關一次，材料費 −4%（最多 −40%）。</div></div>
       <button class="btn pri" data-act="train">${S.action && S.action.skill === 'training' ? '停止演習' : '開始演習'}</button></div></div><div class="obst">`;
     OBSTACLES.forEach((pair, slot) => {
-      const lockLv = pair[0].lv, built = S.train.built[slot];
-      html += `<div class="oslot ${lv < lockLv ? 'lock' : ''}"><div class="sh">第 ${slot + 1} 關 <small>${lv < lockLv ? '需要 Lv ' + lockLv : built ? '已建造' : '未建造'}</small></div>
-        ${pair.map(ob => `<div class="ob ${built === ob.id ? 'on' : ''}"><img src="${ob.icon}" alt=""><div class="info"><b>${ob.name}</b>
+      const lockLv = pair[0].lv, built = S.train.built[slot], open = !built || tab.obOpen === slot, bo = built && pair.find(o => o.id === built);
+      const obCard = ob => `<div class="ob ${built === ob.id ? 'on' : ''}"><img src="${ob.icon}" alt=""><div class="info"><b>${ob.name}</b>
           <div class="small dim">${ob.time} 秒・${ob.xp} XP・${ob.gold} 龍門幣</div><div class="small acc">${modText(ob.mods)}</div>
-          ${built === ob.id ? `<button class="btn sm red" data-act="destroy" data-slot="${slot}">拆除</button>` : `<div class="ins">${ob.cost.map(([m, n0]) => { const n = Math.ceil(n0 * cm * G.obCostMul(ob.id)); return `<span class="req ${G.have(m) >= n ? '' : 'bad'}">${ic(m, null, 's')}${n}</span>`; }).join('')}<span class="req ${S.gold >= Math.ceil(ob.buildGold * cm) ? '' : 'bad'}"><img src="assets/item/GOLD.png" style="width:22px;height:22px" alt="">${fmt(Math.ceil(ob.buildGold * cm))}</span></div>
-          <button class="btn sm" data-act="build" data-id="${ob.id}" ${lv < lockLv ? 'disabled' : ''}>${built ? '改建' : '建造'}</button>`}</div></div>`).join('')}</div>`;
+          ${built === ob.id ? `<button class="btn sm" data-act="obOpen" data-slot="${slot}">${open ? '收起' : '更換（' + pair.length + ' 選 1）'}</button> <button class="btn sm red" data-act="destroy" data-slot="${slot}">拆除</button>` : `<div class="ins">${ob.cost.map(([m, n0]) => { const n = Math.ceil(n0 * cm * G.obCostMul(ob.id)); return `<span class="req ${G.have(m) >= n ? '' : 'bad'}">${ic(m, null, 's')}${n}</span>`; }).join('')}<span class="req ${S.gold >= Math.ceil(ob.buildGold * cm) ? '' : 'bad'}"><img src="assets/item/GOLD.png" style="width:22px;height:22px" alt="">${fmt(Math.ceil(ob.buildGold * cm))}</span></div>
+          <button class="btn sm" data-act="build" data-id="${ob.id}" ${lv < lockLv ? 'disabled' : ''}>${built ? '改建' : '建造'}</button>`}</div></div>`;
+      html += `<div class="oslot ${lv < lockLv ? 'lock' : ''}"><div class="sh">第 ${slot + 1} 關 <small>${lv < lockLv ? '需要 Lv ' + lockLv : built ? '已建造' : '未建造・' + pair.length + ' 選 1'}</small></div>
+        ${bo ? obCard(bo) : ''}${open ? pair.filter(o => o !== bo).map(obCard).join('') : ''}</div>`;
     });
     html += '</div>';
     const full = OBSTACLES.every((_, s) => S.train.built[s]);
@@ -493,7 +494,7 @@
       <div class="acts" style="margin-top:10px">${bones.map(id => `<div class="act">${ic(id, G.have(id))}<b>${I[id].name}</b><div class="meta">每個：點數 +${I[id].prayer}・經驗 +${I[id].cmdXp}</div>
       <div class="row"><button class="btn sm" data-act="bury" data-id="${id}" data-n="1">收容 1</button><button class="btn sm" data-act="bury" data-id="${id}" data-n="10">收容 10</button><button class="btn sm" data-act="bury" data-id="${id}" data-n="999999">全部</button></div></div>`).join('')}</div></div>
       <div class="sec-h">戰術 <small>每次攻擊消耗 ${G.tacticCost()} 點</small></div>
-      <div class="acts">${TACTICS.map(tc => { const on = S.tactics.includes(tc.id), lock = G.skillLv('command') < tc.lv; return `<button class="act ${on ? 'on' : ''} ${lock ? 'lock' : ''}" data-act="tactic" data-id="${tc.id}"><div class="top"><img class="aic" src="${tc.icon}" alt=""><div><div class="nm">${tc.name}</div><div class="meta">${lock ? '<span class="bad">需要 Lv ' + tc.lv + '</span>' : 'Lv ' + tc.lv + '・每次攻擊 ' + tc.cost + ' 點'}</div></div></div><div class="meta acc">${tc.desc}</div></button>`; }).join('')}</div>`;
+      <div class="acts">${TACTICS.map(tc => { const on = S.tactics.includes(tc.id), lock = G.skillLv('command') < tc.lv; return `<button class="act ${on ? 'on' : ''} ${lock ? 'lock' : ''}" data-act="tactic" data-id="${tc.id}"><div class="top"><img class="aic" src="${tc.icon}" alt=""><div><div class="nm">${tc.name} ${tc.style ? typeBadge(tc.style) : ''}</div><div class="meta">${tc.style && on && tc.style !== G.combatType() ? '<span class="bad">目前攻擊類型不符，無效果</span>・' : ''}${lock ? '<span class="bad">需要 Lv ' + tc.lv + '</span>' : 'Lv ' + tc.lv + '・每次攻擊 ' + tc.cost + ' 點'}</div></div></div><div class="meta acc">${tc.desc}</div></button>`; }).join('')}</div>`;
   }
   // ═════ 懸賞 ═════
   function renderBounty() {
@@ -838,7 +839,7 @@
     (R.CAPES || []).forEach(c => put(c.id, c.skill === 'all' ? '商店購買（全技能 99 級）' : c.skill === 'comp' ? '商店購買（完成度 100%）' : '商店購買（' + SK[c.skill].name + ' 99 級）'));
     (R.GLOVES || []).forEach(g => put(g[0], '商店購買'));
     for (const k in SK) put('mtok_' + k, SK[k].name + '（依精通進度隨機獲得）');
-    (R.ALT_MAGIC || []).forEach(sp => { if (sp.kind === 'learn') put('3141', '轉化術式：' + sp.name); if (sp.kind === 'bone') put('bone1', '轉化術式：' + sp.name); });
+    (R.ALT_MAGIC || []).forEach(sp => { if (sp.kind === 'learn') put('3141', '轉化術式：' + sp.name); if (sp.kind === 'bone') put(sp.out || 'bone1', '轉化術式：' + sp.name); if (/^r2r/.test(sp.kind)) (R.GEMS || []).forEach(g => put(g[0], '轉化術式：' + sp.name)); });
     AREAS.forEach(a => a.rec && put(a.rec[0], '作戰區域：' + a.name + '（稀有）'));
     put('7003', '地城首次通關');
     (BOUNTY_SHOP || []).forEach(b => b.item && put(b.id, '懸賞商店'));    put('bounty', '完成懸賞任務'); put('golddust', SK.tarot.name + '（2% 機率）'); put('burnt', SK.cooking.name + '（失敗）'); put('compost', '苗圃：以 10 爐渣製作');
@@ -928,6 +929,7 @@
       case 'task': G.newTask(+d.i); break;
       case 'bountyBuy': G.buyBounty(d.id); break;
       case 'item': itemModal(d.id); return;
+      case 'obOpen': tab.obOpen = tab.obOpen === +d.slot ? null : +d.slot; break;
       case 'btab': tab.btab = +d.t; tab.bankQ = ''; break;
       case 'sellMode': tab.sellMode = !tab.sellMode; tab.sel = new Set(); break;
       case 'bsel': { const s = tab.sel || (tab.sel = new Set()); if (S.bankLock[d.id]) { toast('warn', I[d.id].name + ' 已鎖定'); return; } if (s.has(d.id)) s.delete(d.id); else s.add(d.id); break; }

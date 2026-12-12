@@ -490,6 +490,20 @@
     [['伊比利亞海岸', 'act17side_01', 13, 84, 320, { 'farmYield': 15, 'xp:farming': 5 }, [['30024', 4]]], ['薩爾貢岩漠', 'act17d0_tr01', 13, 84, 320, { 'masteryXP': 5 }, [['30054', 4]]]],
     [['切爾諾伯格', 'camp_01', 15, 110, 420, { 'xpAll': 5, 'maxhit': 3 }, [['30115', 2]]], ['卡茲戴爾', 'act33side_tr01', 15, 110, 420, { 'acc': 6, 'eva': 6 }, [['30135', 2]]]],
   ];
+  // 每格選擇數比照梅沃爾本體（3、4、6、6、6、6、5、7、6、5，共 54 個）
+  const OBST_EXTRA = [
+    [['TR-5 掩體構築', 'tr_05', 5, 8, 20, { 'int:intel': 3 }, [['30031', 20]]]],
+    [['TR-8 撤離路線', 'tr_08', 6, 14, 30, { 'int:fletching': 3 }, [['30041', 30]]], ['TR-9 據點防守', 'tr_09', 6, 14, 30, { 'xp:workshop': 5 }, [['30051', 30]]]],
+    [['TR-10 狙擊陣地', 'tr_10', 7, 20, 45, { 'xp:fletching': 5, 'int:fletching': 2 }, [['30032', 20]]], ['TR-11 攔截作戰', 'tr_11', 7, 20, 45, { 'stealth': 6, 'xp:intel': 3 }, [['30052', 20]]], ['TR-12 法術支援', 'tr_12', 7, 20, 45, { 'xp:refining': 5, 'int:refining': 2 }, [['30012', 20]]], ['TR-13 醫療後撤', 'tr_13', 7, 20, 45, { 'regen': 25, 'eva': -2 }, [['30022', 20]]]],
+    [['切爾諾伯格外圍', 'main_00-01', 8, 28, 70, { 'xp:salvage': 4, 'int:salvage': 2 }, [['3112', 30]]], ['龍門貧民區', 'main_01-07', 8, 28, 70, { 'gold': 5, 'stealth': -5 }, [['30062', 20]]], ['龍門下水道', 'main_01-12', 8, 28, 70, { 'int:mining': 4 }, [['30032', 20]]], ['近衛局大樓', 'main_02-08', 8, 28, 70, { 'acc': 3, 'eva': 2 }, [['30012', 20]]]],
+    [['廢棄工業區', 'main_03-04', 9, 36, 100, { 'pres:workshop': 4, 'xp:workshop': 3 }, [['30063', 10]]], ['切城中心', 'main_03-08', 9, 36, 100, { 'pres:crafting': 4, 'xp:crafting': 3 }, [['30033', 10]]], ['龍門市中心', 'main_04-04', 9, 36, 100, { 'gold': 6, 'xp:trade': 3 }, [['30043', 10]]], ['天災信使營地', 'main_04-10', 9, 36, 100, { 'hp': 30, 'regen': 20 }, [['30053', 10]]]],
+    [['烏薩斯學生自治團', 'main_05-10', 10, 46, 140, { 'xp:cooking': 5, 'pres:cooking': 5 }, [['30063', 15]]], ['龍門外環高速', 'main_06-04', 10, 46, 140, { 'dbl:all': 2, 'gold': -3 }, [['30023', 15]]], ['近衛局訓練營', 'main_07-11', 10, 46, 140, { 'maxhit': 4, 'acc': -2 }, [['30043', 15]]], ['羅德島艦橋', 'main_07-16', 10, 46, 140, { 'masteryXP': 3 }, [['30013', 15]]]],
+    [['烏薩斯軍營', 'main_08-08', 11, 58, 190, { 'dr': 2, 'hp': 40 }, [['30063', 12]]], ['切城核心區', 'main_08-16', 11, 58, 190, { 'maxhit': 5, 'eva': -3 }, [['30023', 12]]], ['萊塔尼亞邊境', 'main_09-05', 11, 58, 190, { 'xp:refining': 5, 'pres:refining': 5 }, [['30053', 12]]]],
+    [['維多利亞廢墟', 'main_09-15', 12, 70, 250, { 'xp:salvage': 5, 'xp:mining': 5 }, [['30064', 4]]], ['倫蒂尼姆地下', 'main_10-07', 12, 70, 250, { 'stealth': 15, 'xp:intel': 4 }, [['30034', 4]]], ['卡茲戴爾舊城', 'main_11-08', 12, 70, 250, { 'regen': 50, 'hp': 40 }, [['30024', 4]]], ['倫蒂尼姆核心', 'main_11-15', 12, 70, 250, { 'xp:summon': 5, 'pres:summon': 5 }, [['30054', 4]]], ['黎博利山林', 'camp_r_06', 12, 70, 250, { 'farmYield': 10, 'xp:farming': 3 }, [['30044', 4]]]],
+    [['薩卡茲營地', 'main_12-06', 13, 84, 320, { 'acc': 5, 'maxhit': 2 }, [['30014', 4]]], ['盧西恩之塔', 'main_12-17', 13, 84, 320, { 'xp:pharmacy': 5, 'pres:pharmacy': 5 }, [['30064', 4]]], ['雷姆必拓礦坑', 'main_13-08', 13, 84, 320, { 'dbl:mining': 5, 'xp:mining': 3 }, [['30034', 4]]], ['巴別塔遺址', 'main_13-16', 13, 84, 320, { 'masteryXP': 4, 'gold': -4 }, [['30044', 4]]]],
+    [['特里蒙塔', 'main_14-07', 15, 110, 420, { 'gold': 10, 'xpAll': 2 }, [['30125', 2]]], ['米諾斯神殿', 'main_14-15', 15, 110, 420, { 'eva': 8, 'dr': 2 }, [['30115', 2]]], ['終局作戰', 'camp_r_01', 15, 110, 420, { 'xpAll': 4, 'masteryXP': 2, 'gold': -5 }, [['30135', 2]]]],
+  ];
+  OBST_EXTRA.forEach((l, i) => OBST[i].push(...l));
   // 被動支柱（梅沃爾 Passive Pillars）：演習 99 級且 10 關都已建造後可建；同時只能啟用一座，每次更換都要重新付費
   const PILLARS = [
     { id: 'pl1', name: '作戰支柱', icon: P('bskill/bskill_train_guard2'), mods: { eva: 10, regenFlat: 10, respawnMs: 200 }, desc: '閃避 +10%、每次回復額外 +10 生命、敵人重生時間 −0.2 秒' },
@@ -519,8 +533,13 @@
     { id: 'alt_heat2', name: '速熔術式 II', icon: P('skill/lava2_1'), lv: 25, xp: 15, kind: 'heat', n: 2, runes: [['rn1', 1], ['rn3', 3]], desc: '直接完成選擇的加工站「基礎」配方，產量 ×2' },
     { id: 'alt_alch2', name: '源石鍊金 II', icon: P('skill/absin_1'), lv: 35, xp: 18, kind: 'alch', pct: 100, runes: [['rn3', 4]], desc: '把選擇的物品轉換為其售價 100% 的龍門幣' },
     { id: 'alt_heat3', name: '速熔術式 III', icon: P('skill/lava2_1'), lv: 50, xp: 22, kind: 'heat', n: 3, runes: [['rn2', 2], ['rn4', 3]], desc: '直接完成選擇的加工站「基礎」配方，產量 ×3' },
+    { id: 'alt_r2r1', name: '廢品變現 I', icon: P('skill/weedy_2'), lv: 48, xp: 21, kind: 'r2r', runes: [['rn1', 1], ['rn2', 2]], desc: '把選擇的釣魚雜物轉換為隨機一種源石結晶（比照梅沃爾 Rags to Riches I）' },
+    { id: 'alt_bone2', name: '識別物鑄造 II', icon: P('skill/amgoat_2'), lv: 56, xp: 24, kind: 'bone', out: 'bone2', runes: [['rn3', 2], ['rn2', 1]], desc: '產生 3 個游擊隊員徽章（比照梅沃爾 Blessed Offering）' },
+    { id: 'alt_r2r2', name: '廢品變現 II', icon: P('skill/weedy_2'), lv: 70, xp: 32, kind: 'r2r2', input: ['30011', 1], runes: [['rn2', 2], ['rn4', 2]], desc: '把 1 個源岩轉換為隨機一種源石結晶（比照梅沃爾 Rags to Riches II）' },
+    { id: 'alt_alch3', name: '源石鍊金 III', icon: P('skill/absin_1'), lv: 76, xp: 39, kind: 'alch', pct: 160, runes: [['rn5', 2], ['rn3', 2]], desc: '把選擇的物品轉換為其售價 160% 的龍門幣' },
     { id: 'alt_heat4', name: '速熔術式 IV', icon: P('skill/lava2_1'), lv: 75, xp: 30, kind: 'heat', n: 4, runes: [['rn3', 2], ['rn5', 3]], desc: '直接完成選擇的加工站「基礎」配方，產量 ×4' },
   ];
+  ALT_MAGIC.sort((a, b) => a.lv - b.lv);
   ALT_MAGIC.forEach(a => { a.skill = 'altmagic'; });
   // 弱化術式（梅沃爾 Curses）：只能搭配源石技藝攻擊，每 3 次攻擊自動施放一次並消耗結晶
   const CURSES = [
@@ -565,6 +584,28 @@
     { id: 'tc9', name: '回收利用', icon: P('skill/sktok_lhfarm'), lv: 60, cost: 2, mods: { gold: 20, loot: 10 }, desc: '龍門幣 +20%、掉落雙倍機率 10%' },
     { id: 'tc10', name: '武器附魔', icon: P('skill/skcom_enchant'), lv: 70, cost: 2, mods: { mdmg: 15 }, desc: '源石技藝傷害 +15%' },
     { id: 'tc11', name: '凱爾希的指令', icon: P('skill/kalts_3'), lv: 85, cost: 3, mods: { acc: 15, maxhit: 12, eva: 10 }, desc: '命中 +15%、最大傷害 +12%、閃避 +10%' },
+    // 依攻擊類型生效的分階戰術（比照梅沃爾 Sharp Eye／Mystic Will／Rock Skin 等，style 不符時無效果）
+    { id: 'tc12', name: '狙擊指示 I', icon: P('skill/kroos_1'), lv: 8, cost: 1, style: 'ranged', mods: { acc: 5, maxhit: 3 }, desc: '遠程：命中 +5%、最大傷害 +3%' },
+    { id: 'tc13', name: '術式共鳴 I', icon: P('skill/nymph_1'), lv: 12, cost: 1, style: 'magic', mods: { acc: 5, mdmg: 3 }, desc: '源石技藝：命中 +5%、傷害 +3%' },
+    { id: 'tc14', name: '重裝防線 I', icon: P('skill/hsguma_2'), lv: 16, cost: 1, mods: { dr: 2 }, desc: '傷害減免 +2%' },
+    { id: 'tc15', name: '強攻指令 I', icon: P('skill/siege_2'), lv: 18, cost: 1, style: 'melee', mods: { maxhit: 8 }, desc: '近戰：最大傷害 +8%' },
+    { id: 'tc16', name: '戰場洞察 I', icon: P('skill/texas2_1'), lv: 22, cost: 1, style: 'melee', mods: { acc: 10 }, desc: '近戰：命中 +10%' },
+    { id: 'tc17', name: '物資保護', icon: P('skill/gravel_1'), lv: 26, cost: 2, mods: { protect: 1 }, desc: '陣亡時不會遺失裝備（比照梅沃爾 Protect Item）' },
+    { id: 'tc18', name: '狙擊指示 II', icon: P('skill/archet_2'), lv: 30, cost: 2, style: 'ranged', mods: { acc: 10, maxhit: 6 }, desc: '遠程：命中 +10%、最大傷害 +6%' },
+    { id: 'tc19', name: '術式共鳴 II', icon: P('skill/pasngr_2'), lv: 33, cost: 2, style: 'magic', mods: { acc: 10, mdmg: 6 }, desc: '源石技藝：命中 +10%、傷害 +6%' },
+    { id: 'tc20', name: '重裝防線 II', icon: P('skill/mudrok_3'), lv: 37, cost: 2, mods: { dr: 4 }, desc: '傷害減免 +4%' },
+    { id: 'tc21', name: '強攻指令 II', icon: P('skill/thorns_3'), lv: 40, cost: 2, style: 'melee', mods: { maxhit: 12 }, desc: '近戰：最大傷害 +12%' },
+    { id: 'tc22', name: '戰場洞察 II', icon: P('skill/texas2_2'), lv: 43, cost: 2, style: 'melee', mods: { acc: 15 }, desc: '近戰：命中 +15%' },
+    { id: 'tc23', name: '狙擊指示 III', icon: P('skill/ash_3'), lv: 53, cost: 2, style: 'ranged', mods: { acc: 15, maxhit: 10 }, desc: '遠程：命中 +15%、最大傷害 +10%' },
+    { id: 'tc24', name: '術式共鳴 III', icon: P('skill/ling_3'), lv: 56, cost: 2, style: 'magic', mods: { acc: 15, mdmg: 10 }, desc: '源石技藝：命中 +15%、傷害 +10%' },
+    { id: 'tc25', name: '緊急救援', icon: P('skill/f12yin_2'), lv: 62, cost: 2, mods: { redeem: 30 }, desc: '受到攻擊後生命低於 10% 時，回復 30% 最大生命（比照梅沃爾 Redemption）' },
+    { id: 'tc26', name: '騎士守則', icon: P('skill/svash2_2'), lv: 66, cost: 2, style: 'melee', mods: { acc: 10, maxhit: 8, eva: 8 }, desc: '近戰：命中 +10%、最大傷害 +8%、閃避 +8%' },
+    { id: 'tc27', name: '狙擊指示 IV', icon: P('skill/angel_3'), lv: 71, cost: 3, style: 'ranged', mods: { acc: 20, maxhit: 14 }, desc: '遠程：命中 +20%、最大傷害 +14%' },
+    { id: 'tc28', name: '術式共鳴 IV', icon: P('skill/mostma_3'), lv: 76, cost: 3, style: 'magic', mods: { acc: 20, mdmg: 14 }, desc: '源石技藝：命中 +20%、傷害 +14%' },
+    { id: 'tc29', name: '重裝防線 III', icon: P('skill/nian_3'), lv: 80, cost: 2, mods: { dr: 6 }, desc: '傷害減免 +6%' },
+    { id: 'tc30', name: '赤霄・絕影', icon: P('skill/chen_3'), lv: 83, cost: 3, style: 'melee', mods: { acc: 20, maxhit: 16, eva: 10 }, desc: '近戰：命中 +20%、最大傷害 +16%、閃避 +10%（比照梅沃爾 Piety）' },
+    { id: 'tc31', name: '終端狙擊', icon: P('skill/cqbw_3'), lv: 87, cost: 3, style: 'ranged', mods: { acc: 20, maxhit: 18, eva: 10 }, desc: '遠程：命中 +20%、最大傷害 +18%、閃避 +10%（比照梅沃爾 Rigour）' },
+    { id: 'tc32', name: '源石洞察', icon: P('skill/aglina_3'), lv: 91, cost: 3, style: 'magic', mods: { acc: 20, mdmg: 18, eva: 10 }, desc: '源石技藝：命中 +20%、傷害 +18%、閃避 +10%（比照梅沃爾 Augury）' },
   ];
 
   // ═════ 敵人 ═════

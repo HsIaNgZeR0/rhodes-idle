@@ -311,9 +311,21 @@
     ['jw_r3', '三面的金幣', 'uniequip_002_thorn2', 'ring', 70, { mods: { gold: 15 } }, [['30063', 3], ['30135', 1], ['4002', 1]], 60000],
     ['jw_a3', '護身符', 'uniequip_003_hsguma', 'amulet', 85, { acc: 30, str: 12, rstr: 12, mdmg: 6, def: 20 }, [['30014', 3], ['30044', 2], ['30135', 2], ['4002', 1]], 150000],
   ];
+  // v39：比照梅沃爾銀／金首飾（拓晶 Topaz／藍晶 Sapphire／赤晶 Ruby／翠晶 Emerald／鑽晶 Diamond），共 20 件
+  const SILV = '30042', GOLDB = '30062', GEM_OF = [['rn1', 10], ['rn2', 10], ['rn3', 10], ['4002', 1], ['4002', 2]], GEM_LV = [10, 20, 25, 50, 80], GEM_N = ['拓晶', '藍晶', '赤晶', '翠晶', '鑽晶'];
+  const CB = ['attack', 'strength', 'defence', 'hitpoints', 'ranged', 'arts'];
+  [['jw_sr1', 'ring', 0, 'glassb', { acc: 12 }], ['jw_sa1', 'amulet', 0, 'aurora', { mods: { 'hid:attack': 12 } }, '隱藏攻擊等級 +12'],
+   ['jw_sr2', 'ring', 1, 'glaze', { def: 18 }], ['jw_sa2', 'amulet', 1, 'irene', { mods: { 'life:magic': 3 } }, '源石技藝攻擊吸血 +3%'],
+   ['jw_sr3', 'ring', 2, 'halo', { acc: 3, str: 3 }], ['jw_sa3', 'amulet', 2, 'shining', { mods: { 'hid:strength': 8 } }, '隱藏強度等級 +8'],
+   ['jw_sr4', 'ring', 3, 'kirara', { acc: 8, rstr: 8 }], ['jw_sa4', 'amulet', 3, 'sophia', { mods: { 'hid:ranged': 6, ammoPres: 5 } }, '隱藏狙擊等級 +6、彈藥保留 +5%'],
+   ['jw_sr5', 'ring', 4, 'bubble', { dr: 1 }], ['jw_sa5', 'amulet', 4, 'elysm', { mods: { minHitPct: 10 } }, '最大傷害的 10% 加到最小傷害'],
+   ['jw_ga1', 'amulet', 0, 'judge', { mods: { gold: 10 } }, '作戰龍門幣 +10%'], ['jw_gr2', 'ring', 1, 'almond', { mods: { reflect: 5 } }, '反彈受到傷害的 5%'],
+   ['jw_ga3', 'amulet', 2, 'nightm', { mods: { regen: 20 } }, '生命回復 +20%'], ['jw_gr4', 'ring', 3, 'lisa', { mods: Object.fromEntries(CB.map(k => ['xp:' + k, 4])) }, '作戰技能經驗 +4%']]
+    .forEach(([id, slot, g, ic, st, mtxt]) => { const gold = id[3] === 'g'; JEWELRY.push([id, (gold ? '金' : '銀') + GEM_N[g] + (slot === 'ring' ? '戒' : '項鍊'), 'uniequip_002_' + ic, slot, GEM_LV[g], st, [[gold ? GOLDB : SILV, 1], GEM_OF[g]], [500, 1200, 2500, 8000, 30000][g] * (gold ? 1.5 : 1), mtxt]); });
+  JEWELRY.sort((a, b) => a[4] - b[4]);
   const JW_TXT = { acc: '命中', str: '近戰力量', rstr: '遠程力量', mdmg: '技藝傷害 %', def: '防禦', dr: '傷害減免 %', hp: '生命', regen: '回復 %' };
-  JEWELRY.forEach(([id, n, ic, slot, lv, st, inp, gold]) => {
-    const txt = Object.keys(st).filter(k => k !== 'mods').map(k => JW_TXT[k] + ' +' + st[k]).concat(st.mods ? ['作戰龍門幣 +' + st.mods.gold + '%'] : []).join('、');
+  JEWELRY.forEach(([id, n, ic, slot, lv, st, inp, gold, mtxt]) => {
+    const txt = Object.keys(st).filter(k => k !== 'mods').map(k => JW_TXT[k] + ' +' + st[k]).concat(mtxt ? [mtxt] : st.mods ? ['作戰龍門幣 +' + st.mods.gold + '%'] : []).join('、');
     item(id, n, 'equip/' + ic, Math.min(6, 2 + Math.floor(lv / 20)), Math.round(gold / 3), 'gear', { gear: Object.assign({ slot, tier: 3, req: 1, skill: 'attack' }, st), desc: GEAR_SLOTS[slot] + '：' + txt });
   });
   // ═════ 技能 ═════
@@ -379,12 +391,24 @@
     act('hunting', { id, name: n, icon: P('enemy/' + ic), lv, time: (tmin + tmax) / 2, tmin, tmax, xp, out: [id, 1], area, src, strXp: ex && ex.str || 0 }));
   // 宿舍炊事：每種可食用漁獲對應一道料理（依回復量排序）
   const COOK_OF = ['food1', 'food2', 'food10', 'food3', 'food11', 'food4', 'food5', 'food6', 'food12', 'food7', 'food13', 'food8', 'food14', 'food9', 'food15'];
-  FISH.filter(f => /^raw/.test(f[0])).forEach(([rid, , , lv], i) => act('cooking', { lv, time: 3, xp: Math.round(10 + lv * 1.2), out: [COOK_OF[i], 1], in: [[rid, 1]], burn: true }));
-  act('cooking', { lv: 5, time: 3, xp: 14, out: ['foodc1', 1], in: [['crop1', 2]], burn: true });
-  act('cooking', { lv: 25, time: 3, xp: 40, out: ['foodc2', 1], in: [['crop2', 2], ['30022', 1]], burn: true });
-  act('cooking', { lv: 45, time: 3, xp: 62, out: ['foodc3', 1], in: [['crop4', 3]], burn: true });
-  act('cooking', { lv: 65, time: 3, xp: 90, out: ['foodc4', 1], in: [['crop4', 2], ['30023', 1]], burn: true });
-  act('cooking', { lv: 90, time: 4, xp: 180, out: ['foodc5', 2], in: [['30024', 1], ['crop4', 3], ['crop5', 2]], burn: true });
+  // v39：比照梅沃爾三種炊事站——火堆（烤漁獲，2～11 秒）、烤爐（固定 8 秒）、燉鍋（固定 7 秒）；經驗約為每秒 2.5＋0.35×等級
+  const cookT = lv => Math.round((2 + 9 * Math.min(1, (lv - 1) / 94)) * 2) / 2, cookXp = (lv, t) => Math.round(t * (2.5 + 0.35 * lv));
+  const cook = (lv, station, out, inp) => { const t = station === 'fire' ? cookT(lv) : station === 'furnace' ? 8 : 7; return act('cooking', { lv, time: t, xp: cookXp(lv, t) * (out[1] || 1), out, in: inp, burn: true, station }); };
+  FISH.filter(f => /^raw/.test(f[0])).forEach(([rid, , , lv], i) => cook(lv, 'fire', [COOK_OF[i], 1], [[rid, 1]]));
+  [['food_b1', '阿米婭的燒烤味餅乾', 'ap_item_amiya', 130], ['food_b2', '陳的燒烤味餅乾', 'ap_item_chen', 210], ['food_p1', '食堂例湯', 'act7d5_point_coupon', 120], ['food_p2', '「舉清輝」', 'ap_supply_lt_120_2026_5', 280], ['food_p3', '「拾秋實」', 'ap_supply_lt_120_2026_6', 400]]
+    .forEach(([id, n, ic, h]) => item(id, n, ic, Math.min(6, 1 + Math.floor(h / 110)), Math.round(h / 3), 'food', { heal: h }));
+  cook(5, 'pot', ['foodc1', 1], [['crop1', 2]]);
+  cook(15, 'furnace', ['food_b1', 1], [['crop1', 2], ['30021', 1]]);
+  cook(20, 'pot', ['food_p1', 1], [['raw4', 1], ['crop1', 2]]);
+  cook(25, 'furnace', ['foodc2', 1], [['crop2', 2], ['30022', 1]]);
+  cook(35, 'furnace', ['food_b2', 1], [['crop2', 2], ['30022', 1], ['crop3', 1]]);
+  cook(40, 'pot', ['food_p2', 1], [['raw8', 1], ['crop3', 2]]);
+  cook(45, 'furnace', ['foodc3', 1], [['crop4', 3]]);
+  cook(60, 'pot', ['food_p3', 1], [['raw11', 1], ['crop4', 2], ['crop3', 1]]);
+  cook(65, 'furnace', ['foodc4', 1], [['crop4', 2], ['30023', 1]]);
+  cook(90, 'furnace', ['foodc5', 2], [['30024', 1], ['crop4', 3], ['crop5', 2]]);
+  // 梅沃爾完美料理：回復 ×1.1、售價 ×1.5
+  A.cooking.forEach(a => { const f = I[a.out[0]]; item('perf_' + f.id, '完美・' + f.name, f.icon.replace(/^assets\//, '').replace(/\.png$/, ''), Math.min(6, f.r + 1), Math.round(f.sell * 1.5), 'food', { heal: Math.round(f.heal * 1.1), perf: f.id, desc: '完美烹調的' + f.name + '（比照梅沃爾 Perfect Cook：回復 ×1.1）。' }); });
   // 發電站（生火）
   // 梅沃爾生火可燒 9 種木材；本作燃料為劣質燃料、碳系，以及可燃的酯類與醇類原料
   [['fuel1', 1, 2, 10, 0.03], ['30031', 10, 2.3, 18, 0.04], ['3112', 15, 2.5, 25, 0.05], ['30032', 25, 2.8, 40, 0.06], ['3113', 35, 3, 55, 0.07], ['30073', 45, 3.2, 80, 0.08], ['3114', 55, 3.5, 110, 0.09], ['fuel5', 75, 4, 170, 0.12], ['30074', 90, 4.5, 230, 0.14]]
@@ -654,18 +678,33 @@
     { id: 'pl3', name: '慷慨支柱', icon: P('bskill/bskill_tra_limit_cost'), mods: { gold: 10, bankSlots: 10, potCharges: 5 }, desc: '龍門幣收入 +10%（不含出售）、倉庫格數 +10、合劑每瓶次數 +5' },
   ];
   PILLARS.forEach(p => { p.gold = 50000000; p.cost = [['3003', 5000], ['30013', 5000]]; });
+  // 菁英支柱（梅沃爾 Elite Passive Pillars）：另一個獨立欄位，需先建好一般支柱
+  const ELITE_PILLARS = [
+    { id: 'pe1', name: '衝突菁英支柱', icon: P('bskill/bskill_train_guard2'), mods: { lifesteal: 10, slayNeg: 35, prayPres: 25, prayFlat: 3, regen: 50, goldCombat: 350 }, desc: '吸血 +10%、懸賞區域效果抵銷 35%、戰術點數保留 +25%、戰術每次消耗 −3（至少 1）、生命回復 +50%、作戰龍門幣 +350%' },
+    { id: 'pe2', name: '稟賦菁英支柱', icon: P('bskill/bskill_tra_limit_cost'), mods: { famPres: 20, consPres: 20, bankSlots: 50, potPres: 20, 'plus:summon': 20 }, desc: '召喚協議保留 +20%、消耗品保留 +20%、倉庫格數 +50、合劑次數保留 +20%、簽訂協議數量 +20' },
+    { id: 'pe3', name: '專精菁英支柱', icon: P('bskill/bskill_train_all'), mods: { masteryXP: 8, 'int:all': 3, gold: 40, 'dbl:all': 8 }, desc: '精通經驗 +8%、非作戰技能間隔 −3%、龍門幣收入 +40%、所有技能雙倍機率 +8%' },
+  ];
+  ELITE_PILLARS.forEach(p => { p.gold = 250000000; p.cost = [['30063', 10000], ['30014', 10000]]; });
   const OBSTACLES = OBST.map((pair, slot) => pair.map(([name, ic, t, xp, gold, mods, cost], k) => ({ id: 'ob' + slot + k, slot, name, icon: 'assets/stage/' + ic + '.jpg', time: t, xp, gold, mods, cost, buildGold: [500, 2000, 6000, 15000, 40000, 90000, 180000, 350000, 600000, 1000000][slot], lv: slot === 0 ? 1 : slot * 10 })));
 
   // ═════ 源石技藝（法術）═════
-  const SPELLS = [
-    { id: 'sp1', name: '精神爆發', icon: P('skill/amiya_2'), lv: 1, max: 30, runes: [['rn1', 1]] },
-    { id: 'sp2', name: '獄火之環', icon: P('skill/lava2_2'), lv: 10, max: 55, runes: [['rn1', 2], ['rn2', 1]] },
-    { id: 'sp3', name: '霜濤覆嶺', icon: P('skill/sbell2_2'), lv: 20, max: 85, runes: [['rn2', 2], ['rn3', 1]] },
-    { id: 'sp4', name: '初雷', icon: P('skill/leizi_2'), lv: 30, max: 115, runes: [['rn2', 2], ['rn3', 2]] },
-    { id: 'sp5', name: '天墜之火', icon: P('skill/skfire_2'), lv: 40, max: 150, runes: [['rn3', 3], ['rn4', 1]] },
-    { id: 'sp6', name: '火山', icon: P('skill/amgoat_3'), lv: 55, max: 195, runes: [['rn4', 2], ['rn5', 1]] },
-    { id: 'sp7', name: '灼地', icon: P('skill/ifrit_3'), lv: 70, max: 245, runes: [['rn4', 3], ['rn5', 2]] },
-    { id: 'sp8', name: '黃昏', icon: P('skill/surtr_3'), lv: 85, max: 300, runes: [['rn5', 3], ['rn6', 2]] },
+  // v39：比照梅沃爾 20 種標準法術（風／水／地／火 × 打擊・彈・爆・波動・湧流，等級與最大傷害照搬）
+  const SP_EL = [['風', ['leizi_2', 'mint_1', 'mint_2', 'aglina_1', 'aglina_2']], ['水', ['sbell2_2', 'skadi2_1', 'skadi2_2', 'iris_2', 'skadi2_3']], ['地', ['dusk_1', 'dusk_2', 'ling_1', 'ling_2', 'dusk_3']], ['火', ['skfire_2', 'lava2_2', 'ifrit_2', 'amgoat_3', 'ifrit_3']]];
+  const SP_TIER = [['之打擊', [1, 3, 6, 10], [20, 45, 70, 95], k => [['rn1', k + 1]]], ['之彈', [14, 16, 19, 23], [90, 105, 120, 135], k => [['rn1', 2], ['rn2', k + 1]]],
+    ['之爆', [28, 30, 33, 37], [130, 145, 160, 175], k => [['rn2', 2], ['rn3', k + 1]]], ['之波動', [43, 45, 48, 52], [170, 185, 200, 215], k => [['rn3', 3], ['rn4', k + 1]]],
+    ['之湧流', [57, 61, 64, 70], [210, 225, 240, 255], k => [['rn4', 3], ['rn5', k + 1]]]];
+  const SPELLS = [];
+  SP_TIER.forEach(([sfx, lvs, mx, rn], t) => SP_EL.forEach(([el, ics], k) => SPELLS.push({ name: el + sfx, icon: P('skill/' + ics[t]), lv: lvs[k], max: mx[k], runes: rn(k) })));
+  SPELLS.sort((a, b) => a.lv - b.lv).forEach((s, i) => s.id = 'sp' + (i + 1));
+  // 古代源石技藝（梅沃爾 Ancient Magicks）：固定傷害，不受最大傷害加成影響；不能使用弱化術式，武器特殊攻擊無效。需通關指定地城才能使用
+  const ANCIENT = [
+    { id: 'an1', name: '裂風', icon: P('skill/ebnhlz_1'), lv: 70, hits: 3, max: 175, sureAcc: 20000, runes: [['rn5', 6], ['rn6', 2], ['rc1', 2]], dg: 'd5', n: 25, desc: '3 次攻擊，每次最大 175；命中值超過 20,000 時必中' },
+    { id: 'an2', name: '冰錐齊射', icon: P('skill/ebnhlz_2'), lv: 74, hits: 5, max: 170, eSlow: [20, 3], runes: [['rn5', 6], ['rn6', 3], ['rc3', 2]], dg: 'd5', n: 25, desc: '5 次攻擊，每次最大 170；敵人攻擊間隔 +20%，持續 3 回合' },
+    { id: 'an3', name: '點燃', icon: P('skill/surtr_2'), lv: 82, hits: 1, max: 680, eBurn: 10, runes: [['rn5', 8], ['rn6', 3], ['rc6', 2]], dg: 'd5', n: 25, desc: '最大 680 傷害；10% 機率使敵人灼燒（2.5 秒內受到目前生命 15% 的傷害）' },
+    { id: 'an4', name: '陣風', icon: P('skill/logos_1'), lv: 86, hits: 4, max: 200, eStun: 10, sureAcc: 20000, runes: [['rn5', 8], ['rn6', 4], ['rc2', 3]], dg: 'dgA', n: 25, desc: '4 次攻擊，每次最大 200；10% 機率暈眩敵人；命中值超過 20,000 時必中' },
+    { id: 'an5', name: '霜噬', icon: P('skill/logos_2'), lv: 90, hits: 1, max: 750, eFreeze: [30, 2], runes: [['rn5', 10], ['rn6', 4], ['rc5', 3]], dg: 'dgB', n: 25, desc: '最大 750 傷害；30% 機率凍結敵人 2 回合' },
+    { id: 'an6', name: '地震', icon: P('skill/ling_3'), lv: 94, hits: 2, max: 540, eSlow: [50, 1], runes: [['rn5', 10], ['rn6', 5], ['rc4', 3]], dg: 'dgC', n: 25, desc: '2 次攻擊，每次最大 540；敵人攻擊間隔 +50%，持續 1 回合' },
+    { id: 'an7', name: '焚化', icon: P('skill/surtr_3'), lv: 98, hits: 14, max: 63, sureAcc: 20000, runes: [['rn5', 12], ['rn6', 6], ['rc6', 4]], dg: 'dgD', n: 25, desc: '14 次攻擊，每次最大 63；命中值超過 20,000 時必中' },
   ];
   // 非戰鬥源石技藝（梅沃爾 Alt. Magic）：每次 2 秒，經驗計入源石技藝
   const ALT_MAGIC = [
@@ -964,7 +1003,10 @@
     { id: 'drill', group: '工具', name: '源石鑽頭', desc: '源石採掘間隔 −5%（每級）', icon: P('bskill/bskill_man_limit_cost5'), costs: [3000, 20000, 90000, 350000, 1200000], req: ['mining', [1, 10, 30, 50, 70]] },
     { id: 'hook', group: '工具', name: '回收鉤爪', desc: '廢墟回收間隔 −5%（每級）', icon: P('bskill/bskill_recycle_spd_cost4'), costs: [3000, 20000, 90000, 350000, 1200000], req: ['salvage', [1, 10, 30, 50, 70]] },
     { id: 'trap', group: '工具', name: '蟹籠', desc: '釣魚捕獲間隔 −5%（每級；第 7 級 −10%，合計 −40%）', icon: P('bskill/bskill_ctrl_aegir'), costs: [100, 1000, 5000, 20000, 75000, 300000, 2000000], req: ['hunting', [1, 10, 20, 35, 50, 60, 80]] },
-    { id: 'kitchen', group: '工具', name: '宿舍廚具', desc: '炊事燒焦 −10%、雙倍 +5%（每級）', icon: P('bskill/bskill_dorm_senshi'), costs: [5000, 40000, 200000], req: ['cooking', [1, 25, 50]] },
+    // v39：比照梅沃爾三種炊事站升級（取代原創的「宿舍廚具」）
+    { id: 'cFire', group: '炊事站', name: '火堆', desc: '火堆料理經驗 +5／10／15／20／30／40／50／60／70%；最後一級完美機率 +3%', icon: P('bskill/bskill_dorm_senshi'), costs: [20000, 40000, 70000, 100000, 150000, 200000, 300000, 500000, 1000000], req: ['cooking', [1, 10, 25, 35, 45, 55, 60, 75, 90]], mats: ['30061', '30021', '30062', '30022', '30032', '30073', '30103', 'fuel5', '30063'].map((id, i) => [[id, [50, 100, 150, 200, 250, 300, 400, 500, 1000][i]]]) },
+    { id: 'cFurnace', group: '炊事站', name: '烤爐', desc: '烤爐料理完美機率 +1／2／3%、雙倍機率 +0／1／2%', icon: P('bskill/bskill_man_spd1'), costs: [50000, 300000, 1500000], req: ['cooking', [15, 30, 50]], mats: [[['30012', 50]], [['30043', 60]], [['30014', 80]]] },
+    { id: 'cPot', group: '炊事站', name: '燉鍋', desc: '燉鍋料理完美機率 +1／2／3%、雙倍機率 +0／1／2%', icon: P('bskill/bskill_dorm_cook'), costs: [80000, 500000, 2500000], req: ['cooking', [25, 50, 75]], mats: [[['30022', 50]], [['30033', 60]], [['30024', 80]]] },
     { id: 'workshopLv', group: '工具', name: '加工站升級', desc: '加工時材料保留 +4%（每級）', icon: P('bskill/bskill_ws_p3'), costs: [8000, 60000, 300000], req: ['workshop', [1, 25, 50]] },
     { id: 'factoryLv', group: '工具', name: '製造站升級', desc: '製造間隔 −8%（每級）', icon: P('bskill/bskill_man_spd1'), costs: [8000, 60000, 300000], req: ['factory', [1, 25, 50]] },
     { id: 'tradeLv', group: '工具', name: '貿易站升級', desc: '訂單龍門幣 +8%（每級）', icon: P('bskill/bskill_tra_long1'), costs: [8000, 60000, 300000], req: ['trade', [1, 25, 50]] },
@@ -975,6 +1017,11 @@
     { id: 'shSwap', group: '一般', name: '據點換裝許可', desc: '允許在據點作戰途中更換裝備、食物與裝備組（比照梅沃爾 Stronghold Equipment Swapping）', icon: P('bskill/bskill_man_spd_add2'), costs: [30000000], req: null },
     { id: 'autoLoot', group: '一般', name: '自動拾取', desc: '戰利品直接存入倉庫，不需手動拾取', icon: P('bskill/bskill_man_limit_cost1'), costs: [80000], req: null },
     { id: 'squad', group: '一般', name: '編隊擴充', desc: '編隊欄位 +1（基本 4 名）', icon: P('bskill/bskill_ctrl_felyne'), costs: [50000, 500000], req: null },
+    { id: 'multiTree', group: '工具', name: '雙重回收', desc: '可同時回收兩種物資（比照梅沃爾 Multi-Tree）：間隔取兩者較長者，每次兩種都獲得物資與經驗', icon: P('bskill/bskill_recycle_spd_cost4'), costs: [1000000], req: null },
+    { id: 'gHaste', group: '神殿升級', name: '永續急速', desc: '模組工坊、彈藥加工基礎間隔 −15%（需通關「高塔殘響」）', icon: P('enemy/enemy_1548_ltniak'), costs: [50000000], req: null, reqDg: 'dgA', mods: { 'int:crafting': 15, 'int:fletching': 15 } },
+    { id: 'gKnow', group: '神殿升級', name: '擴展知識', desc: '醫療部、源石精煉基礎間隔 −15%（需通關「雪祀深處」）', icon: P('enemy/enemy_2039_syskad'), costs: [50000000], req: null, reqDg: 'dgB', mods: { 'int:pharmacy': 15, 'int:refining': 15 } },
+    { id: 'gNature', group: '神殿升級', name: '自然之主', desc: '源石採掘、廢墟回收基礎間隔 −15%（需通關「大地之鞭」）', icon: P('enemy/enemy_2057_smkght'), costs: [50000000], req: null, reqDg: 'dgC', mods: { 'int:mining': 15, 'int:salvage': 15 } },
+    { id: 'gControl', group: '神殿升級', name: '掌控之藝', desc: '宿舍炊事、發電站、加工站基礎間隔 −15%（需通關「萬火歸一」）', icon: P('enemy/enemy_1563_fthlgj'), costs: [50000000], req: null, reqDg: 'dgD', mods: { 'int:cooking': 15, 'int:power': 15, 'int:workshop': 15 } },
   ];
   const BUY = [
     { id: '7001', price: 5000 }, { id: '32001', price: 25000 }, { id: 'food1', price: 40 }, { id: '3141', price: 8 },
@@ -994,7 +1041,11 @@
     { name: '一般', minLv: 25, maxLv: 60, count: [20, 50], coin: 6, req: 15 },
     { name: '困難', minLv: 50, maxLv: 85, count: [30, 70], coin: 10, req: 40 },
     { name: '精英', minLv: 75, maxLv: 120, count: [40, 90], coin: 16, req: 70 },
+    { name: '大師', minLv: 95, maxLv: 130, count: [50, 100], coin: 25, req: 90, sreq: 85 },
+    { name: '傳奇', minLv: 110, maxLv: 140, count: [60, 120], coin: 40, req: 100, sreq: 95 },
   ];
+  // 梅沃爾：接取新懸賞需支付龍門幣（簡易免費）
+  [0, 2000, 5000, 15000, 25000, 50000].forEach((c, i) => SLAYER_TIERS[i].cost = c);
 
   // ═════ 召喚協議（召喚）═════
   item('sh1', '資質憑證', 'LGG_SHD', 3, 4, 'misc', { desc: '簽訂召喚協議用的憑證。可在商店購買。' });
@@ -1096,11 +1147,160 @@
     { id: 'char_2023_ling', name: '令', src: 'summon', mods: { 'xp:summon': 5 }, icon: P('avatar/char_2023_ling') },
     { id: 'char_4080_lin', name: '林', src: 'town', mods: { townTax: 10 }, icon: P('avatar/char_4080_lin') });
 
+  // ═════ v39：新作戰區域（梅沃爾本體 11 個作戰區域；本作主線 9 區＋芯片＋強敵）═════
+  area('a6', '哥倫比亞・特里蒙', 'Lv 30～55', [
+    ['enemy_1326_cbagen', '特里蒙城防軍', 30], ['enemy_1250_lyengs_2', '萊茵生命高級工程科成員', 34, { type: 'magic' }], ['enemy_1326_cbagen_2', '特里蒙城防軍隊長', 38], ['enemy_1340_bthtbw', '賞金獵人弩手', 42, { elite: true }],
+    ['enemy_1341_bthtms', '賞金獵人擾亂者', 46, { elite: true, type: 'magic' }], ['enemy_1413_mmstck', '賞金獵人「騎士」', 50, { elite: true }], ['enemy_1255_lybgpa_2', 'R-31a 重型動力裝甲', 55, { elite: true }]],
+    [...L(T(2), 14, 2, 3), ...L(T(3), 6, 1, 1), ['30073', 3, 1, 1], ['30083', 3, 1, 1]], ['2003', 0.12]);
+  area('a7', '炎國・尚蜀', 'Lv 50～75', [
+    ['enemy_1195_sfyin', '磨礱', 50], ['enemy_1197_sfshu', '俗心', 54], ['enemy_1203_sfhu', '烹泉', 58, { type: 'ranged' }], ['enemy_1199_sfjin', '身觀', 62, { elite: true }],
+    ['enemy_1201_sfzhi', '墨浪', 66, { elite: true, type: 'magic' }], ['enemy_1205_sfpin', '青花', 70, { elite: true, type: 'ranged' }], ['enemy_1209_sfden', '清明', 75, { elite: true, type: 'magic' }]],
+    [...L(T(3), 10, 1, 2), ['30073', 5, 1, 2], ['30083', 5, 1, 2], ['30093', 4, 1, 1], ...L(T(4), 1, 1, 1)], ['2003', 0.2]);
+  area('a8', '維多利亞・倫蒂尼姆', 'Lv 85～110', [
+    ['enemy_1286_dumcy', '特別行動隊士兵', 85], ['enemy_1289_dubmb', '深池弩炮手', 89], ['enemy_1167_dubow', '深池狙擊手', 93], ['enemy_1176_dusocr', '深池塑能術師', 97, { elite: true }],
+    ['enemy_1170_dushld', '深池重甲衛士', 101, { elite: true }], ['enemy_1273_stmgun', '倫蒂尼姆城防自行炮', 105, { elite: true }], ['enemy_1274_stmram', '蒸汽戰車', 110, { elite: true }]],
+    [...L(T(4), 6, 1, 2), ['30115', 1, 1, 1], ['30125', 1, 1, 1], ['30135', 1, 1, 1], ['rn5', 5, 3, 8], ['4002', 0.3, 1, 1]], ['2004', 0.25]);
+  area('a9', '卡茲戴爾', 'Lv 100～125', [
+    ['enemy_1229_darmy', '薩卡茲王庭軍戰士', 100], ['enemy_1012_dcross', '薩卡茲狙擊手', 104, { elite: true }], ['enemy_1275_dwlock', '薩卡茲王庭軍術師', 108, { elite: true }], ['enemy_1225_dkmage', '薩卡茲子裔鏈術師', 112, { elite: true, type: 'magic' }],
+    ['enemy_1226_dklord', '薩卡茲子裔集恨者', 116, { elite: true }], ['enemy_1271_nhkodo', '薩卡茲枯朽吞噬者', 120, { elite: true }], ['enemy_1272_nhtank', '薩卡茲枯朽戰車', 125, { elite: true }]],
+    [...L(T(4), 5, 2, 3), ['30115', 2, 1, 1], ['30125', 2, 1, 1], ['30135', 2, 1, 1], ['rn6', 5, 3, 8], ['4002', 0.5, 1, 1]], ['2004', 0.35]);
+  { const sl = AREAS.filter(a => a.kind === 'slayer'), rest = AREAS.filter(a => a.kind !== 'slayer'); AREAS.length = 0; AREAS.push(...rest, ...sl); }
+
+  // ═════ v39：模組數據（物品升級材料）═════
+  item('modtok1', '模組數據塊', 'mod_unlock_token', 5, 5000, 'misc', { desc: '升級第 6 階模組至 Lv 2 的材料。神殿地城寶箱、懸賞商店取得。' });
+  item('modtok2', '數據增補條', 'mod_update_token_1', 5, 8000, 'misc', { desc: '升級模組至 Lv 3 的材料。「王庭之霧」與神殿首領掉落。' });
+  item('modtok3', '數據增補儀', 'mod_update_token_2', 6, 20000, 'misc', { desc: '升級模組至 Lv 3 的材料。「王庭之霧」通關時有機率獲得。' });
+  const UPGRADES = [];
+  // 梅沃爾物品升級：第 6 階模組 → Lv 2（數值 ×1.15）→ Lv 3（數值 ×1.3）
+  const UPK = ['acc', 'str', 'rstr', 'mdmg', 'def', 'dr', 'hp', 'regen'];
+  for (const k in CLS) {
+    const b = 'g_' + CLS[k].key + '6', bi = I[b];
+    [[2, 1.15, 65], [3, 1.3, 70]].forEach(([lv, m, req]) => {
+      const g = Object.assign({}, bi.gear, { req, tier: 6 + lv / 10 }); UPK.forEach(s => { if (g[s]) g[s] = Math.round(g[s] * m); });
+      item(b + (lv === 2 ? 'b' : 'c'), bi.name + ' Lv' + lv, bi.icon.replace(/^assets\//, '').replace(/\.png$/, ''), 6, Math.round(bi.sell * m * 2), 'gear', { gear: g, mlv: lv, desc: bi.desc + '・升級 Lv ' + lv + '（數值 ×' + m + '）' });
+    });
+    UPGRADES.push({ id: b + 'b', from: [[b, 1], ['modtok1', 2]], gold: 500000 }, { id: b + 'c', from: [[b + 'b', 1], ['modtok2', 4], ['modtok3', 1]], gold: 2000000 });
+  }
+
+  // ═════ v39：四神殿地城與王庭之霧（梅沃爾 Air／Water／Earth／Fire God Dungeon、Into the Mist）═════
+  const GODS = [
+    { k: 'air', id: 'dgA', name: '高塔殘響', god: '巫王', boss: 'enemy_1548_ltniak', prev: 'd5', req: 70, style: 'SNIPER',
+      en: [['enemy_1241_ltmage', '高塔術師', 100], ['enemy_1086_ltsodr_2', '萊塔尼亞叛兵組長', 101], ['enemy_1088_ltsmer_2', '萊塔尼亞吟唱者', 102], ['enemy_1241_ltmage_2', '歷戰高塔術師', 104], ['enemy_1244_ltssch_2', '殘黨資深陣地術師', 106, { elite: true }],
+        ['enemy_1089_ltlntc_2', '冬靈血巫大師', 108, { elite: true }], ['enemy_1379_ltncdt', '殘黨樂團指揮家', 110, { elite: true, type: 'magic' }], ['enemy_1379_ltncdt_2', '巫王樂團指揮家', 112, { elite: true, type: 'magic' }], ['enemy_1548_ltniak', '赫爾昏佐倫，「巫王」', 115, { boss: true, type: 'magic' }]],
+      gear: [['回響之弩', '003_shwaz'], ['樂章護甲', '002_highmo'], ['安魂曲', '002_hmau'], ['疾風步履', '002_windft'], ['指揮棒', '003_ebnhlz'], ['黑鍵', '004_ebnhlz']], bonus: { mods: { eva: 2 } }, btxt: '閃避 +2%',
+      special: { name: '風暴箭雨', chance: 25, hits: 3, mult: 0.6, sure: true, desc: '25% 機率發動 3 次必中射擊，每次 60% 傷害' } },
+    { k: 'water', id: 'dgB', name: '雪祀深處', god: '伊莎瑪拉', boss: 'enemy_2039_syskad', prev: 'dgA', req: 75, style: 'CASTER',
+      en: [['enemy_1067_snslime', '冰爆源石蟲', 106], ['enemy_1190_krgbow', '冰原獵人', 107, { type: 'ranged' }], ['enemy_1189_krgaxe_2', '冰原戰士隊長', 108], ['enemy_1192_krgscr', '冰原術師', 110], ['enemy_1193_krgbsk', '冰原狂戰士', 112, { elite: true }],
+        ['enemy_1194_krgmtr', '山雪鬼', 114, { elite: true }], ['enemy_1384_winfrz_2', '沉眠高山馱獸', 116, { elite: true }], ['enemy_10076_mpgrou_2', '「風雪中的影子」', 118, { elite: true, type: 'ranged' }], ['enemy_2039_syskad', '伊莎瑪拉，腐化之心', 121, { boss: true, type: 'magic' }]],
+      gear: [['霜語之杖', '003_skadi'], ['冰原鎧', '002_skadi'], ['雪祭聖物', '002_slbell'], ['踏雪靴', '002_bgsnow'], ['祭司面具', '003_mizuki'], ['深海之心', '002_mizuki']], bonus: { mdmg: 2 }, btxt: '技藝傷害 +2%',
+      special: { name: '冰封', chance: 20, hits: 1, mult: 1.3, stun: 1, desc: '20% 機率造成 130% 傷害並使敵人凍結 1 回合' } },
+    { k: 'earth', id: 'dgC', name: '大地之鞭', god: '哈蘭杜汗', boss: 'enemy_2057_smkght', prev: 'dgB', req: 80, style: 'WARRIOR',
+      en: [['enemy_1090_mdsnpr', '泥岩小隊擲能者', 112, { elite: true, type: 'ranged' }], ['enemy_1091_mdhmmr', '泥岩小隊踐行者', 113, { elite: true }], ['enemy_1172_dugago', '守墓石像', 114, { elite: true }], ['enemy_1091_mdhmmr_2', '泥岩小隊踐行者組長', 116, { elite: true }], ['enemy_10078_mprein', '固化源石巨像', 118, { elite: true }],
+        ['enemy_1172_dugago_2', '憤怒的守墓石像', 120, { elite: true }], ['enemy_1092_mdgint_2', '巫術巨像', 122, { elite: true, type: 'magic' }], ['enemy_10078_mprein_2', '活性源石巨像', 124, { elite: true }], ['enemy_2057_smkght', '哈蘭杜汗，大地之鞭', 127, { boss: true }]],
+      gear: [['裂岩戰錘', '003_demkni'], ['岩盾', '003_nian'], ['泥岩之心', '002_mudrok'], ['山脈護脛', '002_cement'], ['礦石羅盤', '002_quercu'], ['地脈晶核', '002_horn']], bonus: { dr: 1 }, btxt: '傷害減免 +1',
+      special: { name: '大地震擊', chance: 20, hits: 1, mult: 1.6, stun: 1, desc: '20% 機率造成 160% 傷害並使敵人暈眩 1 回合' } },
+    { k: 'fire', id: 'dgD', name: '萬火歸一', god: '萬火', boss: 'enemy_1563_fthlgj', prev: 'dgC', req: 85, style: 'WARRIOR',
+      en: [['enemy_1305_mhslim_2', '熾焰源石蟲', 118], ['enemy_1290_duflm', '深池引火者', 119, { type: 'ranged' }], ['enemy_1288_duskls', '深池逐火戰士', 120], ['enemy_1290_duflm_2', '深池引火者隊長', 122, { type: 'ranged' }], ['enemy_1173_duspfr', '深池焚毀者', 124, { elite: true, type: 'magic' }],
+        ['enemy_1292_duskld', '深池逐火護衛', 125, { elite: true }], ['enemy_1129_spklr_2', '無羈的「盛怒」', 126, { elite: true }], ['enemy_1537_mhrors', '火龍', 128, { boss: true, type: 'magic' }], ['enemy_1563_fthlgj', '「萬火歸一」', 133, { boss: true, type: 'magic' }]],
+      gear: [['焚天刃', '003_flamtl'], ['熔岩甲', '002_flamtl'], ['不滅之焰', '002_firwhl'], ['炎翼', '003_phenxi'], ['烈陽旗', '002_sunbr'], ['火種', '002_lava2']], bonus: { str: 6, rstr: 6 }, btxt: '近戰／遠程力量 +6',
+      special: { name: '焚天', chance: 25, hits: 2, mult: 1, desc: '25% 機率連續攻擊 2 次' } },
+  ];
+  const GOD_SLOTS = [['weapon'], ['armor', 'TANK'], ['medic', 'MEDIC'], ['vanguard', 'PIONEER'], ['support', 'SUPPORT'], ['special', 'SPECIAL']];
+  GODS.forEach(g => {
+    g.en.forEach(([eid, n, lv, o]) => enemy(eid, n, lv, Object.assign({ shard: ['gs_' + g.k, 8, 13] }, o || {})));
+    item('gs_' + g.k, g.name + '碎片', 'act26side_token_fragmenta', 5, 50, 'misc', { ovl: P('enemy/' + g.boss), desc: '「' + g.name + '」的敵人掉落。100 個可在物品視窗升級為' + g.name + '寶箱（比照梅沃爾神殿碎片）。' });
+    const loot = [['rn6', 30, 30, 80], ['30115', 12, 1, 3], ['30125', 12, 1, 3], ['30135', 12, 1, 3], ['4002', 8, 1, 2], ['modtok1', 6, 1, 1]];
+    g.gear.forEach(([nm, ic], i) => {
+      const [slot, cls] = GOD_SLOTS[i], id = 'god_' + g.k + i;
+      const st = Object.assign(gearStats(i ? cls : g.style, 7.5), i ? g.bonus : {}, { slot, tier: 7, req: g.req });
+      if (st.mods) st.mods = Object.assign({}, st.mods);
+      item(id, g.name + '・' + nm, 'equip/uniequip_' + ic, 6, 40000, 'gear', { gear: st, desc: g.name + '套組（比照梅沃爾神殿裝備）' + (i ? '・附加' + g.btxt : '') });
+      if (!i) { st.special = g.special; I[id].desc += '。特殊攻擊「' + g.special.name + '」：' + g.special.desc; }
+      loot.push([id, 3, 1, 1]);
+    });
+    item('gc_' + g.k, g.name + '寶箱', 'itempack_main_1', 6, 20000, 'misc', { ovl: P('enemy/' + g.boss), use: 'godChest', loot, desc: '在倉庫打開：隨機獲得「' + g.name + '」套組模組、模組數據塊或高階材料。' });
+    UPGRADES.push({ id: 'gc_' + g.k, from: [['gs_' + g.k, 100]], gold: 5000 });
+    DUNGEONS.push({ id: g.id, name: g.name, icon: P('enemy/' + g.boss), enemies: g.en.map(x => x[0]), reward: [['rn6', 10, 30, 60], ['30115', 4, 1, 3], ['30125', 4, 1, 3], ['30135', 4, 1, 3], ['4002', 2, 1, 2], ['modtok2', 1, 1, 1]], gold: [100000, 150000], chest: 'gc_' + g.k, firstClear: 1500, prev: g.prev, god: g.k });
+  });
+  [['enemy_1267_nhpbr', '薩卡茲枯朽戰士', 125], ['enemy_1268_nhnrs', '薩卡茲枯朽術師', 126], ['enemy_1229_darmy_2', '薩卡茲王庭軍精銳戰士', 128], ['enemy_1275_dwlock_2', '薩卡茲王庭軍精銳術師', 130, { elite: true }], ['enemy_1364_spnaxe', '薩卡茲骸骨鞭笞者', 132, { elite: true }],
+    ['enemy_1226_dklord_2', '薩卡茲子裔集怒者', 134, { elite: true }], ['enemy_1272_nhtank_2', '尖端薩卡茲枯朽戰車', 136, { elite: true }], ['enemy_2089_skzjkl', '奎隆，摩訶薩埵權化', 138, { boss: true }], ['enemy_2082_skzdd', '博卓卡斯替，聖衛銃騎', 140, { boss: true, type: 'ranged' }], ['enemy_2081_skztxs', '特雷西斯，黑冠尊主', 145, { boss: true }]]
+    .forEach(([eid, n, lv, o]) => enemy(eid, n, lv, o));
+  DUNGEONS.push({ id: 'dgE', name: '王庭之霧', icon: P('enemy/enemy_2081_skztxs'), enemies: ['enemy_1267_nhpbr', 'enemy_1268_nhnrs', 'enemy_1229_darmy_2', 'enemy_1275_dwlock_2', 'enemy_1364_spnaxe', 'enemy_1226_dklord_2', 'enemy_1272_nhtank_2', 'enemy_2089_skzjkl', 'enemy_2082_skzdd', 'enemy_2081_skztxs'],
+    reward: [['modtok2', 10, 1, 2], ['4002', 6, 2, 4], ['rn6', 6, 60, 120]], extra: [['modtok3', 0.25, 1]], gold: [1000000, 1000000], firstClear: 3000, prev: 'dgD', combatLv: 90, mist: true });
+  BOUNTY_SHOP.push({ id: 'modtok1', name: '模組數據塊', price: 2500, item: true });
+
+  // ═════ v39：敵人特殊攻擊與被動（梅沃爾 Monster Special Attacks／Passives）═════
+  const ESP = {
+    smash: ['重擊', 20, { mult: 1.5 }, '20% 機率：造成 150% 傷害'],
+    combo: ['連擊', 20, { hits: 2, mult: 0.8 }, '20% 機率：連續攻擊 2 次，每次 80% 傷害'],
+    stun: ['震盪打擊', 15, { stun: 1 }, '15% 機率：命中時使你暈眩 1 回合（無法攻擊、受到傷害 +30%）'],
+    bleed: ['撕裂', 20, { dot: ['流血', 60, 5] }, '20% 機率：命中時使你流血，5 秒內共受到其最大傷害 60% 的傷害'],
+    snipe: ['精準狙擊', 20, { sure: 1, mult: 1.25 }, '20% 機率：必中攻擊，傷害 ×1.25'],
+    barrage: ['掃射', 15, { hits: 3, mult: 0.5 }, '15% 機率：連射 3 次，每次 50% 傷害'],
+    poison: ['毒素', 20, { dot: ['中毒', 80, 10] }, '20% 機率：命中時使你中毒，10 秒內共受到其最大傷害 80% 的傷害'],
+    slow: ['遲滯射擊', 20, { slow: [30, 3] }, '20% 機率：命中時你的攻擊間隔 +30%，持續 3 回合'],
+    burn: ['灼燒', 25, { dot: ['灼燒', 50, 3] }, '25% 機率：命中時使你灼燒，3 秒內共受到其最大傷害 50% 的傷害'],
+    freeze: ['凍結', 15, { freeze: 1 }, '15% 機率：命中時使你凍結 1 回合（無法攻擊、受到傷害 +30%）'],
+    sleep: ['催眠', 12, { sleep: 2 }, '12% 機率：命中時使你沉睡 2 回合（無法攻擊、受到傷害 +20%）'],
+    drain: ['汲取', 20, { heal: 100 }, '20% 機率：回復造成傷害 100% 的生命'],
+    weaken: ['削弱', 20, { weak: [20, 3] }, '20% 機率：命中時你的最大傷害 −20%，持續 3 回合'],
+  };
+  const EPAS = { dr: ['堅甲', '受到的傷害 −{v}%'], regen: ['再生', '每次攻擊時回復 {v}% 最大生命'], enrage: ['狂怒', '生命低於一半時最大傷害 +{v}%'], reflect: ['荊棘', '反彈受到傷害的 {v}%'] };
+  const mkSp = (k, o) => Object.assign({ k, name: ESP[k][0], chance: ESP[k][1], desc: ESP[k][3] }, ESP[k][2], o || {});
+  const mkPas = (k, v) => ({ k, v, name: EPAS[k][0], desc: EPAS[k][1].replace('{v}', v) });
+  const KW = [[/源石蟲|毒|腐|枯朽/, 'poison'], [/冰|霜|雪|凍|寒/, 'freeze'], [/火|焰|焚|燃|熾/, 'burn'], [/狙|弩/, 'snipe'], [/吞噬|收割|血巫|吸/, 'drain'], [/穿刺|刀|劍|鞭|撕|狂奔/, 'bleed'], [/錘|粉碎|破陣|巨像|戰車|攻堅|石像/, 'stun'], [/吟唱|輕語|巫/, 'weaken']];
+  const SP_POOL = { melee: ['smash', 'combo', 'stun', 'bleed'], ranged: ['snipe', 'barrage', 'poison', 'slow'], magic: ['burn', 'freeze', 'sleep', 'drain', 'weaken'] };
+  const hsh = s => { let h = 7; for (const ch of s) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return h; };
+  const BOSS_SP = {
+    enemy_1548_ltniak: [[{ name: '終末樂章', chance: 20, hits: 4, mult: 0.6, sure: 1, desc: '20% 機率：4 次必中攻擊，每次 60% 傷害' }, mkSp('weaken'), mkSp('sleep')], [mkPas('reflect', 10), mkPas('regen', 0.3)]],
+    enemy_2039_syskad: [[mkSp('freeze'), mkSp('drain'), { name: '腐化之心', chance: 20, dot: ['腐化', 120, 10], desc: '20% 機率：命中時 10 秒內共受到其最大傷害 120% 的傷害' }], [mkPas('regen', 0.5)]],
+    enemy_2057_smkght: [[{ name: '大地之鞭', chance: 20, mult: 1.8, stun: 1, desc: '20% 機率：造成 180% 傷害並使你暈眩 1 回合' }, mkSp('combo'), mkSp('bleed')], [mkPas('dr', 25)]],
+    enemy_1537_mhrors: [[mkSp('burn'), mkSp('smash')], [mkPas('enrage', 30)]],
+    enemy_1563_fthlgj: [[{ name: '萬火歸一', chance: 25, hits: 3, mult: 0.7, dot: ['灼燒', 60, 3], desc: '25% 機率：3 次攻擊，每次 70% 傷害並使你灼燒' }, mkSp('burn'), mkSp('barrage')], [mkPas('enrage', 40), mkPas('dr', 10)]],
+    enemy_2089_skzjkl: [[{ name: '摩訶薩埵', chance: 20, mult: 2, desc: '20% 機率：造成 200% 傷害' }, mkSp('stun'), mkSp('combo')], [mkPas('regen', 0.3)]],
+    enemy_2082_skzdd: [[mkSp('snipe'), { name: '聖衛鳴鐘', chance: 20, hits: 4, mult: 0.55, desc: '20% 機率：連射 4 次，每次 55% 傷害' }, mkSp('slow')], [mkPas('dr', 20)]],
+    enemy_2081_skztxs: [[{ name: '黑冠', chance: 20, hits: 3, mult: 0.8, sure: 1, desc: '20% 機率：3 次必中攻擊，每次 80% 傷害' }, mkSp('weaken'), mkSp('stun', { chance: 10 }), mkSp('bleed', { chance: 10 })], [mkPas('dr', 15), mkPas('enrage', 30)]],
+    enemy_1503_talula: [[mkSp('burn', { chance: 30 }), mkSp('combo')], [mkPas('enrage', 30)]],
+    enemy_1505_frstar: [[mkSp('freeze'), mkSp('slow', { desc: '20% 機率：命中時你的攻擊間隔 +30%，持續 3 回合' })], [mkPas('dr', 10)]],
+    enemy_1507_mephi: [[mkSp('drain'), mkSp('weaken')], [mkPas('regen', 0.5)]],
+  };
+  for (const id in E) {
+    const e = E[id]; if (e.base) continue;
+    if (BOSS_SP[id]) { [e.sp, e.pas] = BOSS_SP[id]; continue; }
+    const n = e.boss ? 3 : e.elite ? 2 : e.lv >= 15 ? 1 : 0; e.sp = []; e.pas = [];
+    if (!n) continue;
+    const keys = [], kw = KW.find(([re]) => re.test(e.name)), pool = SP_POOL[e.type], h = hsh(id);
+    if (kw) keys.push(kw[1]);
+    for (let i = 0; keys.length < n && i < 12; i++) { const k = pool[(h + i * 3) % pool.length]; if (!keys.includes(k)) keys.push(k); }
+    e.sp = keys.map(k => mkSp(k));
+    if (e.boss) { const k = ['dr', 'regen', 'enrage', 'reflect'][h % 4]; e.pas.push(mkPas(k, { dr: 15, regen: 0.3, enrage: 30, reflect: 10 }[k])); }
+    else if (e.elite && e.lv >= 40) { const k = /盾|重裝|重甲|裝甲|戰車|巨像|石像/.test(e.name) ? 'dr' : ['dr', 'regen', 'enrage', 'reflect'][h % 4]; e.pas.push(mkPas(k, { dr: 10, regen: 0.2, enrage: 20, reflect: 5 }[k])); }
+  }
+  for (const id in E) { const e = E[id]; if (e.base) { e.sp = E[e.base].sp; e.pas = E[e.base].pas; } }
+
+  // ═════ v39：城鎮信仰、季節、地形（梅沃爾 Township Worship／Seasons／Biomes）═════
+  TOWN_B.push({ id: 'shrine', name: '祈禱所', ic: 'trap_617_xb2otml', lv: 10, max: 20, w: 1, fx: { worship: 20 }, cost: { stone: 40, build: 40, gold: 3000 }, icon: P('avatar/trap_617_xb2otml') },
+    { id: 'statue', name: '神像', ic: 'trap_594_xb2ostn', lv: 40, max: 16, w: 0, fx: { worship: 100, happy: 1 }, cost: { stone: 200, metal: 80, gold: 50000 }, icon: P('avatar/trap_594_xb2ostn') });
+  // 每季 3 天（城鎮演算 864 次），春→夏→秋→冬
+  const SEASONS = [
+    { id: 'spring', name: '春', happy: 50, edu: 50, gold: 0, prod: { food: 25, med: 25 }, txt: '幸福 +50%、教育 +50%、糧食與藥品產量 +25%' },
+    { id: 'summer', name: '夏', happy: 0, edu: 25, gold: 25, prod: { stone: -25, metal: -25 }, txt: '教育 +25%、稅收 +25%、石材與鐵礦石產量 −25%' },
+    { id: 'fall', name: '秋', happy: 0, edu: 0, gold: 0, prod: { build: 25 }, txt: '木材產量 +25%' },
+    { id: 'winter', name: '冬', happy: -50, edu: -50, gold: -50, prod: { stone: 25, metal: 25, food: -25, med: -25, build: -25 }, txt: '幸福 −50%、教育 −50%、稅收 −50%、石材與鐵礦石 +25%、糧食／藥品／木材 −25%' },
+  ];
+  const SEASON_TICKS = 864;
+  // 信仰：與四座神殿地城的神祇對應（梅沃爾 Aeris／Glacia／Terran／Ragnar）；信仰值上限 2000，達到 5／25／50／85／95% 時解鎖效果，祂的季節效果加倍
+  const DEITIES = [['aeris', '巫王', 'enemy_1548_ltniak', 'spring', 'food', 'med'], ['glacia', '伊莎瑪拉', 'enemy_2039_syskad', 'winter', 'metal', 'stone'], ['terran', '哈蘭杜汗', 'enemy_2057_smkght', 'fall', 'build', 'stone'], ['ragnar', '萬火', 'enemy_1563_fthlgj', 'summer', 'metal', 'food']]
+    .map(([id, name, ic, season, a, b]) => ({ id, name, icon: P('enemy/' + ic), season, cps: [[0, { prod: { [a]: -10 } }], [5, { prod: { [a]: 10 } }], [25, { cost: 15 }], [50, { prod: { [a]: 25, [b]: 15 } }], [85, { prod: { [b]: 25 }, happy: 10 }], [95, { cost: 25, edu: 10 }]] }));
+  // 地形：每座建築都蓋在某個地形上，地形改變該建築的資源產量
+  const BIOMES = [['grass', '草原', 1, { food: 25 }], ['forest', '森林', 1, { build: 25 }], ['mount', '山地', 1, { stone: 25, metal: 10 }], ['water', '水域', 1, { food: 10, med: 10 }],
+    ['swamp', '沼澤', 15, { med: 50, food: -25 }], ['valley', '谷地', 15, { food: 10, build: 10, stone: 10, metal: 10, med: 10 }], ['arid', '荒漠平原', 15, { metal: 25, stone: 25, food: -25 }],
+    ['jungle', '叢林', 35, { build: 50, med: 25, food: -10 }], ['desert', '沙漠', 35, { stone: 50, metal: 25, food: -50 }], ['snow', '雪原', 35, { metal: 50, food: -50 }]].map(([id, name, lv, mul]) => ({ id, name, lv, mul, max: 40 }));
   // 精通代幣（梅沃爾 Mastery Token）：每個有精通的技能一種，使用後精通池 +0.1% 上限
   for (const id in I) if (I[id].name.includes('{SK}') || (I[id].desc || '').includes('{SK}')) { const k = I[id].capeOf || I[id].glove; I[id].name = I[id].name.replace('{SK}', SK[k].name); I[id].desc = I[id].desc.replace('{SK}', SK[k].name); }
   ['farming', ...Object.keys(A)].forEach(k => { if (SK[k] && !I['mtok_' + k]) item('mtok_' + k, SK[k].name + '精通代幣', 'MTL_SKILL2', 3, 0, 'misc', { mtok: k, use: 'mtok', desc: '使用後「' + SK[k].name + '」精通池增加上限的 0.1%。' }); });
   BOUNTY_SHOP.push({ id: 'autoFight', name: '自動懸賞作戰', desc: '自動接取的新懸賞會直接切換為作戰目標（地城中不會切換；可在懸賞頁關閉）', icon: P('item/1stact'), price: 3000, once: true });
   window.RI = { I, SK, A, E, AREAS, CLS, CLASS_PASSIVE, ELITE_GOLD, SHOP, BUY, CATS, LINES, NONCOMBAT, GATHER, ARTISAN_PRES, GEMS, HUNT_AREAS, FISH_SPECIAL, FISH_JUNK,
     FARM, PLOTS, INTEL_AREAS, CAPES, GLOVES, POT, POTIONS, GEAR_SLOTS, OBSTACLES, SPELLS, CURSES, AURAS, ALT_MAGIC, RAID, TACTICS, DUNGEONS, PETS, BOUNTY_SHOP, SLAYER_TIERS, TAROT_UNIQUE, TAROT_STD_ML, TAROT_UQ_ML, POT_TIER_ML, ROMAN,
-    FAM, SYNERGY, TOWN_RES, TOWN_B, TOWN_DONATE, TOWN_TRADE, TOWN_TASKS, CONSUMABLES, STRONGHOLDS, SH_TIER, ENH, SH_RUNS, PILLARS };
+    FAM, SYNERGY, TOWN_RES, TOWN_B, TOWN_DONATE, TOWN_TRADE, TOWN_TASKS, CONSUMABLES, STRONGHOLDS, SH_TIER, ENH, SH_RUNS, PILLARS, ELITE_PILLARS, ANCIENT, UPGRADES, ESP, SEASONS, SEASON_TICKS, DEITIES, BIOMES, GODS };
 })();

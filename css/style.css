@@ -341,3 +341,11 @@ img.bsk.l { width: 40px; height: 40px; }
 #itip b { font-size: 13px; }
 #itip .tip-n { margin-top: 4px; color: #ffcf53; }
 #itip .tip-src { margin-top: 4px; color: #9fb4c8; }
+
+/* v39 */
+.ic .ovl{position:absolute;right:-2px;bottom:-2px;width:52%;height:52%;object-fit:contain;filter:drop-shadow(0 0 2px #000);pointer-events:none}
+.ic .tier.perf{background:#e0702a;color:#fff}
+.esp div{line-height:1.5}
+.spell.lock{opacity:.45}
+#pStatus,#eStatus{min-height:1.2em;margin-top:2px}
+

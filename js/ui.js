@@ -11,7 +11,7 @@
   const pct = v => (v * 100).toFixed(1).replace(/\.0$/, '') + '%';
   function ic(id, q, size) {
     const it = I[id]; if (!it) return '';
-    return `<span class="ic r${it.r} ${size || ''}${it.cat === 'seed' ? ' seed' : ''}" data-tip="${id}"><img src="${it.icon}" alt="${esc(it.name)}" loading="lazy">${it.mtok || it.capeOf ? `<img class="ovl" src="${SK[it.mtok || it.capeOf].icon}" alt="">` : ''}${it.potion ? `<span class="tier">${['I', 'II', 'III'][it.tier]}</span>` : ''}${q != null ? `<span class="q">${fmt(q)}</span>` : ''}</span>`;
+    return `<span class="ic r${it.r} ${size || ''}${it.cat === 'seed' ? ' seed' : ''}" data-tip="${id}"><img src="${it.icon}" alt="${esc(it.name)}" loading="lazy">${it.mtok || it.capeOf ? `<img class="ovl" src="${SK[it.mtok || it.capeOf].icon}" alt="">` : ''}${it.ovl ? `<img class="ovl" src="${it.ovl}" alt="">` : ''}${it.potion ? `<span class="tier">${['I', 'II', 'III'][it.tier]}</span>` : it.mlv ? `<span class="tier">Lv${it.mlv}</span>` : it.perf ? '<span class="tier perf">★</span>' : ''}${q != null ? `<span class="q">${fmt(q)}</span>` : ''}</span>`;
   }
   const stars = r => `<span class="stars r${r}">${'★'.repeat(r)}</span>`;
   const TYPE_NAME = { melee: '近戰', ranged: '遠程', magic: '法術' };
@@ -98,12 +98,12 @@
     if (sc === 'gather') return R.GATHER.includes(k); if (sc === 'artisan') return R.ARTISAN_PRES.includes(k);
     if (sc === 'skill') return SK[k].type !== 'combat'; if (sc === 'combat') return k === 'combat'; return sc === k;
   }
-  const MOD_NAME = { xpAll: '基建技能經驗 +{v}%', gold: '作戰龍門幣 +{v}%', acc: '命中 +{v}%', maxhit: '最大傷害 +{v}%', eva: '閃避 +{v}%', dr: '傷害減免 +{v}', hp: '最大生命 +{v}', regen: '生命回復 +{v}%', stealth: '情報隱匿 +{v}', farmYield: '收成 +{v}%', masteryXP: '精通經驗 +{v}%', burn: '燒焦機率 −{v}%', loot: '掉落 +{v}%', mdmg: '源石技藝傷害 +{v}%', townTax: '城鎮稅收 +{v}%', fishSp: '釣魚特殊收穫機率 +{v}%' };
+  const MOD_NAME = { xpAll: '基建技能經驗 +{v}%', gold: '作戰龍門幣 +{v}%', acc: '命中 +{v}%', maxhit: '最大傷害 +{v}%', eva: '閃避 +{v}%', dr: '傷害減免 +{v}', hp: '最大生命 +{v}', regen: '生命回復 +{v}%', stealth: '情報隱匿 +{v}', farmYield: '收成 +{v}%', masteryXP: '精通經驗 +{v}%', burn: '燒焦機率 −{v}%', loot: '掉落 +{v}%', mdmg: '源石技藝傷害 +{v}%', townTax: '城鎮稅收 +{v}%', fishSp: '釣魚特殊收穫機率 +{v}%', lifesteal: '吸血 +{v}%', slayNeg: '懸賞區域負面效果 −{v}%', prayPres: '戰術保留 +{v}%', prayFlat: '戰術每次消耗 −{v}', goldCombat: '作戰龍門幣 +{v}%', famPres: '召喚協議保留 +{v}%', consPres: '消耗品保留 +{v}%', bankSlots: '倉庫格數 +{v}', potPres: '藥劑次數保留 +{v}%', minHitPct: '最小傷害 +{v}%', reflect: '反彈傷害 {v}%', ammoPres: '彈藥保留 +{v}%', regenFlat: '每次回復額外 +{v}', perfect: '完美烹調 +{v}%', hid: '', trainCost: '演習建造費用 −{v}%', prayCost: '戰術消耗 −{v}%', townCost: '城鎮建材費用 −{v}%' };
   function modText(m) {
     return Object.keys(m).map(k => {
       const v = m[k]; let t;
       if (MOD_NAME[k]) t = MOD_NAME[k].replace('{v}', v);
-      else { const [kind, s] = k.split(':'); const n = s === 'all' ? '所有技能' : SK[s] ? SK[s].name : s; t = ({ xp: n + '經驗 +' + v + '%', int: n + '間隔 −' + v + '%', dbl: n + '雙倍 +' + v + '%', pres: n + '保留 +' + v + '%' })[kind]; }
+      else { const [kind, s] = k.split(':'); const n = s === 'all' ? '所有技能' : SK[s] ? SK[s].name : s; t = ({ xp: n + '經驗 +' + v + '%', int: n + '間隔 −' + v + '%', dbl: n + '雙倍 +' + v + '%', pres: n + '保留 +' + v + '%', life: ({ melee: '近戰', ranged: '遠程', magic: '源石技藝' }[s] || n) + '吸血 +' + v + '%', hid: ({ attack: '近戰命中', strength: '近戰力量', ranged: '遠程', magic: '源石技藝' }[s] || n) + '隱藏等級 +' + v, plus: n + '額外 +' + v + '%' })[kind] || (k + ' ' + v); }
       return v < 0 ? `<span class="bad">${t.replace('+-', '−').replace('−-', '+')}</span>` : t;
     }).join('、');
   }
@@ -126,6 +126,8 @@
     extra.push('雙倍 ' + pct(G.doubleChance(a)));
     if (a.in) extra.push('保留 ' + pct(G.presChance(a)));
     if (a.burn) extra.push('燒焦 ' + pct(G.burnChance(a)));
+    if (a.station) extra.push('完美 ' + pct(G.perfectChance(a)));
+    if (S.action.id2) { const b = G.findAct(k, S.action.id2); extra.push('雙樹：' + actName(b)); }
     if (k === 'intel') extra.push('成功率 ' + pct(G.stealChance(a)));
     if (k === 'hunting') { const r = G.fishRoll(a); extra.push('漁獲 ' + pct(r.fish), '雜物 ' + pct(r.junk), '特殊 ' + pct(r.special)); }
     return `<div class="card cur-card hl"><div class="cur-act">${a.out && I[a.out[0]] && !a.icon ? ic(a.out[0], G.have(a.out[0]), 'l') : `<img class="big-ic" src="${actIcon(a)}" alt="">`}<div>
@@ -141,7 +143,7 @@
   }
   function actCard(a, opts) {
     opts = opts || {};
-    const S = G.S, on = S.action && S.action.skill === a.skill && S.action.id === a.id;
+    const S = G.S, on = S.action && S.action.skill === a.skill && (S.action.id === a.id || S.action.id2 === a.id);
     const lock = G.skillLv(a.skill) < a.lv;
     const ml = G.masteryLv(a.skill, a.id);
     const outQ = a.out && I[a.out[0]] ? G.have(a.out[0]) : null;
@@ -205,6 +207,13 @@
         return `<div class="sec-h">${ar.name}<small>Lv ${ar.lv}・區域專屬掉落（每件 ${(auc * 100).toFixed(1)}%）${ar.uniques.map(u => ic(u, null, 's')).join('')}</small></div>
           <div class="acts">${list.map(a => actCard(a, { extra: G.skillLv(k) >= a.lv ? `<div class="meta">察覺 ${a.per}・隱匿 ${Math.round(G.stealthOf(a))}・成功率 <b class="${G.stealChance(a) > 0.8 ? 'ok' : ''}">${pct(G.stealChance(a))}</b>・物品加倍 ${pct(G.stealDoubleChance(a))}・龍門幣 1～${Math.round(a.gold * G.stealGold(a))}${a.unique ? `・專屬 ${(G.uniqueChance(a) * 100).toFixed(3)}%` : ''}</div><div class="ins">${a.loot.map(id => ic(id, null, 's')).join('')}${a.unique ? '<span class="dim small">｜專屬</span>' + ic(a.unique, null, 's') : ''}</div>` : '' })).join('')}</div>`;
       }).join('') + `<div class="card small dim"><b>情報蒐集（比照梅沃爾盜竊）</b>：成功率 =（100＋隱匿）÷（100＋察覺）。隱匿 = 技能等級＋對象精通等級（精通 99 再 +75）＋加成。<br>精通每級龍門幣 +1%；精通 50 動作間隔 −0.2 秒。專屬掉落機率 =（100＋隱匿）÷（10000×察覺）；區域專屬掉落每件 1/500，精通池 95% 時 ×3。</div>`;
+    } else if (k === 'cooking') {
+      const S = G.S, STN = [['fire', '灶台', 'cFire', '火堆升級提高烹調經驗（最高 +70%），最後一級完美機率 +3%'], ['furnace', '烤爐', 'cFurnace', '每級完美機率 +1%、雙倍機率 +0／1／2%'], ['pot', '燉鍋', 'cPot', '每級完美機率 +1%、雙倍機率 +0／1／2%']];
+      body = '<div class="dim small" style="margin-bottom:8px">比照梅沃爾：三個炊事站各自選定一道料理。主動烹調時，另外兩站已選定的料理會以 5 倍時間「被動烹調」（無經驗、無精通、不燒焦也不會完美）。精通每 10 級完美機率 +5%（最多 45%），精通 99 再 +50%；完美料理回復量 +10%。炊事站升級在商店。</div>' + STN.map(([st, nm, up, note]) => {
+        const list = acts.filter(a => a.station === st), sel = S.cook.sel[st], n = G.upg(up);
+        return `<div class="sec-h">${nm} <small>升級 Lv ${n}・${note}${sel ? '・已選：' + actName(G.findAct('cooking', sel)) : ''}</small></div>
+          <div class="acts">${list.map(a => actCard(a, { extra: `<div class="meta">回復 ${I[a.out[0]].heal}・完美 ${pct(G.perfectChance(a))}${I['perf_' + a.out[0]] ? '（' + I['perf_' + a.out[0]].heal + '）' : ''} ${G.skillLv('cooking') < a.lv ? '' : `<span role="button" tabindex="0" class="btn sm ${sel === a.id ? 'pri' : ''}" data-act="cookSel" data-st="${st}" data-id="${a.id}">${sel === a.id ? '已選為被動' : '選為被動'}</span>`}</div>` })).join('')}</div>`;
+      }).join('');
     } else if (k === 'workshop' || k === 'crafting' || k === 'pharmacy' || k === 'fletching' || k === 'refining') {
       const cats = [...new Set(acts.map(a => a.cat))];
       if (k === 'pharmacy') acts.forEach(a => G.potOut(a));
@@ -213,7 +222,7 @@
     } else {
       body = `<div class="acts">${acts.map(a => actCard(a)).join('')}</div>`;
       if (k === 'mining') body = '<div class="dim small" style="margin-bottom:8px">每次採掘有 1% 機率額外挖到源石結晶（含至純源石）。</div>' + body;
-      if (k === 'salvage') body = '<div class="dim small" style="margin-bottom:8px">每次回收有 0.5% 機率找到進貨通行證（可開出種苗）。</div>' + body;
+      if (k === 'salvage') body = '<div class="dim small" style="margin-bottom:8px">每次回收有 0.5% 機率找到進貨通行證（可開出種苗）。' + (G.upg('multiTree') ? '<span class="acc">已購買雙線回收：進行中再點另一項即可同時回收兩種（間隔取較長者，兩種都得到物資與經驗）。</span>' : '商店的「雙線回收」可同時回收兩種物資（比照梅沃爾 Multi-Tree）。') + '</div>' + body;
       if (k === 'recruit') body = '<div class="dim small" style="margin-bottom:8px">招募等級越高，出現高星幹員的機率越高。重複幹員會提升潛能。</div>' + body;
     }
     return head + curPanel(k) + body;
@@ -260,10 +269,15 @@
     if (b.prod) for (const r in b.prod) p.push(`每次演算 +${b.prod[r]} ${TOWN_RES[r].name}`);
     const fx = b.fx || {};
     if (fx.house) p.push('居住上限 +' + fx.house); if (fx.happy) p.push('幸福 +' + fx.happy + '%'); if (fx.edu) p.push('教育 +' + fx.edu + '%');
-    if (fx.health) p.push('健康 +' + fx.health + '%'); if (fx.power) p.push('生產 +' + fx.power + '%'); if (fx.tax) p.push('稅收 +' + fx.tax + '%');
+    if (fx.health) p.push('健康 +' + fx.health + '%'); if (fx.worship) p.push('信仰 +' + fx.worship); if (fx.power) p.push('生產 +' + fx.power + '%'); if (fx.tax) p.push('稅收 +' + fx.tax + '%');
     if (b.mods) p.push('<span class="acc">羅德島：' + modText(b.mods) + '</span>');
     if (b.w) p.push('需人手 ' + b.w);
     return p.join('・') + '（每座）';
+  }
+  function deityTxt(fx) {
+    const p = []; for (const r in fx.prod || {}) p.push(TOWN_RES[r].name + '產量 ' + (fx.prod[r] > 0 ? '+' : '') + fx.prod[r] + '%');
+    if (fx.cost) p.push('建材費用 −' + fx.cost + '%'); if (fx.happy) p.push('幸福 +' + fx.happy + '%'); if (fx.edu) p.push('教育 +' + fx.edu + '%');
+    return p.join('、');
   }
   function renderTown() {
     const S = G.S, T = S.town, st = G.townStats(), lv = G.skillLv('town');
@@ -275,15 +289,26 @@
       <span>健康</span><span class="${st.health < 50 ? 'bad' : ''}">${Math.round(st.health)}%</span><span>生產倍率</span><span>×${st.mult.toFixed(2)}</span>
       <span>稅率</span><span><select id="taxSel" aria-label="稅率">${[0, 5, 10, 15, 20, 25].map(v => `<option value="${v}" ${T.tax === v ? 'selected' : ''}>${v}%</option>`).join('')}</select></span>
       <span>每次稅收</span><span>${fmt(st.gold)} 龍門幣</span>
-      <span>每次經驗</span><span>${fmt(st.xp)}</span><span>下次演算</span><span data-towntick>—</span></div>
-      <div class="small dim" style="margin-top:6px">每 5 分鐘演算一次（離線照算，上限同離線作業）。居民每人每次消耗 0.5 糧食；缺糧時健康大跌、人口流失。稅率越高，幸福越低（每 1% −1.5 幸福）。幸福與教育提高生產。</div></div>
+      <span>每次經驗</span><span>${fmt(st.xp)}</span><span>下次演算</span><span data-towntick>—</span>
+      <span>季節</span><span><b>${st.season.name}</b>（剩 ${G.seasonLeft()} 次演算）</span><span>信仰值</span><span>${fmt(st.worship)} / 2000（${(st.worship / 20).toFixed(1)}%）</span></div>
+      <div class="small acc" style="margin-top:4px">${st.season.name}季：${st.season.txt}</div>
+      <div class="row" style="margin-top:6px"><button class="btn sm" data-act="townHeal" ${T.health >= 100 ? 'disabled' : ''}>用藥品恢復健康（每 1% 需 ${G.healCost()} 藥品）</button></div>
+      <div class="small dim" style="margin-top:6px">每 5 分鐘演算一次（離線照算，上限同離線作業）。居民每人每次消耗 0.5 糧食；缺糧時健康 −40%、人口流失。比照梅沃爾：城鎮 15 級起每次演算 25% 機率健康 −1%（最低 20%），健康決定可容納的人口；用藥品恢復。稅率越高，幸福越低（每 1% −1.5 幸福）。每季 3 天輪替。</div></div>
       <div class="sec-h">資源 <small>儲存上限 ${fmt(st.cap)}（隨等級提升）</small></div>
       <div class="tres">${Object.keys(TOWN_RES).map(r => `<div class="tr"><img src="${TOWN_RES[r].icon}" alt=""><div><b>${TOWN_RES[r].name}</b><div class="num">${fmt(T.res[r])}</div><div class="small ${st.net[r] < 0 ? 'bad' : 'ok'}">${sgn(st.net[r])}/次</div></div></div>`).join('')}</div>`;
-    html += `<div class="sec-h">建築 <small>已建 ${st.built} 座</small></div><div class="shop">${TOWN_B.map(b => {
-      const n = S.town.b[b.id] || 0, lock = lv < b.lv, full = n >= b.max, c = G.townCost(b);
+    const dei = T.deity && R.DEITIES.find(x => x.id === T.deity), wp = st.worship / 20;
+    html += `<div class="sec-h">信仰 <small>建造祈禱所與神像累積信仰值；達到檢查點後生效，祂的季節時正面效果加倍。首次選擇免費，之後更換 50,000,000 龍門幣</small></div><div class="shop">${R.DEITIES.map(d => `<div class="it ${T.deity === d.id ? 'done' : ''}"><img src="${d.icon}" alt=""><div class="info"><b>${d.name}</b> <span class="small dim">${R.SEASONS.find(s => s.id === d.season).name}季加倍</span><div class="d">${d.cps.map(([at, fx]) => `<span class="${T.deity === d.id && (at === 0 ? wp < 5 : wp >= at) ? 'ok' : 'dim'}">${at === 0 ? '未滿 5%' : at + '%'}：${deityTxt(fx)}</span>`).join('<br>')}</div></div>${T.deity === d.id ? '<span class="ok small">信仰中</span>' : `<button class="btn sm" data-act="deity" data-id="${d.id}">${T.deity ? '改信（50M）' : '信仰'}</button>`}</div>`).join('')}</div>`;
+    const bio = tab.biome || 'grass';
+    html += `<div class="sec-h">地形 <small>建築要蓋在已開墾的土地上，地形會改變產量；開墾費用 ${fmt(G.landCost())} 龍門幣／格</small></div><div class="tabs">${R.BIOMES.map(b => { const x = T.bio[b.id]; return `<button class="${bio === b.id ? 'on' : ''}" data-act="tab" data-key="biome" data-v="${b.id}" ${lv < b.lv ? 'disabled title="需要 Lv ' + b.lv + '"' : ''}>${b.name} ${x ? G.landUsed(b.id) + '/' + x.land : lv < b.lv ? 'Lv ' + b.lv : '0/0'}</button>`; }).join('')}</div>`;
+    const bm = R.BIOMES.find(b => b.id === bio), bx = T.bio[bio] || { land: 0, b: {} };
+    html += `<div class="card small"><b>${bm.name}</b>：${Object.keys(bm.mul).map(r => TOWN_RES[r].name + (bm.mul[r] > 0 ? ' +' : ' ') + bm.mul[r] + '%').join('、')}・土地 ${G.landUsed(bio)}/${bx.land}（上限 ${bm.max}）
+      <button class="btn sm" data-act="buyLand" data-id="${bio}" data-n="1" ${lv < bm.lv || bx.land >= bm.max ? 'disabled' : ''}>開墾 1 格</button><button class="btn sm" data-act="buyLand" data-id="${bio}" data-n="5" ${lv < bm.lv || bx.land >= bm.max ? 'disabled' : ''}>開墾 5 格</button>
+      ${Object.keys(bx.b).filter(id => bx.b[id]).length ? '<div class="dim">此地建築：' + Object.keys(bx.b).filter(id => bx.b[id]).map(id => TOWN_B.find(b => b.id === id).name + ' ×' + bx.b[id]).join('、') + '</div>' : ''}</div>`;
+    html += `<div class="sec-h">建築 <small>已建 ${st.built} 座・蓋在「${bm.name}」</small></div><div class="shop">${TOWN_B.map(b => {
+      const n = S.town.b[b.id] || 0, lock = lv < b.lv, full = n >= b.max, c = G.townCost(b), noLand = G.landUsed(bio) >= bx.land;
       return `<div class="it ${lock ? 'lock' : ''}"><img src="${b.icon}" alt=""><div class="info"><b>${b.name}</b> <span class="small dim">${n}/${b.max}</span><div class="d">${bEffect(b)}</div>
         ${lock ? `<div class="small bad">需要城鎮建設 Lv ${b.lv}</div>` : full ? '' : `<div class="ins">${townCostHtml(c)}</div>`}</div>
-        ${full ? '<span class="ok small">已滿</span>' : `<button class="btn sm" data-act="townBuild" data-id="${b.id}" ${lock || !G.townCanPay(c) ? 'disabled' : ''}>建造</button>`}</div>`;
+        ${full ? '<span class="ok small">已滿</span>' : `<button class="btn sm" data-act="townBuild" data-id="${b.id}" ${lock || noLand || !G.townCanPay(c) ? 'disabled' : ''}>${noLand ? '沒有空地' : '建造'}</button>`}</div>`;
     }).join('')}</div>`;
     const donate = TOWN_DONATE.filter(([id]) => G.have(id) > 0);
     html += `<div class="sec-h">物資交流</div><div class="card"><b>捐贈倉庫物資</b> <span class="small dim">把材料轉成城鎮資源</span>
@@ -345,6 +370,10 @@
       ${R.PILLARS.map(p => `<div class="ob ${S.train.pillar === p.id ? 'on' : ''}"><img src="${p.icon}" alt="" style="width:56px;height:56px;object-fit:contain;background:#111215;padding:6px"><div class="info"><b>${p.name}</b><div class="small acc">${p.desc}</div>
         ${S.train.pillar === p.id ? '<span class="ok small">啟用中</span>' : `<div class="ins">${p.cost.map(([m, n]) => `<span class="req ${G.have(m) >= n ? '' : 'bad'}">${ic(m, null, 's')}${fmt(n)}</span>`).join('')}<span class="req ${S.gold >= Math.ceil(p.gold * cm) ? '' : 'bad'}"><img src="assets/item/GOLD.png" style="width:22px;height:22px" alt="">${fmt(Math.ceil(p.gold * cm))}</span></div>
         <button class="btn sm" data-act="pillar" data-id="${p.id}" ${lv < 99 || !full ? 'disabled' : ''}>建造</button>`}</div></div>`).join('')}</div></div>`;
+    html += `<div class="sec-h">菁英支柱 <small>需先建好一般支柱；與一般支柱同時生效（梅沃爾資料片《使者王座》的 Elite Pillars）</small></div><div class="obst"><div class="oslot ${lv < 99 || !S.train.pillar ? 'lock' : ''}"><div class="sh">菁英支柱 <small>${!S.train.pillar ? '需先建造一般支柱' : S.train.elite ? '已啟用' : '未建造'}</small></div>
+      ${R.ELITE_PILLARS.map(p => `<div class="ob ${S.train.elite === p.id ? 'on' : ''}"><img src="${p.icon}" alt="" style="width:56px;height:56px;object-fit:contain;background:#111215;padding:6px"><div class="info"><b>${p.name}</b><div class="small acc">${p.desc}</div>
+        ${S.train.elite === p.id ? '<span class="ok small">啟用中</span>' : `<div class="ins">${p.cost.map(([m, n]) => `<span class="req ${G.have(m) >= n ? '' : 'bad'}">${ic(m, null, 's')}${fmt(n)}</span>`).join('')}<span class="req ${S.gold >= Math.ceil(p.gold * cm) ? '' : 'bad'}"><img src="assets/item/GOLD.png" style="width:22px;height:22px" alt="">${fmt(Math.ceil(p.gold * cm))}</span></div>
+        <button class="btn sm" data-act="elitePillar" data-id="${p.id}" ${lv < 99 || !S.train.pillar ? 'disabled' : ''}>建造</button>`}</div></div>`).join('')}</div></div>`;
     return html;
   }
   // 塔羅
@@ -378,9 +407,10 @@
       <div class="fighter" id="fP">
         <div class="who"><img src="${leader ? 'assets/avatar/' + leader + '.png' : 'assets/avatar/char_002_amiya.png'}" alt=""><div style="flex:1;min-width:0"><b>羅德島小隊</b> ${typeBadge(type)}<div class="small dim">${leader ? CLASS_PASSIVE[OPS[leader].cls] : '尚未編隊'}</div></div></div>
         <div class="bar hp"><i id="pHP"></i><span class="lbl" id="pHPt"></span></div>
-        <div class="bar" style="margin-top:4px"><i id="pAtk" class="atkbar"></i></div>
+        <div class="bar" style="margin-top:4px"><i id="pAtk" class="atkbar"></i></div><div class="small bad" id="pStatus"></div>
         <div class="style-sel" style="margin-top:8px">${styles.map(([k, n]) => `<button class="${P.style === k ? 'on' : ''}" data-act="style" data-v="${k}">${n}</button>`).join('')}</div>
-        ${type === 'magic' ? `<div class="spells">${SPELLS.map(sp => `<button class="spell ${S.spell === sp.id ? 'on' : ''} ${G.skillLv('arts') < sp.lv ? 'lock' : ''}" data-act="spell" data-id="${sp.id}" title="${sp.name}：Lv ${sp.lv}，最大傷害 ${sp.max}"><img src="${sp.icon}" alt=""><span>${sp.name}</span><span class="ins">${sp.runes.map(([r, n]) => ic(r, n, 's')).join('')}</span></button>`).join('')}</div>
+        ${type === 'magic' ? `<div class="spells">${SPELLS.map(sp => `<button class="spell ${S.spell === sp.id && !P.ancient ? 'on' : ''} ${G.skillLv('arts') < sp.lv ? 'lock' : ''}" data-act="spell" data-id="${sp.id}" title="${sp.name}：Lv ${sp.lv}，最大傷害 ${sp.max}"><img src="${sp.icon}" alt=""><span>${sp.name}</span><span class="ins">${sp.runes.map(([r, n]) => ic(r, n, 's')).join('')}</span></button>`).join('')}</div>
+          <div class="small dim" style="margin:6px 0 2px">古代源石技藝（固定傷害，不受加成影響；不能搭配弱化術式、武器特殊攻擊無效；需通關指定地城）${P.ancient ? '：<b class="acc">' + P.ancient.name + '</b>・' + P.ancient.desc : ''}</div><div class="spells">${R.ANCIENT.map(an => `<button class="spell ${S.ancient === an.id ? 'on' : ''} ${G.ancientOk(an) ? '' : 'lock'}" data-act="ancient" data-id="${an.id}" title="${an.name}：Lv ${an.lv}・${an.desc}・需通關「${G.dgById(an.dg).name}」${an.n} 次（目前 ${S.dungeons[an.dg] || 0} 次）"><img src="${an.icon}" alt=""><span>${an.name}</span><span class="ins">${an.runes.map(([r, n]) => ic(r, n, 's')).join('')}</span></button>`).join('')}</div>
           ${[['弱化術式', CURSES, 'curse', S.curse, '每 3 次攻擊施放一次'], ['增益術式', AURAS, 'aura', S.aura, '每次攻擊消耗結晶']].map(([h, list, k, cur, note]) => `<div class="small dim" style="margin:6px 0 2px">${h}（${note}，再點一次取消）${cur ? '：<b class="acc">' + list.find(x => x.id === cur).name + '</b>・' + list.find(x => x.id === cur).desc : ''}</div><div class="spells">${list.map(x => `<button class="spell ${cur === x.id ? 'on' : ''} ${G.skillLv('arts') < x.lv ? 'lock' : ''}" data-act="${k}" data-id="${x.id}" title="${x.name}：Lv ${x.lv}，${x.desc}"><img src="${x.icon}" alt=""><span>${x.name}</span><span class="ins">${x.runes.map(([r, n]) => ic(r, n, 's')).join('')}</span></button>`).join('')}</div>`).join('')}` : ''}
         <div class="stats">
           <span>攻擊間隔 <b>${sec(P.interval)}</b></span><span>最大傷害 <b>${e ? G.playerMaxHit(e) : P.maxHit}</b></span>
@@ -400,8 +430,8 @@
         <div class="who"><img src="${e.icon}" alt=""><div style="flex:1"><b>${e.name}</b> ${typeBadge(e.type)}<div class="small dim">Lv ${e.lv}${c.dungeon ? (G.dgById(c.dungeon).sh ? '・據點「' : '・地城「') + G.dgById(c.dungeon).name + '」第 ' + (c.idx + 1) + '/' + G.dgById(c.dungeon).enemies.length + ' 戰' : ''}</div></div>
           <button class="btn red sm" data-act="stop">撤退</button></div>
         <div class="bar hp e"><i id="eHP"></i><span class="lbl" id="eHPt"></span></div>
-        <div class="bar" style="margin-top:4px"><i id="eAtk" class="atkbar e"></i></div>
-        <div class="stats"><span>最大傷害 <b>${G.enemyMaxHit(e)}</b></span><span>命中率 <b>${pct(G.enemyHitChance(e))}</b></span><span>攻擊間隔 <b>${e.interval} 秒</b></span><span>相剋 <b>${['劣勢', '—', '優勢'][G.triangle(type, e.type) + 1]}</b></span></div>
+        <div class="bar" style="margin-top:4px"><i id="eAtk" class="atkbar e"></i></div><div class="small acc" id="eStatus"></div>
+        <div class="stats"><span>最大傷害 <b>${G.enemyMaxHit(e)}</b></span><span>命中率 <b>${pct(G.enemyHitChance(e))}</b></span><span>攻擊間隔 <b>${e.interval} 秒</b></span><span>相剋 <b>${['劣勢', '—', '優勢'][G.triangle(type, e.type) + 1]}</b></span></div>${espHtml(e)}
         <div class="clog" id="clog"></div>` : `<div class="dim" style="padding:20px 0;text-align:center">尚未出擊。從下方選擇作戰區域與敵人。<br><span class="small">相剋：近戰 → 遠程 → 法術 → 近戰</span></div>`}
       </div>
     </div>`;
@@ -411,6 +441,7 @@
       const id = S.equip[s];
       return `<button class="eslot" data-act="slot" data-slot="${s}">${id ? ic(id, s === 'quiver' ? S.qn[S.eqSet] || 0 : s === 'consumable' ? S.cn[S.eqSet] || 0 : null) : '<span class="ic empty"></span>'}<span class="small">${GEAR_SLOTS[s]}</span><span class="small dim">${id ? I[id].name : '空'}</span></button>`;
     }).join('')}</div>`;
+    if (S.dungeons.dgE > 0) html += `<div class="row" style="margin-top:6px"><button class="eslot" data-act="passiveSlot">${S.passive ? ic(S.passive) : '<span class="ic empty"></span>'}<span class="small">戰鬥被動欄</span><span class="small dim">${S.passive ? I[S.passive].name : '空'}</span></button><span class="small dim">只取模組的被動效果，不計數值（比照梅沃爾王庭之霧解鎖的 Combat Passive Slot）</span></div>`;
     html += `<div class="sec-h">召喚物 <small>每次攻擊消耗 1 次協議</small></div>` + famPanel();
     // 戰利品
     html += `<div class="sec-h">戰利品 <small>${S.loot.length}/50 ${G.upg('autoLoot') ? '・已啟用自動拾取' : ''}</small></div>
@@ -435,7 +466,7 @@
     } else if (tab.combatArea === '地城') {
       html += `<div class="enemies">${DUNGEONS.map(d => {
         const ok = G.dungeonUnlocked(d), n = S.dungeons[d.id] || 0, pet = PETS.find(p => p.id === d.pet);
-        return `<div class="enemy ${ok ? '' : 'lock'} ${c && c.dungeon === d.id ? 'on' : ''}"><img src="${d.icon}" alt=""><div class="info"><b>${d.name}</b>${d.side ? ' <span class="small dim">支線</span>' : ''}${d.enemies.length} 戰・推薦 Lv ${E[d.enemies[d.enemies.length - 1]].lv}・通關 ${n} 次<br>${n ? '' : '首次通關：合成玉 ' + d.firstClear + '、尋訪憑證<br>'}${ok ? '' : `<span class="bad">${d.slayerLv ? '需懸賞 ' + d.slayerLv : '需先通關前一地城'}</span><br>`}夥伴：${S.pets[d.pet] ? pet.name : '？？？'}</div>
+        return `<div class="enemy ${ok ? '' : 'lock'} ${c && c.dungeon === d.id ? 'on' : ''}"><img src="${d.icon}" alt=""><div class="info"><b>${d.name}</b>${d.side ? ' <span class="small dim">支線</span>' : ''}${d.enemies.length} 戰・推薦 Lv ${E[d.enemies[d.enemies.length - 1]].lv}・通關 ${n} 次<br>${n ? '' : '首次通關：合成玉 ' + d.firstClear + '、尋訪憑證' + (d.mist ? '、解鎖戰鬥被動欄' : '') + '<br>'}${d.gold ? '通關：龍門幣 ' + fmt(d.gold[0]) + (d.gold[1] > d.gold[0] ? '～' + fmt(d.gold[1]) : '') + (d.chest ? '、' + I[d.chest].name : '') + '<br>' : ''}${d.god ? '敵人掉落' + I['gs_' + d.god].name + '<br>' : ''}${ok ? '' : `<span class="bad">${d.slayerLv && G.skillLv('bounty') < d.slayerLv ? '需懸賞 ' + d.slayerLv : d.combatLv && G.combatLevel() < d.combatLv ? '需戰鬥等級 ' + d.combatLv : '需先通關「' + G.dgById(d.prev).name + '」'}</span><br>`}${d.pet ? '夥伴：' + (S.pets[d.pet] ? pet.name : '？？？') : ''}</div>
           <button class="btn sm" data-act="dungeon" data-id="${d.id}" ${ok ? '' : 'disabled'}>進入</button></div>`;
       }).join('')}</div>`;
     } else {
@@ -444,12 +475,24 @@
     }
     return html;
   }
+  function espHtml(e) {
+    const sp = e.sp || [], pa = e.pas || [];
+    if (!sp.length && !pa.length) return '';
+    return `<div class="small esp" style="margin-top:6px">${sp.map(s => `<div><b>⚔ ${s.name}</b> <span class="dim">${s.desc}</span></div>`).join('')}${pa.map(p => `<div><b class="acc">◆ ${p.name}</b> <span class="dim">${p.desc}</span></div>`).join('')}</div>`;
+  }
   function enemyCard(e, a) {
     const S = G.S, on = S.combat && S.combat.enemy === e.id && !S.combat.dungeon;
     const why = G.canFight(e.id);
     return `<div class="enemy ${on ? 'on' : ''} ${why ? 'lock' : ''}"><img src="${e.icon}" alt="" loading="lazy"><div class="info"><b>${e.name}${e.boss ? ' <span class="tag2">首領</span>' : e.elite ? ' <span class="tag2">精英</span>' : ''}</b>
-      Lv ${e.lv} ${typeBadge(e.type)}・生命 ${fmt(e.hp)}<br>對你最大傷害 ${G.enemyMaxHit(e)}・你的命中 ${pct(G.playerHitChance(e))}<br>擊破 ${fmt(S.kills[e.id] || 0)}${S.slayer.task && S.slayer.task.enemy === e.id ? ' <span class="acc">懸賞目標</span>' : ''}</div>
+      Lv ${e.lv} ${typeBadge(e.type)}・生命 ${fmt(e.hp)}<br>對你最大傷害 ${G.enemyMaxHit(e)}・你的命中 ${pct(G.playerHitChance(e))}<br>${(e.sp || []).length || (e.pas || []).length ? '<span class="small dim" title="' + esc((e.sp || []).map(s => s.name + '：' + s.desc).concat((e.pas || []).map(p => p.name + '：' + p.desc)).join('\n')) + '">特殊：' + (e.sp || []).map(s => s.name).concat((e.pas || []).map(p => p.name)).join('、') + '</span><br>' : ''}擊破 ${fmt(S.kills[e.id] || 0)}${S.slayer.task && S.slayer.task.enemy === e.id ? ' <span class="acc">懸賞目標</span>' : ''}</div>
       <button class="btn sm" data-act="fight" data-id="${e.id}" ${why ? 'disabled title="' + why + '"' : ''}>${on ? '作戰中' : '出擊'}</button></div>`;
+  }
+  function passiveModal() {
+    const S = G.S, list = Object.keys(S.bank).filter(id => G.passiveOk(id));
+    openModal(`<h2>戰鬥被動欄</h2><div class="small dim">放入的模組只提供被動效果（首飾的被動、神殿套組的附加效果等），不計命中、力量等數值；不能放主武器、斗篷、手套、彈藥與消耗品。</div>
+      ${S.passive ? `<div class="card">目前：${ic(S.passive)} ${I[S.passive].name}<div class="small dim">${gearLine(S.passive)}</div><button class="btn sm" data-act="passiveSet" data-id="">取下</button></div>` : ''}
+      ${list.length ? list.map(id => `<div class="row card">${ic(id, G.have(id))}<div style="flex:1;min-width:0"><b>${I[id].name}</b><div class="small dim">${gearLine(id)}</div></div><button class="btn sm pri" data-act="passiveSet" data-id="${id}">放入</button></div>`).join('') : '<div class="dim">倉庫中沒有具備被動效果的模組。</div>'}
+      <button class="btn" data-act="close">關閉</button>`);
   }
   function slotModal(slot) {
     const S = G.S;
@@ -505,8 +548,8 @@
   function renderBounty() {
     const S = G.S, t = S.slayer.task;
     return skillHead('bounty') + `<div class="card">${t ? `<div class="row"><img src="${E[t.enemy].icon}" style="width:56px;height:56px;object-fit:contain" alt=""><div style="flex:1"><b>目前懸賞：${E[t.enemy].name}</b><div>剩餘 <b class="acc">${t.left}</b> 隻・難度 ${SLAYER_TIERS[t.tier].name}・每隻賞金 ${SLAYER_TIERS[t.tier].coin}</div></div><button class="btn pri sm" data-act="fight" data-id="${t.enemy}">前往作戰</button></div>` : '<div class="dim">目前沒有懸賞任務。</div>'}
-      <div class="row" style="margin-top:10px">${SLAYER_TIERS.map((tt, i) => `<button class="btn sm" data-act="task" data-i="${i}" ${G.combatLevel() < tt.req ? 'disabled' : ''}>${t ? '更換' : '接取'}${tt.name}懸賞（戰鬥 ${tt.req}+）</button>`).join('')}</div>
-      ${G.upg('autoFight') ? `<div class="row small" style="margin-top:6px"><button class="btn sm ${S.opts.autoFight !== false ? 'pri' : ''}" data-act="autoFightTgl">自動懸賞作戰：${S.opts.autoFight !== false ? '開' : '關'}</button></div>` : ''}<div class="small dim" style="margin-top:6px">合約賞金：${ic('bounty', G.have('bounty'), 's')}　懸賞等級提升後可進入「懸賞區域」與高階地城。更換任務不會扣除賞金。</div></div>
+      <div class="row" style="margin-top:10px">${SLAYER_TIERS.map((tt, i) => `<button class="btn sm" data-act="task" data-i="${i}" ${G.combatLevel() < tt.req || (tt.sreq && G.skillLv('bounty') < tt.sreq) || S.gold < (tt.cost || 0) ? 'disabled' : ''}>${t ? '更換' : '接取'}${tt.name}懸賞（戰鬥 ${tt.req}+${tt.sreq ? '・懸賞 ' + tt.sreq + '+' : ''}${tt.cost ? '・' + fmt(tt.cost) + ' 龍門幣' : '・免費'}）</button>`).join('')}</div>
+      ${G.upg('autoFight') ? `<div class="row small" style="margin-top:6px"><button class="btn sm ${S.opts.autoFight !== false ? 'pri' : ''}" data-act="autoFightTgl">自動懸賞作戰：${S.opts.autoFight !== false ? '開' : '關'}</button></div>` : ''}<div class="small dim" style="margin-top:6px">合約賞金：${ic('bounty', G.have('bounty'), 's')}　懸賞等級提升後可進入「懸賞區域」與高階地城。比照梅沃爾：接取或更換懸賞需支付龍門幣（簡易免費）。</div></div>
       <div class="sec-h">懸賞商店</div><div class="shop">${BOUNTY_SHOP.map(b => `<div class="it">${b.item ? ic(b.id) : `<img src="${b.icon}" alt="">`}<div class="info"><b>${b.name}</b><div class="d">${b.desc || I[b.id].desc || ''}</div><div class="small">價格：${b.price} 賞金</div></div><button class="btn sm" data-act="bountyBuy" data-id="${b.id}" ${b.once && G.upg(b.id) ? 'disabled' : ''}>${b.once && G.upg(b.id) ? '已購買' : '兌換'}</button></div>`).join('')}</div>`;
   }
 
@@ -566,6 +609,8 @@
     openModal(`<div class="row">${ic(id, null, 'l')}<div><h2 style="margin:0">${it.name}</h2><div class="dim small">${CATS[it.cat] || ''}・持有 ${fmt(n)}・單價 ${fmt(it.sell)} 龍門幣</div></div></div>
       ${it.desc ? `<p class="dim">${it.desc}</p>` : ''}${it.heal ? `<p>回復生命 ${it.heal}</p>` : ''}${it.gear ? `<p class="small">${gearLine(id)}</p>` : ''}${it.potion ? `<p class="small acc">${it.txt}</p>` : ''}${it.fam ? `<p class="small">${famDesc(FAM[id])}</p>` : ''}
       ${uses.length ? `<details><summary class="small">用途（${uses.length}）</summary><div class="small dim">${uses.slice(0, 40).join('<br>')}</div></details>` : ''}
+      ${G.upgradesFrom(id).map(u => { const ok = G.S.gold >= u.gold && u.from.every(([x, q]) => G.have(x) >= q); return `<div class="card small"><b>升級為 ${I[u.id].name}</b>${I[u.id].gear ? '<div class="dim">' + gearLine(u.id) + '</div>' : ''}<div class="ins">${u.from.map(([x, q]) => `<span class="req ${G.have(x) >= q ? '' : 'bad'}">${ic(x, null, 's')}${q}</span>`).join('')}<span class="req ${G.S.gold >= u.gold ? '' : 'bad'}"><img src="assets/item/GOLD.png" style="width:22px;height:22px" alt="">${fmt(u.gold)}</span></div><button class="btn sm pri" data-act="upItem" data-id="${u.id}" data-src="${id}" data-n="1" ${ok ? '' : 'disabled'}>升級</button>${!I[u.id].gear ? `<button class="btn sm" data-act="upItem" data-id="${u.id}" data-src="${id}" data-n="1000" ${ok ? '' : 'disabled'}>全部升級</button>` : ''}</div>`; }).join('')}
+      ${it.use === 'godChest' ? `<details><summary class="small">可能開出</summary><div class="ins">${it.loot.map(([x, w]) => `<span class="req" title="${I[x].name}">${ic(x, null, 's')}${(w / it.loot.reduce((s, l) => s + l[1], 0) * 100).toFixed(1)}%</span>`).join('')}</div></details>` : ''}
       <div class="row" style="margin:10px 0">${btns.join('')}</div>
       <div class="row" style="margin-bottom:8px"><span class="small">分頁：</span>${Array.from({ length: BANK_TABS }, (_, i) => `<button class="btn sm ${(G.S.bankTab[id] || 0) === i ? 'pri' : ''}" data-act="mvtab" data-id="${id}" data-t="${i}">${i + 1}</button>`).join('')}</div>
       ${G.S.bankLock[id] ? '<div class="small dim">已鎖定，無法出售。</div>' : ''}${it.sell && !G.S.bankLock[id] ? `<div class="row"><span class="small">出售：</span><button class="btn sm" data-act="sell" data-id="${id}" data-n="1">1</button><button class="btn sm" data-act="sell" data-id="${id}" data-n="10">10</button><button class="btn sm" data-act="sell" data-id="${id}" data-n="${Math.max(0, n - 1)}">保留 1</button><button class="btn sm red" data-act="sell" data-id="${id}" data-n="${n}">全部（${fmt(n * it.sell)}）</button></div>` : ''}
@@ -573,15 +618,16 @@
   }
 
   // ═════ 商店 ═════
+  const skOk = u => !u.req || G.skillLv(u.req[0]) >= u.req[1][G.upg(u.id)];
   function renderShop() {
     const S = G.S;
     const groups = [...new Set(SHOP.map(u => u.group))];
     let html = '<h1 class="ph">商店</h1>';
     groups.forEach(g => {
       html += `<div class="sec-h">${g}</div><div class="shop">${SHOP.filter(u => u.group === g).map(u => {
-        const c = G.shopCost(u), lv = G.upg(u.id), ok = G.shopReqOk(u);
-        return `<div class="it"><img src="${u.icon}" alt=""><div class="info"><b>${u.name}</b> <span class="small dim">${lv}/${u.costs.length}</span><div class="d">${u.desc}</div>${c != null && u.req ? `<div class="small ${ok ? 'dim' : 'bad'}">需要${SK[u.req[0]].name} Lv ${u.req[1][lv]}</div>` : ''}</div>
-          ${c == null ? '<span class="ok small">已滿級</span>' : `<button class="btn sm" data-act="buyUp" data-id="${u.id}" ${S.gold < c || !ok ? 'disabled' : ''}>${fmt(c)}</button>`}</div>`;
+        const c = G.shopCost(u), lv = G.upg(u.id), ok = G.shopReqOk(u), mt = c != null && G.shopMats(u), mOk = !mt || mt.every(([m, n]) => G.have(m) >= n);
+        return `<div class="it"><img src="${u.icon}" alt=""><div class="info"><b>${u.name}</b> <span class="small dim">${lv}/${u.costs.length}</span><div class="d">${u.desc}</div>${c != null && u.req ? `<div class="small ${skOk(u) ? 'dim' : 'bad'}">需要${SK[u.req[0]].name} Lv ${u.req[1][lv]}</div>` : ''}${c != null && u.reqDg ? `<div class="small ${S.dungeons[u.reqDg] ? 'dim' : 'bad'}">需通關「${G.dgById(u.reqDg).name}」</div>` : ''}${mt ? `<div class="ins">${mt.map(([m, n]) => `<span class="req ${G.have(m) >= n ? '' : 'bad'}">${ic(m, null, 's')}${fmt(n)}</span>`).join('')}</div>` : ''}</div>
+          ${c == null ? '<span class="ok small">已滿級</span>' : `<button class="btn sm" data-act="buyUp" data-id="${u.id}" ${S.gold < c || !ok || !mOk ? 'disabled' : ''}>${fmt(c)}</button>`}</div>`;
       }).join('')}</div>`;
     });
     // 技能斗篷（梅沃爾：技能 99 級，1,000,000）
@@ -743,6 +789,13 @@
       set('pAtk', 100 - c.pT / P.interval * 100); set('eAtk', c.spawn > 0 ? 0 : 100 - c.eT / (e.interval * 1000) * 100);
       const pt = $('#pHPt'); if (pt) pt.textContent = Math.max(0, Math.floor(S.hp)) + ' / ' + P.maxHp;
       const et = $('#eHPt'); if (et) et.textContent = c.spawn > 0 ? '下一個敵人出現中…' : Math.max(0, c.ehp) + ' / ' + e.hp;
+      const ps = c.ps || {}, st = [];
+      if (ps.stun > 0) st.push('暈眩 ' + ps.stun + ' 回合'); if (ps.freeze > 0) st.push('凍結 ' + ps.freeze + ' 回合'); if (ps.sleep > 0) st.push('沉睡 ' + ps.sleep + ' 回合');
+      if (ps.slow && ps.slow.n > 0) st.push('遲滯 ' + ps.slow.n + ' 回合'); if (ps.weak && ps.weak.n > 0) st.push('削弱 ' + ps.weak.n + ' 回合');
+      (ps.dots || []).forEach(d => st.push(d.name + ' ' + d.left + ' 秒'));
+      const pe = $('#pStatus'); if (pe) pe.textContent = st.length ? '狀態：' + st.join('、') : '';
+      const es = []; if (c.stun > 0) es.push('無法行動 ' + c.stun + ' 回合'); if (c.eslow && c.eslow.n > 0) es.push('遲滯 ' + c.eslow.n + ' 回合'); if (c.edot) es.push('灼燒');
+      const ee = $('#eStatus'); if (ee) ee.textContent = es.length ? '狀態：' + es.join('、') : '';
     } else if (page === 'combat') {
       const P = G.P; const el = document.getElementById('pHP'); if (el) el.style.width = (G.S.hp / P.maxHp * 100) + '%';
       const pt = $('#pHPt'); if (pt) pt.textContent = Math.floor(G.S.hp) + ' / ' + P.maxHp;
@@ -973,7 +1026,16 @@
       case 'famSlot': famModal(+d.slot); return;
       case 'famEq': G.equipFam(d.id, +d.slot); closeModal(); break;
       case 'famUn': G.unequipFam(+d.slot); break;
-      case 'townBuild': G.townBuild(d.id); break;
+      case 'townBuild': G.townBuild(d.id, tab.biome || 'grass'); break;
+      case 'buyLand': G.townBuyLand(d.id, +d.n); break;
+      case 'deity': if (!S.town.deity || confirm('更換信仰需要 50,000,000 龍門幣，確定？')) G.setDeity(d.id); break;
+      case 'townHeal': G.townHeal(); break;
+      case 'elitePillar': G.buildElitePillar(d.id); break;
+      case 'ancient': G.setAncient(d.id); break;
+      case 'cookSel': G.setCookSel(d.st, d.id); break;
+      case 'upItem': G.upgradeItem(d.id, +d.n); if (G.have(d.src) > 0) itemModal(d.src); else closeModal(); break;
+      case 'passiveSlot': passiveModal(); return;
+      case 'passiveSet': G.setPassive(d.id || null); closeModal(); break;
       case 'donate': G.townDonate(d.id, +d.n); break;
       case 'townTrade': G.townTrade(+d.i, +d.n); break;
       case 'claim': G.claimTask(d.id); break;

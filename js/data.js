@@ -133,16 +133,23 @@
     ['tree1', '觀賞植物', 'avatar/trap_590_xb2oflr', 'tree', 15, 60, 120],
     ['tree2', '自由的樹', 'enemy/enemy_10152_nstree', 'tree', 40, 180, 350],
     ['tree3', '巨蕈', 'avatar/trap_015_tree', 'tree', 65, 360, 800],
+    // 比照梅沃爾作物數（作物 8、藥草 8、樹木 7）
+    ['crop6', '卷心草', 'enemy/enemy_10065_ftzlc_2', 'allot', 8, 8, 12], ['crop7', '碩果', 'enemy/enemy_10002_trtrsl_2', 'allot', 40, 18, 36], ['crop8', '暴食之果', 'enemy/enemy_6009_nlkgtbs', 'allot', 85, 30, 95],
+    ['herb6', '指路芽', 'enemy/enemy_10068_ftxsr', 'herb', 12, 12, 16], ['herb7', '灼藤', 'enemy/enemy_10067_ftsjc', 'herb', 42, 22, 46], ['herb8', '惡籠草', 'enemy/enemy_2152_shezlc', 'herb', 80, 35, 110],
+    ['tree4', '樹盾', 'enemy/enemy_10069_ftlsj', 'tree', 28, 120, 220], ['tree5', '逐日的樹', 'enemy/enemy_10152_nstree_2', 'tree', 52, 240, 500], ['tree6', '古老藤蔓', 'enemy/enemy_2053_smgia2', 'tree', 78, 420, 1100], ['tree7', '樹牆', 'enemy/enemy_10069_ftlsj_2', 'tree', 90, 480, 1600],
   ];
+  CROPS.sort((a, b) => ['allot', 'herb', 'tree'].indexOf(a[3]) - ['allot', 'herb', 'tree'].indexOf(b[3]) || a[4] - b[4]);
   const SEED_IC = { crop1: 'avatar/trap_546_xb2fmr2', crop2: 'avatar/trap_547_xb2fmf2' }; // 官方幼苗圖
   const FARM = [];
   CROPS.forEach(([id, n, ic, type, lv, min, xp], i) => {
     const isTree = type === 'tree';
     if (!isTree) item(id, n, ic, Math.min(5, 1 + Math.floor(lv / 18)), 4 + Math.floor(lv / 3), type === 'herb' ? 'herb' : 'crop');
     item('seed_' + id, n + '種苗', SEED_IC[id] || ic, Math.min(5, 1 + Math.floor(lv / 18)), 2 + Math.floor(lv / 4), 'seed', { seedOf: id });
-    const prod = isTree ? (id === 'tree1' ? ['3112', 12] : id === 'tree2' ? ['3113', 10] : ['3114', 8]) : [id, 1];
+    const prod = isTree ? { tree1: ['3112', 12], tree2: ['3113', 10], tree3: ['3114', 8], tree4: ['30031', 20], tree5: ['30032', 14], tree6: ['fuel5', 10], tree7: ['30074', 8] }[id] : [id, 1];
     FARM.push({ id, name: n, icon: I['seed_' + id].icon, type, lv, time: min * 60000, xp, seed: 'seed_' + id, seedQty: type === 'allot' ? 3 : type === 'herb' ? 2 : 1, prod });
   });
+  // 梅沃爾作物區的產物可直接食用回復生命
+  FARM.filter(f => f.type === 'allot').forEach(f => { I[f.id].heal = Math.round(15 + f.lv * 2.5); I[f.id].desc = '可直接當作戰料理食用，或拿去宿舍炊事。'; });
   const PLOTS = { allot: { name: '作物區', n: 6, free: 2 }, herb: { name: '藥草區', n: 6, free: 2 }, tree: { name: '樹木區', n: 4, free: 1 } };
 
   // ═════ 指揮（識別物）═════
@@ -171,6 +178,9 @@
     ['farm', '改性植物激素', 'avatar/trap_104_dplant', 40, 'herb5', '收成數量 +{v}%', [10, 20, 30], 'farming'],
     ['dr', '源石抑制合劑', 'ap_supply_lt_100', 50, 'herb5', '傷害減免 +{v}', [3, 5, 8], 'combat'],
     ['xp', '理智濃縮液', 'ap_supply_lt_120', 65, 'herb5', '非戰鬥技能經驗 +{v}%', [3, 5, 8], 'skill'],
+    ['fish', '漁夫寧神茶', 'ap_supply_lt_100_2026_5', 12, 'herb6', '特殊漁獲機率 +{v}%', [3, 5, 8], 'hunting'],
+    ['ammo', '流光彈藥穩定劑', 'act35side_token_dust', 42, 'herb7', '彈藥保留 +{v}%', [10, 20, 30], 'combat'],
+    ['rune', '結晶共振劑', 'MTL_SL_BN', 80, 'herb8', '作戰時術式結晶保留 +{v}%', [10, 15, 20], 'combat'],
   ];
   const POT = {};
   POTIONS.forEach(([t, n, ic, lv, herb, txt, vals, scope]) => {
@@ -431,9 +441,9 @@
   act('recruit', { id: 'rec3', name: '頂級資深招募', icon: P('item/TKT_RECRUIT'), lv: 70, time: 90, xp: 330, out: ['OP', 1], in: [['7001', 5]], w: [15, 45, 32, 8] });
 
   // ═════ 情報蒐集（盜竊）═════
-  const SEEDS_LOW = ['seed_crop1', 'seed_herb1', 'seed_crop2', 'seed_herb2'];
-  const SEEDS_MID = ['seed_crop3', 'seed_herb3', 'seed_tree1', 'seed_crop4'];
-  const SEEDS_HIGH = ['seed_herb4', 'seed_crop5', 'seed_herb5', 'seed_tree2', 'seed_tree3'];
+  const SEEDS_LOW = ['seed_crop1', 'seed_herb1', 'seed_crop6', 'seed_herb6', 'seed_crop2', 'seed_herb2'];
+  const SEEDS_MID = ['seed_crop3', 'seed_herb3', 'seed_tree1', 'seed_tree4', 'seed_crop4', 'seed_crop7', 'seed_herb7'];
+  const SEEDS_HIGH = ['seed_herb4', 'seed_crop5', 'seed_herb5', 'seed_tree2', 'seed_tree5', 'seed_tree3', 'seed_tree6', 'seed_crop8', 'seed_herb8', 'seed_tree7'];
   // 對象專屬掉落（梅沃爾：每個對象各有專屬物品；第一個對象沒有，比照 Man）
   item('nu_iron', '工廠鐵片', 'act15d0_token_ironSheet', 3, 0, 'misc', { use: 'purse', goldR: [400, 1500], desc: '囚犯之間流通的「貨幣」。在倉庫中使用：換成 400～1,500 龍門幣。普通囚犯的專屬掉落。' });
   item('nu_spirit', '新釀烈刀子', 'act23side_token_spirit', 4, 1800, 'loot', { desc: '玉門特產的高純度烈酒。打手的專屬掉落，可賣出換取龍門幣。' });
@@ -450,6 +460,10 @@
   item('au_model', '騎士領紀念模型', 'act13side_token_model', 5, 8000, 'loot', { desc: '騎士之國的縮影。卡西米爾荒野的區域專屬掉落。' });
   item('au_purse', '「神秘動物的口袋」', 'randomMaterial_message4', 5, 0, 'misc', { use: 'purse', goldR: [5000, 20000], desc: '毛茸茸的背包口袋。在倉庫中使用：換成 5,000～20,000 龍門幣。暗巷黑市的區域專屬掉落。' });
   // [圖, 名稱, 等級, 經驗, 察覺（比照梅沃爾同等級對象）, 龍門幣上限, 一般掉落, 專屬掉落, 區域]
+  item('nu_ticket', '薪水票', 'act10mini_token_ticket', 3, 1200, 'loot', { desc: '監獄裡流通的薪水票。射手囚犯的專屬掉落，可賣出換取龍門幣。' });
+  item('nu_tape', '舊磁帶', 'act54side_token_tape', 4, 2500, 'loot', { desc: '錄著不明內容的舊磁帶。不法分子的專屬掉落。' });
+  item('nu_record', '腐蝕的伊比利亞唱片', 'act18d3_token_record', 4, 5000, 'loot', { desc: '被海水泡過的唱片。潛水員的專屬掉落。' });
+  item('nu_stone', '耶拉岡德之石', 'act14side_token_stone', 5, 15000, 'loot', { desc: '謝拉格聖山的石頭。碼頭水手的專屬掉落。' });
   const NPCS = [
     ['enemy_4005_musqrl', '鼷獸補給員', 1, 5, 110, 10, [...SEEDS_LOW.slice(0, 2), 'lt1'], null, 'ia1'],
     ['enemy_1116_liprr', '普通囚犯', 6, 9, 140, 25, [...SEEDS_LOW, 'lt1', 'lt2'], 'nu_iron', 'ia1'],
@@ -462,8 +476,14 @@
     ['enemy_1060_emouse', '灰尾', 70, 95, 600, 460, [...SEEDS_HIGH, 'lt7', 'lt8'], 'nu_aid', 'ia4'],
     ['enemy_1296_ymknif', '山海眾散兵', 80, 120, 715, 600, [...SEEDS_HIGH, 'lt8', 'lt9'], 'nu_tea', 'ia4'],
     ['enemy_1121_lifbos', '重犯', 90, 150, 820, 800, [...SEEDS_HIGH, 'lt9'], 'nu_coin', 'ia4'],
+    // 比照梅沃爾對象數補齊（新對象排在原有 id 之後，介面依等級排序）
+    ['enemy_1117_liiprr', '射手囚犯', 16, 18, 200, 55, [...SEEDS_LOW, 'lt2'], 'nu_ticket', 'ia1'],
+    ['enemy_1159_swfmob', '不法分子', 25, 27, 280, 100, [...SEEDS_LOW, 'lt3'], 'nu_tape', 'ia2'],
+    ['enemy_1158_divman', '潛水員', 45, 50, 440, 210, [...SEEDS_MID, 'lt4', 'lt5'], 'nu_record', 'ia2'],
+    ['enemy_1160_hvyslr', '碼頭水手', 85, 135, 760, 700, [...SEEDS_HIGH, 'lt8', 'lt9'], 'nu_stone', 'ia4'],
   ];
   NPCS.forEach(([ic, n, lv, xp, per, gold, loot, unique, area], i) => act('intel', { id: 'npc' + (i + 1), name: n, icon: P('enemy/' + ic), lv, time: 3, xp, per, gold, loot, unique, area, out: ['NPC', 1] }));
+  A.intel.sort((a, b) => a.lv - b.lv);
   const INTEL_AREAS = [
     { id: 'ia1', name: '龍門外環', lv: 1, uniques: ['au_medal'] },
     { id: 'ia2', name: '敘拉古街區', lv: 20, uniques: ['au_crate'] },
@@ -506,7 +526,7 @@
   OBST_EXTRA.forEach((l, i) => OBST[i].push(...l));
   // 被動支柱（梅沃爾 Passive Pillars）：演習 99 級且 10 關都已建造後可建；同時只能啟用一座，每次更換都要重新付費
   const PILLARS = [
-    { id: 'pl1', name: '作戰支柱', icon: P('bskill/bskill_train_guard2'), mods: { eva: 10, regenFlat: 10, respawnMs: 200 }, desc: '閃避 +10%、每次回復額外 +10 生命、敵人重生時間 −0.2 秒' },
+    { id: 'pl1', name: '作戰支柱', icon: P('bskill/bskill_train_guard2'), mods: { eva: 10, regenFlat: 10, respawnMs: 200, slayNeg: 5 }, desc: '閃避 +10%、每次回復額外 +10 生命、敵人重生時間 −0.2 秒、懸賞區域效果抵銷 5%' },
     { id: 'pl2', name: '技藝支柱', icon: P('bskill/bskill_train_all'), mods: { masteryXP: 2, 'dbl:all': 3, farmYield: 10 }, desc: '精通經驗 +2%、所有技能雙倍機率 +3%、苗圃收成 +10%' },
     { id: 'pl3', name: '慷慨支柱', icon: P('bskill/bskill_tra_limit_cost'), mods: { gold: 10, bankSlots: 10, potCharges: 5 }, desc: '龍門幣收入 +10%（不含出售）、倉庫格數 +10、合劑每瓶次數 +5' },
   ];
@@ -676,6 +696,48 @@
     ['enemy_1131_sbeast', '變異沙地獸', 62], ['enemy_1132_sarchn', '變異岩蛛', 68], ['enemy_1133_harchn', '變異巨岩蛛', 76, { elite: true }],
     ['enemy_1187_krghd', '爪獸', 82], ['enemy_10127_rkmbst', '異質裂獸', 90, { elite: true }]],
     [...L(T(4), 6, 1, 2), ['30115', 1.2, 1, 1], ['30125', 1.2, 1, 1], ['30135', 1.2, 1, 1], ['rn5', 6, 3, 8], ['4002', 0.3, 1, 1]], ['2004', 0.25], { kind: 'slayer', slayerLv: 50 });
+  // 梅沃爾懸賞區域：區域效果（fx）與入場裝備（needItem）。效果可被「懸賞區域效果抵銷」減輕
+  const SLAYER_GEAR = [
+    ['sl_mirror', '鏡面防護盾', 'uniequip_003_hsguma', 'armor', { def: 40, dr: 2, skill: 'defence' }, '鏡面迷宮的入場裝備（比照梅沃爾 Mirror Shield）'],
+    ['sl_hood', '防沙護目組', 'uniequip_002_sesa', 'support', { acc: 20, skill: 'attack' }, '鹽風荒原的入場裝備（比照梅沃爾 Desert Hat）'],
+    ['sl_ring', '高地通訊環', 'uniequip_002_silent', 'ring', { hp: 30, regen: 10, skill: 'hitpoints' }, '高地哨站的入場裝備（比照梅沃爾 Magical Ring）'],
+    ['sl_lamp', '熾熱提燈', 'uniequip_002_ifrit', 'special', { str: 15, rstr: 15, mdmg: 4, skill: 'strength' }, '迷霧荒地的入場裝備（比照梅沃爾 Blazing Lantern）'],
+    ['sl_boots', '攀登靴', 'uniequip_002_texas', 'vanguard', { def: 20, spd: 2, skill: 'defence' }, '險峻山巔的入場裝備（比照梅沃爾 Climbing Boots）'],
+  ];
+  SLAYER_GEAR.forEach(([id, n, ic, slot, st, desc], i) => item(id, n, 'equip/' + ic, 4, 0, 'gear', { gear: Object.assign({ slot, tier: 3, req: [10, 50, 60, 80, 85][i] }, st), desc: desc + '。懸賞商店購買。' }));
+  const SL = (lv, k) => [...L(T(k), 10, 1, 3), ...(k < 4 ? L(T(k + 1), 2, 1, 1) : [['30115', 0.6, 1, 1], ['30125', 0.6, 1, 1], ['30135', 0.6, 1, 1]]), ['rn' + Math.min(6, 2 + Math.floor(lv / 25)), 6, 2, 6], ['4002', lv / 400, 1, 1]];
+  area('s3', '荒廢礦坑', '懸賞 Lv1・區域效果：命中 −10%', [
+    ['enemy_1004_mslime', '酸液源石蟲', 10], ['enemy_1021_bslime', '高能源石蟲', 16], ['enemy_1016_diaman', '磐蟹', 22], ['enemy_1009_lurker', '潛伏者', 28], ['enemy_1018_aoemag', '高階術師', 34, { elite: true }]],
+    SL(30, 2), ['2002', 0.2], { kind: 'slayer', slayerLv: 1, fx: { acc: 10 } });
+  area('s4', '游擊隊林地', '懸賞 Lv1・區域效果：攻擊間隔 +10%', [
+    ['enemy_1077_sotihd', '游擊隊獵犬', 14], ['enemy_1078_sotisc', '游擊隊戰士', 20], ['enemy_1079_sotisp', '游擊隊狙擊手', 26], ['enemy_1080_sotidp', '游擊隊傳令兵', 32], ['enemy_1081_sotisd', '游擊隊盾衛', 38, { elite: true }]],
+    SL(35, 2), ['2002', 0.2], { kind: 'slayer', slayerLv: 1, fx: { int: 10 } });
+  area('s5', '鏡面迷宮', '懸賞 Lv10・需裝備鏡面防護盾・區域效果：閃避 −15%', [
+    ['enemy_1139_hologc', '全息幻影', 45], ['enemy_1019_jshoot', '隱形弩手', 55], ['enemy_1023_jmage', '隱形術師', 65], ['enemy_1008_ghost', '幽靈', 75], ['enemy_1070_iced', '虛幻', 90, { elite: true, type: 'magic' }]],
+    SL(80, 4), ['2004', 0.25], { kind: 'slayer', slayerLv: 10, needItem: 'sl_mirror', fx: { eva: 15 } });
+  area('s6', '騎士競技場', '懸賞 Lv30・區域效果：戰術消耗 +20%', [
+    ['enemy_1101_plkght', '呼嘯騎士團學徒', 36], ['enemy_1102_sdkght', '持盾獨立騎士', 44, { elite: true }], ['enemy_1103_wdkght', '沸血騎士團學徒', 50, { elite: true }], ['enemy_1104_lfkght', '鋒盔騎士團學徒', 58, { elite: true }]],
+    SL(55, 3), ['2003', 0.2], { kind: 'slayer', slayerLv: 30, fx: { pray: 20 } });
+  area('s7', '萊塔尼亞符文廢墟', '懸賞 Lv45・區域效果：非源石技藝攻擊時法術閃避 −50%', [
+    ['enemy_1086_ltsodr', '萊塔尼亞叛兵', 50], ['enemy_1087_ltwolf', '冬靈獵犬', 55], ['enemy_1088_ltsmer', '萊塔尼亞輕語者', 62], ['enemy_1051_norwiz', '編制術師', 66], ['enemy_1089_ltlntc', '冬靈血巫', 72, { elite: true }]],
+    SL(70, 3), ['2003', 0.25], { kind: 'slayer', slayerLv: 45, fx: { mEva: 50 } });
+  area('s8', '鹽風荒原', '懸賞 Lv50・需裝備防沙護目組・區域效果：自動進食效率 −30%', [
+    ['enemy_1093_ccsbr', '提亞卡烏戰士', 56], ['enemy_1094_ccspm', '提亞卡烏投矛手', 61], ['enemy_1095_ccripr', '提亞卡烏好戰者', 66], ['enemy_1096_ccwitch', '提亞卡烏巫術師', 72], ['enemy_1098_cchmpn', '提亞卡烏勇士', 79, { elite: true }]],
+    SL(75, 3), ['2004', 0.2], { kind: 'slayer', slayerLv: 50, needItem: 'sl_hood', fx: { eat: 30 } });
+  area('s9', '高地哨站', '懸賞 Lv60・需裝備高地通訊環・區域效果：敵人每 5 回合回復目前生命的 20%', [
+    ['enemy_1046_agent', '步兵', 62], ['enemy_1047_sagent', '狙擊步兵', 67], ['enemy_1049_eagent', '特工', 74, { elite: true }], ['enemy_1048_hirman', '碎岩者', 80, { elite: true }], ['enemy_1054_norshd', '重裝防禦者-N型', 87, { elite: true }]],
+    SL(85, 4), ['2004', 0.25], { kind: 'slayer', slayerLv: 60, needItem: 'sl_ring', fx: { eHeal: [20, 5] } });
+  area('s10', '荒蕪畸變區', '懸賞 Lv70・區域效果：生命回復 −100%', [
+    ['enemy_1134_diamd', '源石畸變體', 72, { elite: true }], ['enemy_1137_plasm', '畸變贅生物', 78], ['enemy_1138_tumor', '畸變惡性瘤', 84], ['enemy_1130_infstr', '畸變體傀儡', 90], ['enemy_1135_redman', '「紅標」根除者', 97, { elite: true }]],
+    SL(95, 4), ['2004', 0.3], { kind: 'slayer', slayerLv: 70, fx: { regen: 100 } });
+  area('s11', '迷霧荒地', '懸賞 Lv80・需裝備熾熱提燈・區域效果：命中 −40%', [
+    ['enemy_1140_merhd', '戰術獵犬', 86], ['enemy_1141_merbow', '戰術弩手', 92], ['enemy_1142_mershd', '戰術防禦者', 98, { elite: true }], ['enemy_1143_merrpg', '反裝甲步兵', 104, { type: 'ranged' }], ['enemy_1144_merlgd', '戰爭幽靈', 110, { elite: true }]],
+    SL(110, 4), ['2004', 0.35], { kind: 'slayer', slayerLv: 80, needItem: 'sl_lamp', fx: { acc: 40 } });
+  area('s12', '險峻山巔', '懸賞 Lv85・需裝備攀登靴・區域效果：閃避 −60%', [
+    ['enemy_1084_sotidm', '游擊隊薩卡茲戰士', 96, { elite: true }], ['enemy_1112_emppnt', '帝國炮火先兆者', 102, { elite: true, type: 'ranged' }], ['enemy_1085_sotiwz', '游擊隊薩卡茲術師', 106, { elite: true }], ['enemy_1074_dbskar', '薩卡茲積怨者', 112, { elite: true, type: 'magic' }], ['enemy_1076_bsthmr', '爆破攻堅手', 118, { elite: true }]],
+    SL(120, 4), ['2004', 0.4], { kind: 'slayer', slayerLv: 85, needItem: 'sl_boots', fx: { eva: 60 } });
+  // 依懸賞等級排序（梅沃爾懸賞區域的開放順序）
+  { const sl = AREAS.filter(a => a.kind === 'slayer').sort((a, b) => a.slayerLv - b.slayerLv); const rest = AREAS.filter(a => a.kind !== 'slayer'); AREAS.length = 0; AREAS.push(...rest, ...sl); }
   // 首領（地城用）
   const BOSSES = [['enemy_1500_skulsr', '碎骨', 24], ['enemy_1507_mephi', '梅菲斯特', 36], ['enemy_1508_faust', '浮士德', 44], ['enemy_1505_frstar', '霜星', 56],
     ['enemy_1502_crowns', '弒君者', 66], ['enemy_1504_cqbw', 'W', 76], ['enemy_1506_patrt', '愛國者', 88], ['enemy_1503_talula', '塔露拉', 99],
@@ -799,6 +861,8 @@
     { id: '32001', name: '芯片助劑', price: 150, item: true },
     { id: '4002', name: '至純源石', price: 800, item: true },
     { id: 'bone3', name: '「勇氣」胸章', price: 60, item: true },
+    { id: 'sl_mirror', name: '鏡面防護盾', price: 1000, item: true }, { id: 'sl_hood', name: '防沙護目組', price: 4000, item: true }, { id: 'sl_ring', name: '高地通訊環', price: 6000, item: true },
+    { id: 'sl_lamp', name: '熾熱提燈', price: 10000, item: true }, { id: 'sl_boots', name: '攀登靴', price: 15000, item: true },
   ];
   const SLAYER_TIERS = [
     { name: '簡易', minLv: 1, maxLv: 30, count: [10, 30], coin: 3, req: 1 },

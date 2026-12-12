@@ -238,7 +238,7 @@
   function fishAreaOpen(id) { const ar = HUNT_AREAS.find(x => x.id === id); return !!ar && (!ar.need || !!S.fishUnlock[id]); }
   function fishRoll(a) {
     const ar = HUNT_AREAS.find(x => x.id === a.area), ml = masteryLv('hunting', a.id);
-    const special = Math.min(1, ar.special + ((ml >= 50 ? 3 : 0) + mod('fishSp')) / 100);
+    const special = Math.min(1, ar.special + ((ml >= 50 ? 3 : 0) + mod('fishSp') + potVal('fish', 'hunting')) / 100);
     const junk = ml >= 65 || poolCP('hunting', 1) ? 0 : Math.min(ar.junk, 1 - special);
     return { special, junk, fish: Math.max(0, 1 - special - junk) };
   }
@@ -298,7 +298,7 @@
     emit('action');
   }
   function stopAction(silent) {
-    S.combat = null; S.action = null;
+    const wasCombat = !!S.combat; S.combat = null; S.action = null; if (wasCombat && P) recalc();
     if (!silent) emit('action');
   }
   function produce(id, n) {
@@ -815,9 +815,16 @@
     if (au) { interval = (interval - (fx.intMs || 0)) * (1 - (fx.intPct || 0) / 100); maxHit = Math.floor(maxHit * (1 + (fx.mMax || 0) / 100)) + (fx.maxFlat || 0); }
     dr = Math.min(75, dr);
     const maxHp = lv('hitpoints') * 10 + eq.hp + hpB + mod('hp');
-    const regenMul = 1 + (eq.regen + mod('regen') + (tm.regen || 0)) / 100;
+    // 懸賞區域效果（梅沃爾 Slayer Area Effects），可被「區域效果抵銷」減輕
+    const ca = S.combat && !S.combat.dungeon ? areaOf(S.combat.enemy) : null, neg = mod('slayNeg'), af = {};
+    if (ca && ca.fx) for (const k in ca.fx) af[k] = k === 'eHeal' ? ca.fx[k] : Math.max(0, ca.fx[k] - neg);
+    if (af.acc) acc *= 1 - af.acc / 100;
+    if (af.int) interval *= 1 + af.int / 100;
+    if (af.eva) { evaM *= 1 - af.eva / 100; evaG *= 1 - af.eva / 100; }
+    if (af.mEva && type !== 'magic') evaG *= 1 - af.mEva / 100;
+    const regenMul = (1 + (eq.regen + mod('regen') + (tm.regen || 0)) / 100) * (1 - (af.regen || 0) / 100);
     const wpn = S.equip.weapon && I[S.equip.weapon].gear.special;
-    P = { type, style: st, xpTo, maxHp, acc: Math.floor(acc), evaMelee: Math.floor(evaM), evaMagic: Math.floor(evaG), maxHit: Math.max(1, maxHit), minHit: fx.minHit || 0, life: fx.life || 0, special: wpn || null, aura: au, dr, interval, leader, atk, def, hp, regenMul, eq, tm };
+    P = { type, style: st, xpTo, maxHp, acc: Math.floor(acc), evaMelee: Math.floor(evaM), evaMagic: Math.floor(evaG), maxHit: Math.max(1, maxHit), minHit: fx.minHit || 0, life: fx.life || 0, special: wpn || null, aura: au, dr, interval, leader, atk, def, hp, regenMul, eq, tm, afx: af };
     if (S.hp > maxHp) S.hp = maxHp;
     return P;
   }
@@ -825,7 +832,7 @@
   function auraOn(type) { if (type !== 'magic' || !S.aura) return null; const a = AURAS.find(x => x.id === S.aura); return a && skillLv('arts') >= a.lv ? a : null; }
   function curseFx(e) { const c = S.combat; if (!c || !c.cursed || E[c.enemy] !== e) return {}; const cu = CURSES.find(x => x.id === c.cursed); return cu ? cu.fx : {}; }
   function runesOk(list) { return list.every(([id, n]) => have(id) >= n); }
-  function payRunes(list) { if (!(Math.random() * 100 < mod('runePres'))) list.forEach(([id, n]) => add(id, -n)); }
+  function payRunes(list) { if (!(Math.random() * 100 < mod('runePres') + (S.action && S.action.combat ? potVal('rune', 'combat') : 0))) list.forEach(([id, n]) => add(id, -n)); }
   function setCurse(id) { if (id && skillLv('arts') < CURSES.find(x => x.id === id).lv) { notify('warn', '源石技藝等級不足'); return; } S.curse = S.curse === id ? null : id; if (S.combat) S.combat.cursed = null; invalidate(); emit('refresh'); save(); }
   function setAura(id) { if (id && skillLv('arts') < AURAS.find(x => x.id === id).lv) { notify('warn', '源石技藝等級不足'); return; } S.aura = S.aura === id ? null : id; invalidate(); emit('refresh'); save(); }
   function hitChance(acc, eva) { return acc < eva ? 0.5 * acc / eva : 1 - 0.5 * eva / acc; }
@@ -855,17 +862,18 @@
   function canFight(eid) {
     const ar = areaOf(eid);
     if (ar && ar.slayerLv && skillLv('bounty') < ar.slayerLv) return '需要懸賞 ' + ar.slayerLv + ' 級';
+    if (ar && ar.needItem && !Object.values(S.equip).includes(ar.needItem)) return '需要裝備「' + I[ar.needItem].name + '」';
     return null;
   }
   function beginCombat(c) {
     stopAction(true); invalidate(); recalc();
     if (S.hp <= 0) S.hp = P.maxHp;
     S.action = { combat: true };
-    S.combat = c;
+    S.combat = c; recalc();
     spawn(c);
     emit('action');
   }
-  function spawn(c) { const e = E[c.enemy]; c.ehp = e.hp; c.pT = P.interval; c.eT = e.interval * 1000; c.spawn = 0; c.cursed = null; c.cn = 0; c.stun = 0; }
+  function spawn(c) { if (!c.dungeon) { const why = canFight(c.enemy); if (why) { notify('warn', why + '，作戰停止'); stopAction(); return; } } const e = E[c.enemy]; c.ehp = e.hp; c.pT = P.interval; c.eT = e.interval * 1000; c.spawn = 0; c.cursed = null; c.cn = 0; c.stun = 0; }
   function startCombat(eid) {
     if (raidBusy()) return;
     const why = canFight(eid); if (why) { notify('warn', why); return; }
@@ -914,7 +922,7 @@
   function autoEatTier() { return AUTO_EAT[Math.min(2, upg('autoEat'))]; }
   function autoEatThreshold() { return autoEatTier()[0]; }
   function autoEat() {
-    const f = S.food; const [th, eff, until] = autoEatTier();
+    const f = S.food; const [th, eff0, until] = autoEatTier(), eff = eff0 * (1 - ((P && P.afx.eat) || 0) / 100);
     if (!(S.hp < P.maxHp * th)) return;
     while (S.hp < P.maxHp * until && f && have(f) > 0) { add(f, -1); S.hp = Math.min(P.maxHp, S.hp + Math.max(1, Math.round(I[f].heal * eff))); }
   }
@@ -950,12 +958,12 @@
     if (S.tactics.length) {
       const cost = tacticCost();
       if (S.prayer < cost) { S.tactics = []; invalidate(); recalc(); notify('warn', '指揮點數耗盡，戰術已解除'); }
-      else S.prayer -= Math.max(1, Math.ceil(cost * (1 - mod('prayCost') / 100)));
+      else S.prayer -= Math.max(1, Math.ceil(cost * (1 - mod('prayCost') / 100) * (1 + (P.afx.pray || 0) / 100)));
     }
     // 彈藥（梅沃爾：遠程攻擊每次消耗 1 發，可被保留）
     if (P.type === 'ranged') {
       if (!S.equip.quiver || !(S.qn[S.eqSet] > 0)) { notify('warn', '沒有彈藥，作戰停止（請在「彈藥」欄裝備彈藥）'); stopAction(); return false; }
-      if (!(Math.random() * 100 < mod('ammoPres')) && --S.qn[S.eqSet] <= 0) { notify('warn', I[S.equip.quiver].name + ' 用完了'); delete S.equip.quiver; S.qn[S.eqSet] = 0; invalidate(); recalc(); }
+      if (!(Math.random() * 100 < mod('ammoPres') + potVal('ammo', 'combat')) && --S.qn[S.eqSet] <= 0) { notify('warn', I[S.equip.quiver].name + ' 用完了'); delete S.equip.quiver; S.qn[S.eqSet] = 0; invalidate(); recalc(); }
     }
     // 武器特殊攻擊（梅沃爾：依機率取代一般攻擊）
     const sp = P.special && Math.random() * 100 < P.special.chance ? P.special : null;
@@ -1204,6 +1212,7 @@
       }
       if (c.eT <= 0) {
         c.eT += e.interval * 1000;
+        if (P.afx.eHeal && c.ehp > 0 && (c.et = (c.et || 0) + 1) % P.afx.eHeal[1] === 0) { c.ehp = Math.min(e.hp, Math.floor(c.ehp * (1 + P.afx.eHeal[0] / 100))); clog(c, e.name + ' 回復了生命'); }
         if (c.stun > 0) { c.stun--; clog(c, e.name + ' 處於暈眩，無法行動'); }
         else if (Math.random() < enemyHitChance(e)) {
           const dmg = rnd(1, enemyMaxHit(e));
@@ -1230,7 +1239,7 @@
     while (regenAcc >= 10000) {
       regenAcc -= 10000; const p = getP();
       const mul = p.regenMul * (S.action && S.action.combat ? potVal('regen', 'combat') || 1 : 1);
-      S.hp = Math.min(p.maxHp, S.hp + Math.max(1, Math.floor(p.maxHp * 0.01 * mul)) + mod('regenFlat'));
+      S.hp = Math.min(p.maxHp, (p.afx.regen >= 100 ? 0 : Math.max(1, Math.floor(p.maxHp * 0.01 * mul)) + mod('regenFlat')));
     }
   }
 
@@ -1355,7 +1364,7 @@
   function newTask(tier, quiet) {
     const t = SLAYER_TIERS[tier];
     if (combatLevel() < t.req) { notify('warn', '戰鬥等級需達 ' + t.req); return; }
-    const cands = AREAS.filter(a => a.kind === 'main' || (a.kind === 'slayer' && skillLv('bounty') >= a.slayerLv)).flatMap(a => a.enemies).filter(id => { const e = E[id]; return e.lv >= t.minLv && e.lv <= t.maxLv && !e.boss; });
+    const cands = AREAS.filter(a => a.kind === 'main' || (a.kind === 'slayer' && skillLv('bounty') >= a.slayerLv && (!a.needItem || have(a.needItem) > 0 || Object.values(S.equip).includes(a.needItem)))).flatMap(a => a.enemies).filter(id => { const e = E[id]; return e.lv >= t.minLv && e.lv <= t.maxLv && !e.boss; });
     if (!cands.length) return;
     const eid = cands[Math.floor(Math.random() * cands.length)];
     S.slayer.task = { enemy: eid, left: rnd(t.count[0], t.count[1]), tier };

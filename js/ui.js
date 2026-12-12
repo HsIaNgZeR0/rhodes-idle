@@ -366,7 +366,7 @@
     const leader = S.squad[0];
     const type = P.type;
     const styles = type === 'melee' ? [['attack', '攻擊'], ['strength', '強度'], ['defence', '防禦']] : type === 'ranged' ? [['accurate', '精準'], ['rapid', '速射'], ['long', '遠距']] : [['magic', '標準'], ['defmagic', '防禦施法']];
-    const foods = Object.keys(S.bank).filter(id => I[id].cat === 'food');
+    const foods = Object.keys(S.bank).filter(id => I[id].heal);
     const t = S.slayer.task;
     let html = `<h1 class="ph">作戰 <small>戰鬥等級 ${G.combatLevel()}</small></h1>
     <div class="fight">
@@ -550,7 +550,7 @@
     const it = I[id], n = G.have(id), uses = usesOf(id);
     const btns = [];
     if (it.gear) btns.push(`<button class="btn pri sm" data-act="equip" data-id="${id}">裝備</button>`);
-    if (it.cat === 'food') btns.push(`<button class="btn sm" data-act="setFood" data-id="${id}">設為作戰料理</button>`);
+    if (it.heal) btns.push(`<button class="btn sm" data-act="setFood" data-id="${id}">設為作戰料理</button>`);
     if (it.potion) btns.push(`<button class="btn pri sm" data-act="use" data-id="${id}">使用（${it.charges} 次）</button>`);
     if (it.prayer) btns.push(`<button class="btn sm" data-act="bury" data-id="${id}" data-n="999999">全部收容</button>`);
     if (it.use) btns.push(`<button class="btn pri sm" data-act="use" data-id="${id}">使用／打開</button>`);

@@ -205,10 +205,10 @@
         return `<div class="sec-h">${ar.name}<small>Lv ${ar.lv}・區域專屬掉落（每件 ${(auc * 100).toFixed(1)}%）${ar.uniques.map(u => ic(u, null, 's')).join('')}</small></div>
           <div class="acts">${list.map(a => actCard(a, { extra: G.skillLv(k) >= a.lv ? `<div class="meta">察覺 ${a.per}・隱匿 ${Math.round(G.stealthOf(a))}・成功率 <b class="${G.stealChance(a) > 0.8 ? 'ok' : ''}">${pct(G.stealChance(a))}</b>・物品加倍 ${pct(G.stealDoubleChance(a))}・龍門幣 1～${Math.round(a.gold * G.stealGold(a))}${a.unique ? `・專屬 ${(G.uniqueChance(a) * 100).toFixed(3)}%` : ''}</div><div class="ins">${a.loot.map(id => ic(id, null, 's')).join('')}${a.unique ? '<span class="dim small">｜專屬</span>' + ic(a.unique, null, 's') : ''}</div>` : '' })).join('')}</div>`;
       }).join('') + `<div class="card small dim"><b>情報蒐集（比照梅沃爾盜竊）</b>：成功率 =（100＋隱匿）÷（100＋察覺）。隱匿 = 技能等級＋對象精通等級（精通 99 再 +75）＋加成。<br>精通每級龍門幣 +1%；精通 50 動作間隔 −0.2 秒。專屬掉落機率 =（100＋隱匿）÷（10000×察覺）；區域專屬掉落每件 1/500，精通池 95% 時 ×3。</div>`;
-    } else if (k === 'workshop' || k === 'crafting' || k === 'pharmacy') {
+    } else if (k === 'workshop' || k === 'crafting' || k === 'pharmacy' || k === 'fletching' || k === 'refining') {
       const cats = [...new Set(acts.map(a => a.cat))];
       body = tabsHtml(k, cats) + (k === 'crafting' ? '<div class="dim small" style="margin-bottom:8px">模組即裝備：在倉庫點選後可裝備，提供作戰數值。主武器（近衛／狙擊／術師模組）決定攻擊類型。</div>' : '') +
-        `<div class="acts">${acts.filter(a => a.cat === tab[k]).map(a => actCard(a, { extra: k === 'crafting' ? `<div class="meta">${gearLine(a.out[0])}</div>` : k === 'pharmacy' ? `<div class="meta">${I[a.out[0]].txt}・${I[a.out[0]].charges} 次</div>` : '' })).join('')}</div>`;
+        `<div class="acts">${acts.filter(a => a.cat === tab[k]).map(a => actCard(a, { extra: k === 'crafting' || ((k === 'fletching' || k === 'refining') && I[a.out[0]].gear) ? `<div class="meta">${gearLine(a.out[0])}</div>` : k === 'pharmacy' ? `<div class="meta">${I[a.out[0]].txt}・${I[a.out[0]].charges} 次</div>` : '' })).join('')}</div>`;
     } else {
       body = `<div class="acts">${acts.map(a => actCard(a)).join('')}</div>`;
       if (k === 'mining') body = '<div class="dim small" style="margin-bottom:8px">每次採掘有 1% 機率額外挖到源石結晶（含至純源石）。</div>' + body;
@@ -221,7 +221,7 @@
     const g = I[id].gear;
     const p = [];
     if (g.acc) p.push('命中 +' + g.acc); if (g.str) p.push('近戰強度 +' + g.str); if (g.rstr) p.push('遠程強度 +' + g.rstr); if (g.mdmg) p.push('技藝傷害 +' + g.mdmg + '%');
-    if (g.special) p.push('特殊攻擊「' + g.special.name + '」' + g.special.desc); if (g.def) p.push('防禦 +' + g.def); if (g.dr) p.push('減傷 +' + g.dr); if (g.hp) p.push('生命 +' + g.hp); if (g.regen) p.push('回復 +' + g.regen + '%'); if (g.spd) p.push('攻速 +' + g.spd + '%');
+    if (g.special) p.push('特殊攻擊「' + g.special.name + '」' + g.special.desc); if (g.def) p.push('防禦 +' + g.def); if (g.dr) p.push('減傷 +' + g.dr); if (g.hp) p.push('生命 +' + g.hp); if (g.regen) p.push('回復 +' + g.regen + '%'); if (g.spd) p.push('攻速 +' + g.spd + '%'); if (g.noAmmo) p.push('不使用彈藥'); if (g.freeRunes) p.push('不消耗' + g.freeRunes.map(r => I[r].name).join('、'));
     const it = I[id], req = g.skill === 'all' ? (g.req ? '需所有技能 99' : '需完成度 100%') : '需' + SK[g.skill].name + ' ' + g.req;
     if (it.capeOf || it.capeMax || it.glove || (g.mods && it.desc)) p.push(it.desc.replace(/（需有剩餘次數.*$/, ''));
     if (it.glove) p.push('剩餘 ' + fmt(G.S.gloves[id] || 0) + ' 次');

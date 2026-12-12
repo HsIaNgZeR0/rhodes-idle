@@ -412,11 +412,43 @@
   AMMO.forEach(([id, n, ic, lv, rstr, inp, xp], i) => {
     // 售價讓每小時淨收入落在同等級其他技能的中段（梅沃爾箭矢單價很低，主要用途是自己作戰消耗）
     item(id, n, ic, Math.min(6, i + 1), [1, 2, 3, 4, 6, 14][i], 'gear', { ammo: true, gear: { slot: 'quiver', tier: i + 1, req: lv, skill: 'ranged', rstr }, desc: '彈藥：遠程力量 +' + rstr + '。狙擊攻擊時每次消耗 1 發（整組放入彈藥欄）。' });
-    act('fletching', { id, lv, time: 2, xp, out: [id, 15], in: inp });
+    act('fletching', { id, lv, time: 2, xp, out: [id, 15], in: inp, cat: '彈藥' });
+  });
+  // 弩矢（梅沃爾 Bolts）：同階遠程力量較高、每次只產出 10 發、材料較貴
+  [['bo1', '制式弩矢', 'uniequip_002_meteo', 10, 10, [['30041', 1], ['30012', 1]], 8],
+   ['bo2', '穿甲弩矢', 'uniequip_002_kroos2', 25, 19, [['30042', 1], ['3112', 1], ['30012', 1]], 14],
+   ['bo3', '爆裂弩矢', 'uniequip_002_jesica', 40, 30, [['30042', 2], ['30032', 1]], 22],
+   ['bo4', '源石弩矢', 'uniequip_002_archet', 55, 42, [['30043', 1], ['rn2', 2]], 31],
+   ['bo5', '高能弩矢', 'uniequip_002_fartth', 70, 57, [['30043', 2], ['30053', 1]], 42],
+   ['bo6', '深海特製弩矢', 'uniequip_003_archet', 85, 75, [['30044', 1], ['rn4', 2]], 58]].forEach(([id, n, ic, lv, rstr, inp, xp], i) => {
+    item(id, n, 'equip/' + ic, Math.min(6, i + 1), [2, 3, 5, 7, 10, 20][i], 'gear', { ammo: true, gear: { slot: 'quiver', tier: i + 1, req: lv, skill: 'ranged', rstr }, desc: '弩矢：遠程力量 +' + rstr + '。狙擊攻擊時每次消耗 1 發（整組放入彈藥欄）。' });
+    act('fletching', { id, lv, time: 2.5, xp, out: [id, 10], in: inp, cat: '弩矢' });
+  });
+  // 投擲武器（梅沃爾 Throwing Knives）：遠程主武器，不需要也不會消耗彈藥，數值低於槍弩＋彈藥
+  [['tk1', '制式飛刀', 'uniequip_002_ethan', 5, [['30041', 10], ['30061', 5]]],
+   ['tk2', '迴旋飛刃', 'uniequip_002_sleach', 20, [['30042', 8], ['3112', 6]]],
+   ['tk3', '鉤索飛爪', 'uniequip_002_snsant', 35, [['30042', 12], ['30032', 6]]],
+   ['tk4', '投擲匕首組', 'uniequip_002_spuria', 50, [['30043', 8], ['30052', 6]]],
+   ['tk5', '深海投叉', 'uniequip_002_glady', 65, [['30044', 4], ['30053', 6]]],
+   ['tk6', '狼主飛刃', 'uniequip_002_texas2', 80, [['30044', 8], ['30083', 4], ['rn4', 20]]]].forEach(([id, n, ic, lv, inp], i) => {
+    const t = i + 1;
+    item(id, n, 'equip/' + ic, t, [20, 100, 400, 1500, 5000, 15000][i], 'gear', { gear: { slot: 'weapon', style: 'ranged', tier: t, req: EQUIP_REQ[t], skill: 'ranged', acc: 8 + t * 14, rstr: Math.round(8 + t * 13 + [8, 15, 24, 34, 46, 60][i] * 0.7), noAmmo: true }, desc: '投擲武器：不使用彈藥（比照梅沃爾飛刀）。' });
+    act('fletching', { id, lv, time: 4, xp: [20, 50, 100, 180, 300, 480][i], out: [id, 1], in: inp, cat: '投擲武器' });
   });
   JEWELRY.forEach(([id, , , , lv, , inp, gold]) => act('crafting', { id, lv, time: 4, xp: Math.round(10 + lv * lv / 8), out: [id, 1], in: inp, gold, cat: '首飾' }));
   // 源石精煉（符文）
-  RUNES.forEach(([id], i) => act('refining', { lv: [1, 5, 15, 30, 50, 70][i], time: 2.5, xp: [5, 7, 10, 15, 22, 32][i], out: [id, 1], in: [['3141', 1]], multi: true }));
+  RUNES.forEach(([id], i) => act('refining', { lv: [1, 5, 15, 30, 50, 70][i], time: 2.5, xp: [5, 7, 10, 15, 22, 32][i], out: [id, 1], in: [['3141', 1]], multi: true, cat: '結晶' }));
+  // 法杖（梅沃爾元素法杖／秘儀法杖）：源石技藝主武器，施法時指定結晶不消耗；傷害低於術師模組
+  [['st1', '烈焰之杖', 'uniequip_002_skfire', 10, ['rn1'], [['3141', 40], ['30032', 3]]],
+   ['st2', '山羊頭骨杖', 'uniequip_002_amgoat', 25, ['rn2'], [['3141', 80], ['30042', 4]]],
+   ['st3', '雷霆之杖', 'uniequip_002_leizi', 40, ['rn3'], [['3141', 150], ['30033', 4]]],
+   ['st4', '雙生秘儀杖', 'uniequip_002_absin', 55, ['rn1', 'rn2'], [['3141', 250], ['30043', 4], ['rn3', 50]]],
+   ['st5', '星輝秘儀杖', 'uniequip_002_pasngr', 70, ['rn2', 'rn3'], [['3141', 400], ['30044', 2], ['rn4', 60]]],
+   ['st6', '黃昏秘儀杖', 'uniequip_002_dusk', 85, ['rn3', 'rn4'], [['3141', 600], ['30115', 1], ['rn5', 80]]]].forEach(([id, n, ic, lv, free, inp], i) => {
+    const t = i + 1;
+    item(id, n, 'equip/' + ic, t, [30, 150, 500, 1800, 6000, 18000][i], 'gear', { gear: { slot: 'weapon', style: 'magic', tier: t, req: EQUIP_REQ[t], skill: 'arts', acc: 8 + t * 12, mdmg: t * 3, freeRunes: free }, desc: '法杖：施法時不消耗' + free.map(r => I[r].name).join('、') + '（比照梅沃爾' + (free.length > 1 ? '秘儀' : '元素') + '法杖）。' });
+    act('refining', { id, lv, time: 4, xp: [25, 60, 120, 210, 340, 520][i], out: [id, 1], in: inp, cat: '法杖' });
+  });
   // 醫療部藥劑（草藥學）
   POTIONS.forEach(([t, n, ic, lv, herb]) => [0, 1, 2].forEach(k => {
     const base = [['30021', 2], ['30022', 2], ['30023', 1]][k];

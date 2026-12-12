@@ -381,7 +381,7 @@
   function altReady(sp, quiet) {
     const warn = m => { if (!quiet) notify('warn', m); return false; };
     if (skillLv('arts') < sp.lv) return warn('源石技藝等級不足');
-    if (!sp.runes.every(([id, n]) => have(id) >= n)) return warn('術式結晶不足');
+    if (!runesOk(sp.runes)) return warn('術式結晶不足');
     const sel = S.altSel[sp.kind];
     if (sp.kind === 'learn' || sp.kind === 'alch') { if (!sel || have(sel) < 1 || S.bankLock[sel]) return warn('請先選擇倉庫中的物品（鎖定的物品不可使用）'); }
     if (sp.kind === 'r2r') { if (!sel || !R.FISH_JUNK.includes(sel) || have(sel) < 1) return warn('請先選擇倉庫中的釣魚雜物'); }
@@ -767,7 +767,8 @@
   let P = null;
   function eqSum() {
     const s = { acc: 0, str: 0, rstr: 0, mdmg: 0, def: 0, dr: 0, hp: 0, regen: 0, spd: 0 };
-    for (const slot in S.equip) { const g = I[S.equip[slot]].gear; for (const k in s) s[k] += g[k] || 0; }
+    const noAmmo = S.equip.weapon && I[S.equip.weapon].gear.noAmmo;
+    for (const slot in S.equip) { if (slot === 'quiver' && noAmmo) continue; const g = I[S.equip[slot]].gear; for (const k in s) s[k] += g[k] || 0; }
     return s;
   }
   function tacticMods(type) { const m = {}; S.tactics.forEach(t => { const tc = TACTICS.find(x => x.id === t); if (tc.style && type && tc.style !== type) return; for (const k in tc.mods) if (typeof tc.mods[k] === 'number') m[k] = (m[k] || 0) + tc.mods[k]; }); return m; }
@@ -831,8 +832,10 @@
   function getP() { return P || recalc(); }
   function auraOn(type) { if (type !== 'magic' || !S.aura) return null; const a = AURAS.find(x => x.id === S.aura); return a && skillLv('arts') >= a.lv ? a : null; }
   function curseFx(e) { const c = S.combat; if (!c || !c.cursed || E[c.enemy] !== e) return {}; const cu = CURSES.find(x => x.id === c.cursed); return cu ? cu.fx : {}; }
-  function runesOk(list) { return list.every(([id, n]) => have(id) >= n); }
-  function payRunes(list) { if (!(Math.random() * 100 < mod('runePres') + (S.action && S.action.combat ? potVal('rune', 'combat') : 0))) list.forEach(([id, n]) => add(id, -n)); }
+  // 法杖提供的結晶不消耗（梅沃爾元素法杖）
+  function freeRunes() { const w = S.equip.weapon && I[S.equip.weapon]; return (w && w.gear.freeRunes) || []; }
+  function runesOk(list) { const fr = freeRunes(); return list.every(([id, n]) => fr.includes(id) || have(id) >= n); }
+  function payRunes(list) { if (!(Math.random() * 100 < mod('runePres') + (S.action && S.action.combat ? potVal('rune', 'combat') : 0))) { const fr = freeRunes(); list.forEach(([id, n]) => { if (!fr.includes(id)) add(id, -n); }); } }
   function setCurse(id) { if (id && skillLv('arts') < CURSES.find(x => x.id === id).lv) { notify('warn', '源石技藝等級不足'); return; } S.curse = S.curse === id ? null : id; if (S.combat) S.combat.cursed = null; invalidate(); emit('refresh'); save(); }
   function setAura(id) { if (id && skillLv('arts') < AURAS.find(x => x.id === id).lv) { notify('warn', '源石技藝等級不足'); return; } S.aura = S.aura === id ? null : id; invalidate(); emit('refresh'); save(); }
   function hitChance(acc, eva) { return acc < eva ? 0.5 * acc / eva : 1 - 0.5 * eva / acc; }
@@ -933,7 +936,7 @@
   }
   function clog(c, t) { if (batch) return; c.log.unshift(t); if (c.log.length > 7) c.log.pop(); }
   function spell() { return SPELLS.find(s => s.id === S.spell) || SPELLS[0]; }
-  function hasRunes() { return spell().runes.every(([id, n]) => have(id) >= n); }
+  function hasRunes() { return runesOk(spell().runes); }
   function tacticCost() { return S.tactics.reduce((s, t) => s + TACTICS.find(x => x.id === t).cost, 0); }
   function giveCombatXP(d) {
     const to = P.xpTo;
@@ -961,7 +964,7 @@
       else S.prayer -= Math.max(1, Math.ceil(cost * (1 - mod('prayCost') / 100) * (1 + (P.afx.pray || 0) / 100)));
     }
     // 彈藥（梅沃爾：遠程攻擊每次消耗 1 發，可被保留）
-    if (P.type === 'ranged') {
+    if (P.type === 'ranged' && !(S.equip.weapon && I[S.equip.weapon].gear.noAmmo)) {
       if (!S.equip.quiver || !(S.qn[S.eqSet] > 0)) { notify('warn', '沒有彈藥，作戰停止（請在「彈藥」欄裝備彈藥）'); stopAction(); return false; }
       if (!(Math.random() * 100 < mod('ammoPres') + potVal('ammo', 'combat')) && --S.qn[S.eqSet] <= 0) { notify('warn', I[S.equip.quiver].name + ' 用完了'); delete S.equip.quiver; S.qn[S.eqSet] = 0; invalidate(); recalc(); }
     }

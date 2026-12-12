@@ -349,3 +349,9 @@ img.bsk.l { width: 40px; height: 40px; }
 .spell.lock{opacity:.45}
 #pStatus,#eStatus{min-height:1.2em;margin-top:2px}
 
+
+/* v40 */
+.foodslot{display:inline-flex;align-items:center;gap:4px;padding:2px 6px;border:1px solid #3a3d44;border-radius:4px;cursor:pointer;min-height:36px;position:relative}
+.foodslot.on{border-color:var(--acc,#ffcf3f);background:#2a2618}
+.foodslot .x{margin-left:2px;color:#e66;cursor:pointer;padding:0 3px}
+

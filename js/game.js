@@ -28,7 +28,7 @@
       bank: { '7001': 3, 'food1': 15, 'g_guard1': 1, 'seed_crop1': 6, 'seed_herb1': 4, 'bone1': 10 },
       skills, mastery: {}, pool: {},
       action: null, combat: null, hp: 100,
-      food: 'food1', styles: { melee: 'attack', ranged: 'accurate', magic: 'magic' }, spell: 'sp1',
+      food: 'food1', foods: ['food1', null, null], foodSlot: 0, styles: { melee: 'attack', ranged: 'accurate', magic: 'magic' }, spell: 'sp1',
       equip: {}, tactics: [], prayer: 0, pot: {},
       slayer: { task: null, tier: 0 },
       ops: { char_002_amiya: { lv: 1, elite: 0, pot: 1 } }, squad: ['char_002_amiya'],
@@ -37,7 +37,7 @@
       stats: { actions: 0, kills: 0, deaths: 0, goldEarned: 0, pulls: 0, dungeons: 0, steals: 0, stuns: 0, harvests: 0 },
       opts: { notifyDrops: true }, milestones: {}, petMap12: 1, ammoGift: 1,
       bankLock: {}, bankTab: {}, gloves: {}, curse: null, aura: null, qn: [0, 0, 0], cn: [0, 0, 0], enh: { own: {}, eq: [null, null, null] }, altSel: {}, raid: null, raidCoins: 0, raidUp: {}, raidBest: 0, eqSet: 0, eqSets: [null, {}, {}], base: { rooms: {}, mood: {} },
-      summon: { slots: [null, null] }, fishUnlock: {},
+      summon: { slots: [null, null], marks: {} }, fishUnlock: {}, rocks: {}, event: null,
       town: { last: Date.now(), pop: 6, res: { food: 150, build: 120, stone: 80, metal: 0, med: 0 }, b: { dorm: 1, farm: 1 }, tax: 10, tasks: {}, ticks: 0, health: 100, deity: null, bio: { grass: { land: 10, b: { dorm: 1, farm: 1 } } } },
     };
   }
@@ -53,13 +53,17 @@
   // ── 修飾值 ──
   let modCache = null;
   function invalidate() { modCache = null; if (P) recalc(); }
+  function halfNeg(o) { const r = {}; for (const k in o) r[k] = o[k] < 0 ? o[k] / 2 : o[k]; return r; } // 梅沃爾：演習關卡精通 99，負面效果減半
+  // 梅沃爾統計：各技能動作次數與花費時間、一般統計
+  function stat(k, v) { S.stats[k] = (S.stats[k] || 0) + (v == null ? 1 : v); }
+  function skStat(sk, ms) { const o = S.stats.sk || (S.stats.sk = {}), r = o[sk] || (o[sk] = [0, 0]); r[0]++; r[1] += ms; }
   function addMods(m, src) { for (const k in src) if (typeof src[k] === 'number') m[k] = (m[k] || 0) + src[k]; }
   function mods() {
     if (modCache) return modCache;
     const m = {};
     // 梅沃爾：關卡加成需要前面每一關都已建造才生效；被動支柱需 10 關全部建造
     let full = true;
-    for (let slot = 0; slot < OBSTACLES.length; slot++) { const ob = OBSTACLES[slot].find(o => o.id === S.train.built[slot]); if (!ob) { full = false; break; } addMods(m, ob.mods); }
+    for (let slot = 0; slot < OBSTACLES.length; slot++) { const ob = OBSTACLES[slot].find(o => o.id === S.train.built[slot]); if (!ob) { full = false; break; } addMods(m, masteryLv('training', ob.id) >= 99 ? halfNeg(ob.mods) : ob.mods); }
     if (full && S.train.pillar) { const pl = R.PILLARS.find(p => p.id === S.train.pillar); if (pl) addMods(m, pl.mods); const pe = S.train.elite && R.ELITE_PILLARS.find(p => p.id === S.train.elite); if (pe) addMods(m, pe.mods); }
     for (const p of PETS) if (S.pets[p.id]) addMods(m, p.mods);
     // 塔羅占卜（梅沃爾 Astrology）：每顆星的加成 × 該星等級
@@ -142,11 +146,47 @@
   function poolMax(skill) { return Math.round((mItems(skill).length * 500000 || 1) * (1 + mod('poolCap') / 100)); } // 梅沃爾：每個項目 500,000
   function poolPct(skill) { return (S.pool[skill] || 0) / poolMax(skill); }
   function poolCP(skill, i) { return poolPct(skill) >= [0.1, 0.25, 0.5, 0.95][i]; }
-  const POOL_CP = ['精通經驗 +5%', '動作間隔 −3%', '雙倍機率 +5%', '材料保留／額外產出 +10%'];
-  const POOL_CP_FARM = ['精通經驗 +5%', '作物不會枯萎', '收成數量 +5%', '收成數量 +10%'];
-  const POOL_CP_INTEL = ['隱匿值 +30、技能經驗 +3%', '動作間隔 −0.2 秒、精通經驗 +3%', '龍門幣 +100%', '隱匿值 +100、區域專屬掉落機率 ×3'];
-  const POOL_CP_FISH = ['精通經驗 +5%', '不再釣到雜物', '雙倍機率 +5%', '釣到特殊收穫時，25% 機率再得一件'];
-  function poolCPText(skill) { return skill === 'intel' ? POOL_CP_INTEL : skill === 'hunting' ? POOL_CP_FISH : skill === 'farming' ? POOL_CP_FARM : POOL_CP; }
+  // 梅沃爾：每個技能的精通池檢查點效果都不同（照各技能原作對應）
+  const MX5 = ['精通經驗 +5%', { mxp: 5 }];
+  const PCP = {
+    _: [MX5, ['動作間隔 −3%', { int: 3 }], ['雙倍機率 +5%', { dbl: 5 }], ['材料保留 +10%', { pres: 10 }]],
+    salvage: [MX5, ['雙倍機率 +5%', { dbl: 5 }], ['出售回收物資時龍門幣 +50%', { sellGold: 50 }], ['取得醫療箱時數量 +1', { nest: 1 }]],
+    hunting: [MX5, ['不再釣到雜物', { noJunk: 1 }], ['雙倍機率 +5%', { dbl: 5 }], ['釣到特殊收穫時，25% 機率再得一件', { spExtra: 25 }]],
+    power: [MX5, ['動作間隔 −10%', { int: 10 }], ['燃燒時得到燃料基礎售價 25% 的龍門幣', { burnGold: 25 }], ['所有技能精通經驗 +5%', { mxpAll: 5 }]],
+    cooking: [MX5, ['雙倍機率 +5%', { dbl: 5 }], ['材料保留 +10%', { pres: 10 }], ['所有料理回復量 +10%', { heal: 10 }]],
+    mining: [MX5, ['礦脈重生時間 −10%', { rockResp: 10 }], ['動作間隔 −0.2 秒', { intSec: 0.2 }], ['礦脈耐久 +10', { rockHp: 10 }]],
+    workshop: [MX5, ['材料保留 +5%', { pres: 5 }], ['材料保留 +5%', { pres: 5 }], ['雙倍機率 +10%', { dbl: 10 }]],
+    intel: [['隱匿值 +30、技能經驗 +3%', { stealth: 30, xp: 3 }], ['動作間隔 −0.2 秒、精通經驗 +3%', { intSec: 0.2, mxp: 3 }], ['龍門幣 +100%', { gold: 100 }], ['隱匿值 +100、區域專屬掉落機率 ×3', { stealth: 100, areaU: 3 }]],
+    farming: [MX5, ['作物不會枯萎', { noDie: 1 }], ['收成數量 +5%', { yield: 5 }], ['生長時間 −10%', { grow: 10 }]],
+    fletching: [MX5, ['製作彈藥時每次 +1', { plusAm: 1 }], ['製作弩矢時每次 +1', { plusBo: 1 }], ['動作間隔 −0.2 秒', { intSec: 0.2 }]],
+    crafting: [MX5, ['材料保留 +5%', { pres: 5 }], ['動作間隔 −0.2 秒', { intSec: 0.2 }], ['製作戒指／項鍊時每次 +1', { plusJw: 1 }]],
+    refining: [MX5, ['精煉結晶時基礎經驗 +150%', { runeXp: 150 }], ['材料保留 +10%', { pres: 10 }], ['精煉結晶（含複合結晶）時每次 +5', { plusRune: 5 }]],
+    pharmacy: [MX5, ['技能經驗 +3%', { xp: 3 }], ['材料保留 +5%', { pres: 5 }], ['雙倍機率 +10%', { dbl: 10 }]],
+    training: [MX5, ['演習獲得的龍門幣 +10%', { gold: 10 }], ['演習建造的材料與龍門幣費用 −10%', { cost: 10 }], ['演習建造的材料費用 −15%', { icost: 15 }]],
+    summon: [MX5, ['製作一、二階召喚協議時憑證 −1', { shard12: 1 }], ['材料保留 +10%', { pres: 10 }], ['製作數量 +10、三階協議憑證 −1', { plusSum: 10, shard3: 1 }]],
+    tarot: [MX5, ['星塵機率 +5%', { dust: 5 }], ['金色星塵機率 +3%', { gdust: 3 }], ['星塵機率 +2%、金色星塵機率 +2%', { dust: 2, gdust: 2 }]],
+  };
+  const pcpList = skill => PCP[skill] || PCP._;
+  function poolCPText(skill) { return pcpList(skill).map(x => x[0]); }
+  // 目前已達成的檢查點效果加總
+  function pcp(skill, k) { const L = pcpList(skill); let v = 0; for (let i = 0; i < 4; i++) if (L[i][1][k] && poolCP(skill, i)) v += L[i][1][k]; return v; }
+  // 梅沃爾各技能的「項目精通」效果（取代通用公式）
+  function mfx(sk, ml) {
+    const n10 = Math.floor(ml / 10), m99 = ml >= 99;
+    switch (sk) {
+      case 'salvage': return { dbl: n10 * 5, intSec: m99 ? 0.2 : 0 };
+      case 'hunting': return { dbl: ml * 0.4 };
+      case 'power': return { int: ml * 0.1 };
+      case 'mining': return { dbl: m99 ? 15 : n10 };
+      case 'workshop': return { pres: [10, 30, 50, 70, 90].filter(x => ml >= x).length * 5 + (m99 ? 10 : 0), dbl: [20, 40, 60, 80].filter(x => ml >= x).length * 5 + (m99 ? 10 : 0) };
+      case 'fletching': case 'crafting': case 'pharmacy': return { pres: ml * 0.2 + (m99 ? 5 : 0) };
+      case 'training': return { int: n10 * 3 };
+      case 'cooking': case 'refining': case 'summon': case 'farming': case 'intel': return {};
+      default: return { int: Math.min(9, n10), dbl: ml * 0.2 + (m99 ? 5 : 0), pres: ml >= 50 ? 5 : 0 };
+    }
+  }
+  // 梅沃爾：發電站（Firemaking）燃料精通 99 → 所有技能精通經驗 +0.25%；精通池 95% → +5%
+  function mxpAll() { let v = pcp('power', 'mxpAll'); for (const a of A.power || []) if (masteryLv('power', a.id) >= 99) v += 0.25; return v; }
   // 梅沃爾精通經驗：[(已解鎖項目 × 總精通/最大總精通) + (項目精通等級 × 項目數/10)] × 動作秒數 × 0.5 × (1 + 加成)
   const mTotCache = {};
   function masteryTotals(skill) {
@@ -158,12 +198,12 @@
   }
   function addMastery(skill, id, timeSec) {
     const k = mKey(skill, id), T = masteryTotals(skill), ml = masteryLv(skill, id);
-    const x = (T.unlocked * T.tot / (T.n * MAX_LV) + ml * T.n / 10) * timeSec * 0.5 * (1 + (mod('masteryXP') + mod('mxp:' + skill) + (skill === 'intel' ? (poolCP(skill, 1) ? 3 : 0) : poolCP(skill, 0) ? 5 : 0)) / 100);
+    const x = (T.unlocked * T.tot / (T.n * MAX_LV) + ml * T.n / 10) * timeSec * 0.5 * (1 + (mod('masteryXP') + mod('mxp:' + skill) + pcp(skill, 'mxp') + mxpAll()) / 100);
     const before = ml;
     S.mastery[k] = (S.mastery[k] || 0) + x;
     S.pool[skill] = Math.min(poolMax(skill), (S.pool[skill] || 0) + x * (skillLv(skill) >= 99 ? 0.5 : 0.25));
     const after = levelOf(S.mastery[k]);
-    if (after > before) { delete mTotCache[skill]; if (!batch && after % 10 === 0) emit('mastery', { skill, id }); }
+    if (after > before) { delete mTotCache[skill]; if (skill === 'training' && after >= 99) modCache = null; if (!batch && after % 10 === 0) emit('mastery', { skill, id }); }
   }
   function rollToken(skill) { const id = 'mtok_' + skill; if (I[id] && Math.random() < masteryTotals(skill).unlocked / 18500) produce(id, 1); }
   function claimTokens(skill, n) {
@@ -203,7 +243,7 @@
   }
   function usePotion(id) {
     const it = I[id]; if (!it || !it.potion || have(id) < 1) return;
-    add(id, -1);
+    add(id, -1); stat('potsUsed');
     S.pot[it.scope] = { id, charges: it.charges + mod('potCharges') };
     invalidate(); notify('lv', '使用 ' + it.name, it.icon); emit('refresh'); save();
   }
@@ -213,7 +253,7 @@
       if (Math.random() * 100 < mod('potPres')) continue; // 塔羅：合劑次數保留
       const p = S.pot[scope];
       if (--p.charges <= 0) {
-        if (have(p.id) > 0) { add(p.id, -1); p.charges = I[p.id].charges + mod('potCharges'); }
+        if (have(p.id) > 0) { add(p.id, -1); stat('potsUsed'); p.charges = I[p.id].charges + mod('potCharges'); }
         else { delete S.pot[scope]; invalidate(); notify('warn', I[p.id].name + ' 已用完'); }
       }
     }
@@ -246,8 +286,10 @@
     const ml = masteryLv(a.skill, a.id);
     // 梅沃爾盜竊：基礎 3 秒，對象精通 50 −0.2 秒、精通池 25% −0.2 秒，其餘為百分比縮減
     t -= mod('intSec:' + a.skill);
-    if (a.skill === 'intel') { t -= (ml >= 50 ? 0.2 : 0) + (poolCP('intel', 1) ? 0.2 : 0); t *= 1 - Math.min(60, mod('int:intel')) / 100; return Math.max(0.5, t) * 1000; }
-    let red = Math.min(9, Math.floor(ml / 10)) + mod('int:' + a.skill) + mod('int:all') + (poolCP(a.skill, 1) && a.skill !== 'hunting' ? 3 : 0);
+    if (a.skill === 'intel') { t -= (ml >= 50 ? 0.2 : 0) + pcp('intel', 'intSec'); t *= 1 - Math.min(60, mod('int:intel')) / 100; return Math.max(0.5, t) * 1000; }
+    const mf = mfx(a.skill, ml);
+    t -= (mf.intSec || 0) + pcp(a.skill, 'intSec');
+    let red = (mf.int || 0) + mod('int:' + a.skill) + mod('int:all') + pcp(a.skill, 'int');
     t *= 1 - Math.min(60, red) / 100;
     return Math.max(0.5, t) * 1000;
   }
@@ -256,7 +298,7 @@
   function fishRoll(a) {
     const ar = HUNT_AREAS.find(x => x.id === a.area), ml = masteryLv('hunting', a.id);
     const special = Math.min(1, ar.special + ((ml >= 50 ? 3 : 0) + mod('fishSp')) / 100);
-    const junk = ml >= 65 || poolCP('hunting', 1) ? 0 : Math.min(ar.junk, 1 - special);
+    const junk = ml >= 65 || pcp('hunting', 'noJunk') ? 0 : Math.min(ar.junk, 1 - special);
     return { special, junk, fish: Math.max(0, 1 - special - junk) };
   }
   function unlockFish(id) {
@@ -271,13 +313,12 @@
     return actInterval(Object.assign({}, a, { time: t }));
   }
   function doubleChance(a) {
-    const fish = a.skill === 'hunting';
-    let c = masteryLv(a.skill, a.id) * (fish ? 0.4 : 0.2) + (!fish && masteryLv(a.skill, a.id) >= 99 ? 5 : 0) + mod('dbl:' + a.skill) + mod('dbl:all') + (poolCP(a.skill, 2) ? 5 : 0) + (a.station ? stationDbl(a.station) : 0);
+    let c = (mfx(a.skill, masteryLv(a.skill, a.id)).dbl || 0) + mod('dbl:' + a.skill) + mod('dbl:all') + pcp(a.skill, 'dbl') + (a.station ? stationDbl(a.station) : 0);
     if (GATHER.includes(a.skill)) c += potVal('gather', a.skill);
     return Math.min(100, c) / 100;
   }
   function presChance(a) {
-    let c = mod('pres:' + a.skill) + (poolCP(a.skill, 3) ? 10 : 0) + (masteryLv(a.skill, a.id) >= 50 ? 5 : 0);
+    let c = mod('pres:' + a.skill) + pcp(a.skill, 'pres') + (mfx(a.skill, masteryLv(a.skill, a.id)).pres || 0);
     if (ARTISAN_PRES.includes(a.skill)) c += potVal('art', a.skill);
     return Math.min(80, c) / 100;
   }
@@ -312,9 +353,9 @@
   }
   function setCookSel(st, id) { S.cook.sel[st] = S.cook.sel[st] === id ? null : id; emit('refresh'); save(); }
   // 梅沃爾隱匿值：技能等級 + 對象精通等級（精通 99 再 +75）+ 精通池 10% +30 / 95% +100 + 其他加成
-  function stealthOf(a) { const ml = masteryLv('intel', a.id); return skillLv('intel') + ml + (ml >= 99 ? 75 : 0) + (poolCP('intel', 0) ? 30 : 0) + (poolCP('intel', 3) ? 100 : 0) + mod('stealth') + potVal('thief', 'intel'); }
-  function areaUniqueChance() { return (poolCP('intel', 3) ? 3 : 1) / 500; }
-  function stealGold(a) { return 1 + masteryLv('intel', a.id) / 100 + (poolCP('intel', 2) ? 1 : 0) + (mod('gold') + mod('gold:intel')) / 100; }
+  function stealthOf(a) { const ml = masteryLv('intel', a.id); return skillLv('intel') + ml + (ml >= 99 ? 75 : 0) + pcp('intel', 'stealth') + mod('stealth') + potVal('thief', 'intel'); }
+  function areaUniqueChance() { return (pcp('intel', 'areaU') || 1) / 500; }
+  function stealGold(a) { return 1 + masteryLv('intel', a.id) / 100 + pcp('intel', 'gold') / 100 + (mod('gold') + mod('gold:intel')) / 100; }
   // 梅沃爾：min(1, (100+隱匿)/(100+察覺))，隱匿 ≥ 察覺即必定成功
   function stealChance(a) { return Math.min(1, (100 + stealthOf(a)) / (100 + a.per)); }
   // 梅沃爾：專屬物品機率 (100+隱匿)/(10000×察覺)；物品加倍 min(1, 隱匿/(4×察覺))，與其他雙倍來源相加
@@ -325,6 +366,7 @@
     if (a.gold && S.gold < a.gold) return false;
     for (const [id, n] of a.in || []) if (have(id) < n) return false;
     if (a.skill === 'hunting' && !fishAreaOpen(a.area)) return false;
+    if (a.skill === 'summon' && marks(a.id) < 1) return false;
     return true;
   }
   function raidBusy() { if (S.raid) { notify('warn', '突襲演習進行中，請先撤退'); return true; } return false; }
@@ -341,7 +383,7 @@
       S.action.id2 = id; S.action.iv = Math.max(actInterval(findAct('salvage', S.action.id)), actInterval(a)); emit('action'); return;
     }
     if (S.action && S.action.skill === skill && S.action.id === id) { stopAction(); return; }
-    if (!canDo(a)) { notify('warn', skillLv(skill) < a.lv ? '等級不足' : '材料不足'); return; }
+    if (!canDo(a)) { notify('warn', skillLv(skill) < a.lv ? '等級不足' : skill === 'summon' && marks(a.id) < 1 ? '尚未發現「' + FAM[a.id].name + '」的印記：先進行' + FAM[a.id].skills.map(s => s === 'combat' ? '作戰' : SK[s].name).join('或') : '材料不足'); return; }
     if (a.station) S.cook.sel[a.station] = id;
     stopAction(true);
     S.action = { skill, id, progress: 0, iv: skill === 'hunting' ? huntInterval(a) : actInterval(a) };
@@ -355,12 +397,47 @@
     if (!add(id, n)) { notify('warn', '倉庫已滿：無法存放 ' + I[id].name); return false; }
     return true;
   }
+  // ── 召喚印記（梅沃爾 Summoning Marks）──
+  // 在召喚物對應的技能完成有經驗的動作時有機率發現：機率 = 動作秒數 ÷ ((階級＋1)² × 200)，已裝備該召喚物時 ×2.5（作戰 ×2）
+  // 發現第 1 個印記後，要先得到一份該召喚協議才會繼續發現；印記 1／6／16／31／46／61 個時升到 Lv 1～6
+  const MARK_CUM = [1, 6, 16, 31, 46, 61], ART_SEC = { workshop: 1.7, fletching: 1.3, crafting: 1.65, refining: 1.7, pharmacy: 1.7 };
+  function famTier(f) { return f.lv < 25 ? 1 : f.lv < 60 ? 2 : 3; }
+  function marks(id) { return (S.summon.marks || {})[id] || 0; }
+  function markLv(id) { const m = marks(id); return MARK_CUM.filter(x => m >= x).length; }
+  function rollMark(sk, sec) {
+    if (sk === 'summon' || !sec) return;
+    for (const id in FAM) {
+      const f = FAM[id]; if (!f.skills.includes(sk) || skillLv('summon') < f.lv) continue;
+      const m = marks(id); if (m >= 61 || (m >= 1 && !S.found[id])) continue;
+      const eq = S.summon.slots.some(s => s && s.id === id) ? (sk === 'combat' ? 2 : 2.5) : 1;
+      if (Math.random() < sec / (Math.pow(famTier(f) + 1, 2) * 200) * eq) {
+        const lv0 = markLv(id); (S.summon.marks || (S.summon.marks = {}))[id] = m + 1;
+        if (markLv(id) > lv0) notify('lv', (m ? '印記升級：' : '發現召喚印記：') + f.name + '（Lv ' + markLv(id) + '）', f.icon);
+      }
+    }
+  }
+  function markSec(a, sec) { return ART_SEC[a.skill] || (a.skill === 'cooking' ? a.time * 0.85 : a.skill === 'power' ? a.time * 0.6 : sec); }
+  // ── 礦石耐久（梅沃爾 Rock HP）：上限 5＋精通等級，每 10 秒回 1；挖空後要等重生 ──
+  function rockMax(a) { return 5 + masteryLv('mining', a.id) + pcp('mining', 'rockHp') + mod('rockHp'); }
+  function rock(a) {
+    const r = S.rocks[a.id] || (S.rocks[a.id] = { hp: rockMax(a), t: clock }), mx = rockMax(a);
+    if (r.hp < mx) { const g = Math.floor((clock - r.t) / 10000); if (g > 0) { r.hp = Math.min(mx, r.hp + g); r.t += g * 10000; } } else r.t = clock;
+    return r;
+  }
+  function rockResp(a) { return a.resp * 1000 * (1 - pcp('mining', 'rockResp') / 100); }
   function completeSkill(a) {
     if (!canDo(a)) return 'mat';
     const sk = a.skill, ivSec = S.action.iv / 1000;
     // 情報蒐集
     if (sk === 'intel') {
-      if (Math.random() > stealChance(a)) { S.stats.stuns++; S.action.stun = 3000; chargePot('intel'); return 'stun'; }
+      if (Math.random() > stealChance(a)) {
+        S.stats.stuns++; S.action.stun = 3000; chargePot('intel');
+        // 梅沃爾：偷竊失敗受到對象最大傷害以內的傷害（可被傷害減免降低），需要料理與自動進食
+        const p = getP(), dmg = Math.max(1, Math.floor(rnd(1, a.maxHit || 10) * (1 - p.dr / 100)));
+        S.hp -= dmg; S.stats.intelDmg = (S.stats.intelDmg || 0) + dmg; autoEat();
+        if (S.hp <= 0) { S.hp = p.maxHp; notify('warn', '情報蒐集失手，被「' + (a.name || a.id) + '」打倒，已停止（不會遺失物品）'); stopAction(); return 'dead'; }
+        return 'stun';
+      }
       S.stats.steals++;
       add('GOLD', Math.round(rnd(1, a.gold) * stealGold(a)));
       const mul = Math.random() < stealDoubleChance(a) ? 2 : 1;
@@ -368,7 +445,7 @@
       if (a.unique && Math.random() < uniqueChance(a) && produce(a.unique, 1)) notify('op', '取得專屬掉落：' + I[a.unique].name, I[a.unique].icon);
       const ar = R.INTEL_AREAS.find(x => x.id === a.area);
       if (ar) for (const u of ar.uniques) if (Math.random() < areaUniqueChance() && produce(u, 1)) notify('op', '取得區域專屬掉落：' + I[u].name, I[u].icon);
-      addXP(sk, a.xp * (poolCP('intel', 0) ? 1.03 : 1)); addMastery(sk, a.id, ivSec); rollToken(sk); chargePot('intel'); useGlove(sk); useCons(sk); useSummonFor('intel'); rollPet(sk, ivSec * skillLv(sk) / 25e6);
+      skStat(sk, S.action.iv); addXP(sk, a.xp * (1 + pcp('intel', 'xp') / 100)); addMastery(sk, a.id, ivSec); rollToken(sk); rollMark(sk, ivSec); chargePot('intel'); useGlove(sk); useCons(sk); useSummonFor('intel'); rollPet(sk, ivSec * skillLv(sk) / 25e6);
       S.stats.actions++;
       return 'ok';
     }
@@ -388,7 +465,7 @@
       if (roll < r.special) {
         const g = pickW(FISH_SPECIAL); if (!produce(g[0], g[2])) return 'full';
         if (!batch) notify('drop', '特殊收穫：' + I[g[0]].name + (g[2] > 1 ? ' ×' + g[2] : ''), I[g[0]].icon);
-        if (poolCP(sk, 3) && Math.random() < 0.25) { const g2 = pickW(FISH_SPECIAL); produce(g2[0], g2[2]); }
+        if (Math.random() * 100 < pcp(sk, 'spExtra')) { const g2 = pickW(FISH_SPECIAL); produce(g2[0], g2[2]); }
       } else if (roll < r.special + r.junk) {
         if (!produce(FISH_JUNK[Math.floor(Math.random() * FISH_JUNK.length)], 1)) return 'full';
         xpMul = 1 / a.xp;
@@ -403,16 +480,21 @@
       mult = 0;
     } else if (sk === 'power') {
       if (Math.random() < 0.4 && !produce('ash', mult)) return 'full';
+      const bg = pcp('power', 'burnGold'); if (bg && a.in && a.in[0]) add('GOLD', Math.floor((I[a.in[0][0]].sell || 0) * bg / 100)); // 梅沃爾精通池 50%
       if (Math.random() * 100 < mod('gemPower')) { const g = pickW(GEMS); produce(g[0], g[2]); }
     } else if (sk === 'tarot') {
       // 梅沃爾：每次研究 5% 機率得到星塵、2% 機率得到金色星塵
-      if (Math.random() < 0.05 && !produce('stardust', mult + mod('plus:tarot'))) return 'full';
-      if (Math.random() < 0.02) produce('golddust', mult);
+      if (Math.random() < 0.05 + pcp('tarot', 'dust') / 100 && !produce('stardust', mult + mod('plus:tarot'))) return 'full';
+      if (Math.random() < 0.02 + pcp('tarot', 'gdust') / 100) produce('golddust', mult);
     } else {
       let n = (q + mod('base:' + sk)) * mult * (1 + mod('mul:' + sk));
-      if (a.multi) n += Math.floor(Math.max(0, skillLv(sk) - a.lv) / 20);
-      if (sk === 'summon') n += 5 * Math.floor(Math.max(0, skillLv(sk) - a.lv) / 10) * mult;
-      if (GATHER.includes(sk) && poolCP(sk, 3) && Math.random() < 0.1) n++;
+      const ml = masteryLv(sk, a.id);
+      // 梅沃爾符文製作：每次精煉的結晶數依精通（15／30／45／60／75／90／99 → 2／3／4／5／6／7／11）
+      if (a.multi) n = (q + mod('base:' + sk) + [15, 30, 45, 60, 75, 90].filter(x => ml >= x).length + (ml >= 99 ? 4 : 0) + pcp(sk, 'plusRune')) * mult * (1 + mod('mul:' + sk));
+      if (sk === 'summon') n += (5 * Math.floor(Math.max(0, skillLv(sk) - a.lv) / 10) + pcp(sk, 'plusSum') + (ml >= 99 ? 10 : 0)) * mult;
+      if (sk === 'fletching') n += (/^am\d/.test(oid) ? pcp(sk, 'plusAm') : /^bo\d/.test(oid) ? pcp(sk, 'plusBo') : 0) * mult;
+      if (sk === 'crafting' && I[oid].gear && ['ring', 'amulet'].includes(I[oid].gear.slot)) n += pcp(sk, 'plusJw') * mult;
+      if (!PCP[sk] && GATHER.includes(sk) && pcp(sk, 'pres') && Math.random() < 0.1) n++;
       n += mod('plus:' + sk); // 梅沃爾：斗篷的額外數量不受雙倍影響
       if (Math.random() * 100 < mod('plusP:' + sk) + (sk === 'mining' ? potVal('swing', 'mining') : 0)) n++;
       if (sk === 'factory' && oid === '3003' && Math.random() * 100 < potVal('seegold', 'factory')) n++;
@@ -420,7 +502,7 @@
       if (!produce(outId, n)) return 'full';
     }
     if (sk === 'mining' && (Math.random() < 0.01 + mod('gemP') / 100 || mod('gemAll'))) { const g = pickW(GEMS); produce(g[0], g[2]); }
-    if (sk === 'salvage' && Math.random() < 0.005 + (mod('nestP') + potVal('nest', 'salvage')) / 100) produce('nest', 1);
+    if (sk === 'salvage' && Math.random() < 0.005 + (mod('nestP') + potVal('nest', 'salvage')) / 100) produce('nest', 1 + pcp('salvage', 'nest'));
     if (sk === 'salvage' && a.lv >= 68 && Math.random() * 100 < mod('dustSalvage')) produce('stardust', mult);
     // 梅沃爾元素合劑／塔羅：精煉結晶時額外得到隨機結晶
     if (sk === 'refining' && I[oid].cat === 'rune') {
@@ -429,14 +511,20 @@
       if (Math.random() * 100 < mod('elemP')) produce('rn' + rnd(1, 4), 1);
     }
     if (sk === 'pharmacy' && a.pot && Math.random() * 100 < potVal('herbpot', 'pharmacy')) produce('pot_' + a.pot + rnd(1, 4), 1);
-    addXP(sk, a.xp * (a.burn && !mult ? 0.2 : 1) * xpMul * fireXpMul(a));
+    addXP(sk, a.xp * (a.burn && !mult ? 0.2 : 1) * xpMul * fireXpMul(a) * (1 + (pcp(sk, 'xp') + (sk === 'refining' && I[oid] && I[oid].cat === 'rune' ? pcp(sk, 'runeXp') : 0)) / 100));
+    // 梅沃爾召喚：精通每 10 級非憑證材料 −5%、精通 50／99 憑證 −1；精通池 25%／95% 依階級憑證 −1（以退還方式計算）
+    if (sk === 'summon' && !pres && FAM[a.id]) {
+      const ml = masteryLv(sk, a.id), tier = famTier(FAM[a.id]), sh = (ml >= 50 ? 1 : 0) + (ml >= 99 ? 1 : 0) + (tier <= 2 ? pcp(sk, 'shard12') : pcp(sk, 'shard3')), p = Math.floor(ml / 10) * 5 / 100;
+      for (const [id, n] of a.in) { if (/^sh\d$/.test(id)) { if (sh) add(id, Math.min(n - 1, sh)); } else if (p) { const r = n * p; add(id, Math.floor(r) + (Math.random() < r % 1 ? 1 : 0)); } }
+    }
     addMastery(sk, a.id, SK[sk].type === 'artisan' ? a.time : ivSec); // 梅沃爾：加工類以基礎時間計
-    rollToken(sk);
+    rollToken(sk); rollMark(sk, markSec(a, ivSec));
+    if (sk === 'mining' && a.resp) { const r = rock(a); if (!(Math.random() * 100 < mod('rockNoDmg'))) r.hp--; if (r.hp <= 0) { r.hp = rockMax(a); r.t = clock; S.action.resp = rockResp(a); S.stats.rockDep = (S.stats.rockDep || 0) + 1; } }
     chargePot(sk);
     useGlove(sk); useCons(sk);
     useSummonFor(sk);
     rollPet(sk, ivSec * skillLv(sk) / 25e6);
-    S.stats.actions++;
+    S.stats.actions++; skStat(sk, S.action.iv);
     if (!batch) emit('done', { skill: sk, id: a.id });
     return 'ok';
   }
@@ -472,7 +560,7 @@
     else if (sp.kind === 'heat') { const w = findAct('workshop', sel); w.in.forEach(([id, n]) => add(id, -n)); if (!produce(w.out[0], w.out[1] * sp.n * (Math.random() < doubleChance(w) ? 2 : 1))) return 'full'; }
     payRunes(sp.runes);
     addXP('arts', sp.xp);
-    S.stats.actions++;
+    S.stats.actions++; skStat('altmagic', S.action.iv || 2000);
     if (!batch) emit('done', { skill: 'altmagic', id: sp.id });
     return 'ok';
   }
@@ -491,7 +579,9 @@
     if (S.action.skill === 'altmagic') return advanceAlt(dt);
     const a = findAct(S.action.skill, S.action.id);
     if (!a) { stopAction(); return; }
+    if (a.skill === 'intel') regen(dt); // 生命在非作戰時也會回復
     if (S.action.stun) { const s = Math.min(dt, S.action.stun); S.action.stun -= s; dt -= s; if (S.action.stun > 0) return; S.action.stun = 0; }
+    if (S.action.resp) { const s = Math.min(dt, S.action.resp); S.action.resp -= s; dt -= s; if (S.action.resp > 0) return; S.action.resp = 0; }
     if (a.station) cookPassive(dt, a.station);
     S.action.progress += dt;
     while (S.action && S.action.progress >= S.action.iv) {
@@ -499,6 +589,7 @@
       const r = completeSkill(a);
       if (r === 'mat') { notify('warn', '材料不足，已停止'); stopAction(); return; }
       if (r === 'full') { notify('warn', '倉庫已滿，已停止'); stopAction(); return; }
+      if (r === 'dead' || !S.action) return;
       const b = S.action.id2 && findAct('salvage', S.action.id2);
       if (b && completeSkill(b) === 'full') { notify('warn', '倉庫已滿，已停止'); stopAction(); return; }
       S.action.iv = a.skill === 'hunting' ? huntInterval(a) : b ? Math.max(actInterval(a), actInterval(b)) : actInterval(a);
@@ -527,18 +618,19 @@
     if (skillLv('training') < ob.lv) { notify('warn', '戰術演習等級不足'); return; }
     if (S.train.built[ob.slot] === id) return;
     const nb = (S.train.nb = S.train.nb || {}), im = 1 - Math.min(40, 4 * (nb[id] || 0)) / 100; // 梅沃爾：每建造同一關一次，材料費 −4%（最多 −40%）
-    const cm = 1 - mod('trainCost') / 100, gc = Math.ceil(ob.buildGold * cm), mc = ob.cost.map(([m, n]) => [m, Math.ceil(n * cm * im)]);
+    const cm = 1 - trainCostPct(id) / 100, ci = 1 - trainCostPct(id, true) / 100, gc = Math.ceil(ob.buildGold * cm), mc = ob.cost.map(([m, n]) => [m, Math.ceil(n * ci * im)]);
     if (S.gold < gc || !mc.every(([m, n]) => have(m) >= n)) { notify('warn', '建造材料不足'); return; }
     add('GOLD', -gc); mc.forEach(([m, n]) => add(m, -n));
     S.train.built[ob.slot] = id; nb[id] = (nb[id] || 0) + 1; invalidate();
     notify('lv', '建造完成：' + ob.name, ob.icon); emit('refresh'); save();
   }
+  function trainCostPct(id, items) { const ml = id ? masteryLv('training', id) : 0; return Math.min(mod('trainCost') + pcp('training', 'cost') + (items ? pcp('training', 'icost') : 0) + (ml >= 80 ? 10 : 0) + (ml >= 95 ? 10 : 0), upg('trainEnh') ? 100 : 95); } // 梅沃爾：演習材料減免上限 95%（強化後 100%）
   function obCostMul(id) { return 1 - Math.min(40, 4 * ((S.train.nb || {})[id] || 0)) / 100; }
   function buildPillar(id) {
     const pl = R.PILLARS.find(p => p.id === id); if (!pl || S.train.pillar === id) return;
     if (skillLv('training') < 99) { notify('warn', '需要戰術演習 99 級'); return; }
     if (OBSTACLES.some((_, s) => !S.train.built[s])) { notify('warn', '需要 10 個關卡都已建造'); return; }
-    const cm = 1 - mod('trainCost') / 100, gc = Math.ceil(pl.gold * cm);
+    const cm = 1 - trainCostPct() / 100, gc = Math.ceil(pl.gold * cm);
     if (S.gold < gc || !pl.cost.every(([m, n]) => have(m) >= n)) { notify('warn', '建造材料不足'); return; }
     add('GOLD', -gc); pl.cost.forEach(([m, n]) => add(m, -n));
     S.train.pillar = id; invalidate(); notify('lv', '被動支柱建造完成：' + pl.name, pl.icon); emit('refresh'); save();
@@ -547,7 +639,7 @@
   function buildElitePillar(id) {
     const pl = R.ELITE_PILLARS.find(p => p.id === id); if (!pl || S.train.elite === id) return;
     if (skillLv('training') < 99 || !S.train.pillar) { notify('warn', '需要戰術演習 99 級且已建造一般被動支柱'); return; }
-    const cm = 1 - mod('trainCost') / 100, gc = Math.ceil(pl.gold * cm);
+    const cm = 1 - trainCostPct() / 100, gc = Math.ceil(pl.gold * cm);
     if (S.gold < gc || !pl.cost.every(([m, n]) => have(m) >= n)) { notify('warn', '建造材料不足'); return; }
     add('GOLD', -gc); pl.cost.forEach(([m, n]) => add(m, -n));
     S.train.elite = id; invalidate(); notify('lv', '菁英支柱建造完成：' + pl.name, pl.icon); emit('refresh'); save();
@@ -570,9 +662,9 @@
     while (S.action && S.action.progress >= S.action.iv) {
       S.action.progress -= S.action.iv;
       const ob = list[S.action.idx % list.length];
-      addXP('training', ob.xp); add('GOLD', Math.round(ob.gold * (1 + mod('trainGold') / 100))); addMastery('training', ob.id, S.action.iv / 1000); chargePot('training');
+      addXP('training', ob.xp); add('GOLD', Math.round(ob.gold * (1 + (mod('trainGold') + pcp('training', 'gold')) / 100))); addMastery('training', ob.id, S.action.iv / 1000); chargePot('training');
       rollPet('training', S.action.iv / 1000 * skillLv('training') / 25e6);
-      S.stats.actions++;
+      S.stats.actions++; skStat('training', S.action.iv);
       S.action.idx = (S.action.idx + 1) % list.length;
       S.action.iv = obInterval(list[S.action.idx]);
       if (!batch) emit('done', { skill: 'training', id: ob.id });
@@ -617,15 +709,17 @@
     addXP('farming', c.xp * 0.5);
     emit('refresh'); save();
   }
-  function plotReady(p) { const c = FARM.find(f => f.id === p.crop); return Date.now() - p.t0 >= c.time; }
+  // 梅沃爾：精通池 95% 生長時間 −10%；作物精通 99 再 −10%
+  function growTime(c) { return c.time * (1 - (pcp('farming', 'grow') + (masteryLv('farming', c.id) >= 99 ? 10 : 0)) / 100); }
+  function plotReady(p) { const c = FARM.find(f => f.id === p.crop); return Date.now() - p.t0 >= growTime(c); }
   function harvest(type, idx) {
     const p = S.farm.plots[type][idx]; if (!p || !plotReady(p)) return null;
     const c = FARM.find(f => f.id === p.crop);
     S.farm.plots[type][idx] = null;
     // 梅沃爾：未施肥 50% 枯萎；精通 50 級或精通池 25% 後不再枯萎
     const fml = masteryLv('farming', c.id);
-    if (!p.compost && fml < 50 && !poolCP('farming', 1) && Math.random() < 0.5) { notify('warn', c.name + ' 枯萎了……（使用營養液噴灑器可避免）'); emit('refresh'); save(); return 0; }
-    const yieldP = 1 + (mod('farmYield') + (p.compost ? 50 : 0) + fml + (poolCP('farming', 2) ? 5 : 0) + (poolCP('farming', 3) ? 10 : 0)) / 100; // 梅沃爾：精通每級提高收成
+    if (!p.compost && fml < 50 && !pcp('farming', 'noDie') && Math.random() < 0.5) { notify('warn', c.name + ' 枯萎了……（使用營養液噴灑器可避免）'); emit('refresh'); save(); return 0; }
+    const yieldP = 1 + (mod('farmYield') + (p.compost ? 50 : 0) + fml + pcp('farming', 'yield') + (fml >= 99 ? 20 : 0)) / 100; // 梅沃爾：精通每級提高收成
     let n = c.type === 'tree' ? c.prod[1] : (c.type === 'allot' ? rnd(5, 12) : rnd(3, 8));
     n = Math.max(1, Math.round(n * yieldP));
     if (Math.random() * 100 < mod('dbl:farming') + mod('dbl:all')) n *= 2; // 梅沃爾豐收合劑／塔羅：苗圃雙倍
@@ -871,7 +965,7 @@
     // 合劑（梅沃爾）：近戰命中／近戰力量只對近戰有效；輔助合劑只對同類攻擊有效
     const pv = t => potVal(t, 'combat');
     const accP = 1 + (mod('acc') + (tm.acc || 0) + (type === 'melee' ? pv('acc') : type === 'ranged' ? pv('rassist') : pv('massist'))) / 100;
-    const hitP = 1 + (mod('maxhit') + (tm.maxhit || 0) + (type === 'melee' ? pv('str') : type === 'ranged' ? pv('rstr') : pv('mdmg'))) / 100;
+    const hitP = 1 + (mod('maxhit') + mod('mh:' + type) + (tm.maxhit || 0) + (type === 'melee' ? pv('str') : type === 'ranged' ? pv('rstr') : pv('mdmg'))) / 100;
     const evaP = 1 + (mod('eva') + (tm.eva || 0)) / 100;
     let acc, maxHit, interval = 2400, xpTo;
     const meleeHit = (eff, b) => Math.floor(10 * (1.3 + eff / 10 + b / 80 + eff * b / 640));
@@ -904,10 +998,11 @@
     const au = auraOn(type), fx = au ? au.fx : {};
     let evaM = evaMelee * (1 + defP) * (1 + ((fx.eva || 0) + (fx.mEva0 || 0) + pv('def') + pv('rassist')) / 100), evaG = evaMagic * (1 + defP) * (1 + ((fx.mEva || 0) + pv('massist')) / 100);
     if (au) { interval = (interval - (fx.intMs || 0)) * (1 - (fx.intPct || 0) / 100); maxHit = Math.floor(maxHit * (1 + (fx.mMax || 0) / 100)) + (fx.maxFlat || 0); }
-    dr = Math.min(75, dr);
-    const maxHp = lv('hitpoints') * 10 + eq.hp + hpB + mod('hp');
+    dr = Math.max(0, Math.min(75, dr) - em('pdr'));
+    // 梅沃爾侵蝕（Affliction）：每層最大生命 −1%，最多 50 層
+    const maxHp = Math.max(10, Math.floor((lv('hitpoints') * 10 + eq.hp + hpB + mod('hp')) * (1 - ((S.combat && S.combat.aff) || 0) / 100)));
     // 懸賞區域效果（梅沃爾 Slayer Area Effects），可被「區域效果抵銷」減輕
-    const ca = S.combat && !S.combat.dungeon ? areaOf(S.combat.enemy) : null, neg = mod('slayNeg'), af = {};
+    const ca = S.combat ? (S.combat.evArea ? AREAS.find(a => a.id === S.combat.evArea) : !S.combat.dungeon ? areaOf(S.combat.enemy) : null) : null, neg = mod('slayNeg'), af = {};
     if (ca && ca.fx) for (const k in ca.fx) af[k] = k === 'eHeal' ? ca.fx[k] : Math.max(0, ca.fx[k] - neg);
     if (af.acc) acc *= 1 - af.acc / 100;
     if (af.int) interval *= 1 + af.int / 100;
@@ -920,8 +1015,11 @@
     return P;
   }
   function getP() { return P || recalc(); }
+  // 「黑暗降臨」每輪選擇的敵人修正（整個事件累加）
+  function em(k) { if (!S.combat || !S.combat.event || !S.event) return 0; let v = 0; (S.event.mods || []).forEach(id => { const m = R.EV_MODS.find(x => x.id === id); if (m && m.k === k) v += m.v; }); return v; }
+  function eDr(e) { return Math.max(0, epas(e, 'dr') + em('dr') - mod('eDrNeg')); }
   function auraOn(type) { if (type !== 'magic' || !S.aura) return null; const a = AURAS.find(x => x.id === S.aura); return a && skillLv('arts') >= a.lv ? a : null; }
-  function curseFx(e) { const c = S.combat; if (!c || !c.cursed || E[c.enemy] !== e) return {}; const cu = CURSES.find(x => x.id === c.cursed); return cu ? cu.fx : {}; }
+  function curseFx(e) { const c = S.combat; if (!c || !c.cursed || E[c.enemy] !== e || e.ccImmune) return {}; const cu = CURSES.find(x => x.id === c.cursed); return cu ? cu.fx : {}; }
   // 法杖提供的結晶不消耗（梅沃爾元素法杖）
   function freeRunes() { const w = S.equip.weapon && I[S.equip.weapon]; return (w && w.gear.freeRunes) || []; }
   // 複合結晶（梅沃爾 Combination Runes）：不足的部分以同時含有該結晶的複合結晶補上，一個可同時抵兩種
@@ -943,19 +1041,19 @@
   function playerHitChance(e) {
     const p = getP();
     const cf = curseFx(e);
-    const eva = e.eva * (p.type === 'magic' ? (e.type === 'magic' ? 1.15 : 0.9) : 1) * (1 - ((p.type === 'magic' ? cf.eMEva || 0 : 0) + (cf.eEva || 0)) / 100);
+    const eva = e.eva * (1 + em('eva') / 100) * (p.type === 'magic' ? (e.type === 'magic' ? 1.15 : 0.9) : 1) * (1 - ((p.type === 'magic' ? cf.eMEva || 0 : 0) + (cf.eEva || 0)) / 100);
     const h = hitChance(p.acc, eva);
     return potVal('luck', 'combat') ? 1 - (1 - h) * (1 - h) : h; // 梅沃爾鑽石幸運合劑：命中擲兩次取較好
   }
   function enemyHitChance(e) {
     const p = getP(), cf = curseFx(e);
-    const acc = e.acc * (p.leader === 'SUPPORT' ? 0.92 : 1) * (1 - (cf.eAcc || 0) / 100);
+    const acc = e.acc * (p.leader === 'SUPPORT' ? 0.92 : 1) * (1 - (cf.eAcc || 0) / 100) * (1 + em('acc') / 100);
     return hitChance(acc, e.type === 'magic' ? p.evaMagic : p.evaMelee);
   }
   function enemyMaxHit(e) {
     const p = getP(), tri = triangle(p.type, e.type);
     const enr = S.combat && E[S.combat.enemy] === e && S.combat.ehp < e.hp / 2 ? 1 + epas(e, 'enrage') / 100 : 1;
-    let m = e.maxHit * enr * (1 - (e.pure ? 0 : p.dr) / 100) * (tri > 0 ? 0.8 : tri < 0 ? 1.2 : 1) * (1 - (curseFx(e).eMax || 0) / 100);
+    let m = e.maxHit * (1 + em('maxHit') / 100) * enr * (1 - (e.pure ? 0 : p.dr) / 100) * (tri > 0 ? 0.8 : tri < 0 ? 1.2 : 1) * (1 - (curseFx(e).eMax || 0) / 100);
     if (p.tm && S.tactics.some(t => TACTICS.find(x => x.id === t).mods.prot === e.type)) m *= 0.4;
     return Math.max(1, Math.floor(m));
   }
@@ -977,7 +1075,7 @@
     spawn(c);
     emit('action');
   }
-  function spawn(c) { if (!c.dungeon) { const why = canFight(c.enemy); if (why) { notify('warn', why + '，作戰停止'); stopAction(); return; } } const e = E[c.enemy]; c.ehp = e.hp; c.pT = P.interval; c.eT = e.interval * 1000; c.spawn = 0; c.cursed = null; c.cn = 0; c.stun = 0; c.ps = { dots: [] }; c.eslow = null; c.edot = null; }
+  function spawn(c) { if (!c.dungeon) { const why = canFight(c.enemy); if (why) { notify('warn', why + '，作戰停止'); stopAction(); return; } } const e = E[c.enemy]; if (e.randType) e.type = ['melee', 'ranged', 'magic'][rnd(0, 2)]; if (e.mistBoss && c.readyIdx !== c.idx) { c.pause = 'boss'; c.readyIdx = c.idx; } if (c.aff || c.evArea !== c.lastArea) { c.aff = 0; c.lastArea = c.evArea; recalc(); } c.ehp = e.hp; c.pT = P.interval; c.eT = e.interval * 1000 * (1 - em('spd') / 100); c.spawn = 0; c.cursed = null; c.cn = 0; c.stun = 0; c.ps = { dots: [] }; c.eslow = null; c.edot = null; }
   function startCombat(eid) {
     if (raidBusy()) return;
     const why = canFight(eid); if (why) { notify('warn', why); return; }
@@ -989,10 +1087,61 @@
     if (raidBusy()) return;
     const d = dgById(did);
     if (!dungeonUnlocked(d)) { notify('warn', d.slayerLv && skillLv('bounty') < d.slayerLv ? '需要懸賞 ' + d.slayerLv + ' 級' : d.combatLv && combatLevel() < d.combatLv ? '需要戰鬥等級 ' + d.combatLv : '需先通關前一個地城'); return; }
+    if (d.dyn === 'mist') { const q = mistQueue(d); beginCombat({ enemy: q[0], dungeon: did, idx: 0, queue: q, log: [] }); return; }
     beginCombat({ enemy: d.enemies[0], dungeon: did, idx: 0, log: [] });
   }
+  // 梅沃爾 Into the Mist：20 隻隨機受侵蝕敵人＋三個首領階段
+  function mistQueue(d) { const q = []; for (let i = 0; i < d.poolN; i++) q.push(d.pool[Math.floor(Math.random() * d.pool.length)]); return q.concat(d.enemies); }
+  function resumeCombat() { if (S.combat && S.combat.pause === 'boss') { S.combat.pause = null; emit('action'); } }
+  // 傳說書：首次通關時取得；之後可在完成度頁重新領取
+  function giveLore(dg) { R.LORE.filter(l => l[2] === dg).forEach(([id]) => { if (add(id, 1)) { S.found[id] = true; notify('op', '取得傳說書「' + I[id].name + '」', I[id].icon); } }); }
+  function loreOpen(id) { const l = R.LORE.find(x => x[0] === id); return !!l && (S.dungeons[l[2]] || 0) > 0; }
+  function claimLore(id) { if (!loreOpen(id) || have(id) > 0) return; add(id, 1); emit('refresh'); save(); }
+  // ── 黑暗降臨（梅沃爾 Impending Darkness Event）──
+  const EVT = () => R.EVENT;
+  function eventOpen() { return (S.dungeons.dgE || 0) > 0 && skillLv('bounty') >= EVT().slayerLv; }
+  function evChoices() { const left = R.EV_MODS.filter(m => !(S.event.mods || []).includes(m.id)); const out = []; while (out.length < 3 && left.length) out.push(left.splice(Math.floor(Math.random() * left.length), 1)[0].id); return out; }
+  function evQueue() {
+    const q = [];
+    EVT().areas.forEach(aid => {
+      const ar = AREAS.find(a => a.id === aid), n = rnd(5, 8), pick = () => ar.enemies[Math.floor(Math.random() * ar.enemies.length)];
+      for (let i = 0; i < n - 1; i++) q.push([pick(), aid]);
+      q.push(['mb_' + pick(), aid]);
+    });
+    q.push([S.event.round >= EVT().rounds ? 'bane_final' : 'bane', null]);
+    return q;
+  }
+  function startEvent() {
+    if (raidBusy()) return;
+    if (!eventOpen()) { notify('warn', !(S.dungeons.dgE > 0) ? '需先通關「王庭之霧」' : '需要懸賞 ' + EVT().slayerLv + ' 級'); return; }
+    if (!S.event) S.event = { round: 1, mods: [], q: null, idx: 0, choice: null };
+    if (!S.event.q) { if (!S.event.choice) S.event.choice = evChoices(); emit('refresh'); notify('warn', '請先選擇第 ' + S.event.round + ' 輪的敵人修正'); return; }
+    if (combatType() === 'magic' && !hasRunes()) { notify('warn', '術式結晶不足，無法施放源石技藝'); return; }
+    const [en, ar] = S.event.q[S.event.idx];
+    beginCombat({ enemy: en, dungeon: 'dgF', event: true, evArea: ar, idx: S.event.idx, log: [] });
+  }
+  function chooseEvMod(id) {
+    if (!S.event || !S.event.choice || !S.event.choice.includes(id)) return;
+    S.event.mods.push(id); S.event.choice = null; S.event.q = evQueue(); S.event.idx = 0;
+    startEvent(); emit('refresh'); save();
+  }
+  function quitEvent() { if (S.combat && S.combat.event) stopAction(); S.event = null; emit('refresh'); save(); }
+  function eventKill(c) {
+    const ev = S.event; ev.idx++; c.idx = ev.idx;
+    if (ev.idx < ev.q.length) { [c.enemy, c.evArea] = ev.q[ev.idx]; return; }
+    const r = ev.round, rw = EVT().rewards[r - 1];
+    if (rw && add(rw, 1)) { S.found[rw] = true; notify('lv', '「黑暗降臨」第 ' + r + ' 輪完成：' + I[rw].name, I[rw].icon); }
+    if (r >= EVT().rounds) {
+      S.dungeons.dgF = (S.dungeons.dgF || 0) + 1; S.stats.dungeons++;
+      if (S.dungeons.dgF === 1) { addOrundum(EVT().firstClear); giveLore('dgF'); }
+      rollPetById(EVT().pet, 1); // 梅沃爾 Bone：完成事件必定取得
+      notify('op', '「黑暗降臨」完成！', EVT().icon);
+      S.event = null;
+    } else { ev.round++; ev.q = null; ev.idx = 0; ev.choice = evChoices(); notify('warn', '第 ' + ev.round + ' 輪開始前，請選擇一個敵人修正', EVT().icon); }
+    stopAction(); if (!batch) emit('refresh');
+  }
   // ── 據點（梅沃爾 Strongholds）──
-  function dgById(id) { return DUNGEONS.find(x => x.id === id) || R.SH_RUNS.find(x => x.id === id); }
+  function dgById(id) { return id === 'dgF' ? R.EVENT : DUNGEONS.find(x => x.id === id) || R.SH_RUNS.find(x => x.id === id); }
   function shLock(sid, t) {
     if (t === 0) return null;
     const need = R.ENH.filter(x => x.sh === sid && x.tier === t - 1);
@@ -1026,17 +1175,31 @@
   function autoEatTier() { return AUTO_EAT[Math.min(2, upg('autoEat'))]; }
   function autoEatThreshold() { return autoEatTier()[0]; }
   function autoEat() {
-    const f = S.food; const [th, eff0, until] = autoEatTier(), eff = eff0 * (1 - ((P && P.afx.eat) || 0) / 100);
+    const f = nextFood(); const [th, eff0, until] = autoEatTier(), eff = eff0 * (1 - ((P && P.afx.eat) || 0) / 100);
     if (!(S.hp < P.maxHp * th)) return;
     const eff2 = eff * (1 + potVal('famish', 'combat') / 100), pres = mod('foodPres') + potVal('famish', 'combat');
-    while (S.hp < P.maxHp * until && f && have(f) > 0) { if (!(Math.random() * 100 < pres)) add(f, -1); S.hp = Math.min(P.maxHp, S.hp + Math.max(1, Math.round(foodHeal(f) * eff2))); }
+    while (S.hp < P.maxHp * until && f && have(f) > 0) { if (!(Math.random() * 100 < pres)) add(f, -1); const h0 = S.hp; S.hp = Math.min(P.maxHp, S.hp + Math.max(1, Math.round(foodHeal(f) * eff2))); stat('eaten'); stat('healed', S.hp - h0); }
   }
   function eat() {
-    const f = S.food;
+    const f = nextFood();
     if (!f || have(f) <= 0) { notify('warn', '沒有可食用的料理'); return; }
-    getP(); if (!(Math.random() * 100 < mod('foodPres'))) add(f, -1); S.hp = Math.min(P.maxHp, S.hp + foodHeal(f)); emit('hp');
+    getP(); if (!(Math.random() * 100 < mod('foodPres'))) add(f, -1); const h0 = S.hp; S.hp = Math.min(P.maxHp, S.hp + foodHeal(f)); stat('eaten'); stat('healed', S.hp - h0); emit('hp');
   }
-  function foodHeal(f) { return Math.round(I[f].heal * (1 + mod('foodHeal') / 100)); }
+  // 梅沃爾：炊事精通 99 的料理回復 +20%、炊事精通池 95% 全部料理 +10%（相加）
+  function foodRecipe(f) { const b = I[f].perf || f; return A.cooking.find(x => x.out[0] === b); }
+  function foodHeal(f) { const r = foodRecipe(f); return Math.round(I[f].heal * (1 + (mod('foodHeal') + (r && masteryLv('cooking', r.id) >= 99 ? 20 : 0) + pcp('cooking', 'heal')) / 100)); }
+  // 料理欄 3 格（梅沃爾）：目前選用的料理吃完時自動換到下一格
+  function syncFood() { if (!S.foods) S.foods = [S.food || null, null, null]; if (S.food && !S.foods.includes(S.food)) S.foods[S.foodSlot || 0] = S.food; S.food = S.foods[S.foodSlot || 0] || null; }
+  function nextFood() { syncFood(); if (S.food && have(S.food) > 0) return S.food; for (let i = 1; i <= 3; i++) { const j = ((S.foodSlot || 0) + i) % 3, f = S.foods[j]; if (f && have(f) > 0) { S.foodSlot = j; S.food = f; return f; } } return S.food; }
+  function setFood(id, slot) {
+    if (shLocked()) return; syncFood();
+    const k = S.foods.indexOf(id);
+    if (slot == null) slot = k >= 0 ? k : S.foods.indexOf(null) >= 0 ? S.foods.indexOf(null) : (S.foodSlot || 0);
+    if (k >= 0 && k !== slot) S.foods[k] = null;
+    S.foods[slot] = id; S.foodSlot = slot; S.food = id; syncFood(); emit('refresh'); save();
+  }
+  function selectFoodSlot(i) { syncFood(); S.foodSlot = i; syncFood(); emit('refresh'); save(); }
+  function unequipFood(i) { if (shLocked()) return; syncFood(); S.foods[i] = null; S.food = null; syncFood(); emit('refresh'); save(); }
   function clog(c, t) { if (batch) return; c.log.unshift(t); if (c.log.length > 7) c.log.pop(); }
   function spell() { return ancientOn() || SPELLS.find(s => s.id === S.spell) || SPELLS[0]; }
   // 古代源石技藝：需通關指定地城若干次（梅沃爾 Ancient Magicks）
@@ -1086,24 +1249,28 @@
     const an = P.ancient, sp = !an && P.special && Math.random() * 100 < P.special.chance ? P.special : null;
     const hits = an ? an.hits : sp ? sp.hits : 1, cf = an ? {} : curseFx(e), mh = playerMaxHit(e), ps = pst(c);
     const weak = ps.weak && ps.weak.n > 0 ? 1 - ps.weak.pct / 100 : 1, sure = (sp && sp.sure) || (an && an.sureAcc && P.acc > an.sureAcc);
-    const taken = c.stun > 0 ? 1.3 : 1, edr = epas(e, 'dr'), rf = epas(e, 'reflect'); // 梅沃爾：暈眩／凍結中的目標受到傷害 +30%
+    const taken = c.stun > 0 ? 1.3 : 1, edr = eDr(e), rf = epas(e, 'reflect'); // 梅沃爾：暈眩／凍結中的目標受到傷害 +30%
     let landed = false;
     if (sp) clog(c, '特殊攻擊：' + sp.name);
-    for (let h = 0; h < hits && c.ehp > 0; h++) {
+    // 梅沃爾王庭之霧首領／恐懼之器：只會受到與自身相同攻擊類型的傷害
+    const immune = (e.styleLock && P.type !== e.type) || c.eimm > 0;
+    if (immune) { clog(c, c.eimm > 0 ? e.name + ' 隱沒在迷霧中，免疫傷害' : e.name + ' 免疫你的攻擊類型（需要' + { melee: '近戰', ranged: '遠程', magic: '源石技藝' }[e.type] + '）'); if (!batch) emit('hit', { who: 'p', dmg: 0 }); }
+    for (let h = 0; h < (immune ? 0 : hits) && c.ehp > 0; h++) {
       if (sure || Math.random() < playerHitChance(e)) {
         let dmg = Math.floor(rnd(an ? 1 : Math.min(mh, Math.max(1, P.minHit)), mh) * (sp ? sp.mult : 1) * (1 + (cf.eTaken || 0) / 100) * weak * taken * (1 - edr / 100));
-        landed = true;
+        landed = true; rollMark('combat', P.interval / 1000);
         if (cf.conf) dmg += Math.min(10000, Math.floor(c.ehp * cf.conf / 100)); // 梅沃爾 Confusion／Decay：剩餘生命百分比，上限 10K
         dmg = Math.max(1, dmg);
         const d = Math.min(dmg, c.ehp);
-        c.ehp -= dmg; giveCombatXP(d);
+        c.ehp -= dmg; giveCombatXP(d); stat('dmgDealt', d); if (dmg > (S.stats.maxHitDealt || 0)) S.stats.maxHitDealt = dmg;
         if (P.life) S.hp = Math.min(P.maxHp, S.hp + Math.floor(d * P.life / 100));
         clog(c, '你造成 ' + dmg + ' 點傷害');
         if (rf) S.hp = Math.max(1, S.hp - Math.floor(dmg * rf / 100)); // 敵人被動「荊棘」
         if (!batch) emit('hit', { who: 'p', dmg });
       } else { clog(c, '你的攻擊被閃避'); if (!batch) emit('hit', { who: 'p', dmg: 0 }); }
     }
-    if (sp && sp.stun && c.ehp > 0) { c.stun = (c.stun || 0) + sp.stun; clog(c, E[c.enemy].name + ' 暈眩了'); }
+    if (sp && sp.stun && c.ehp > 0 && !e.ccImmune) { c.stun = (c.stun || 0) + sp.stun; clog(c, E[c.enemy].name + ' 暈眩了'); }
+    if (landed && c.ehp > 0 && !e.ccImmune && Math.random() * 100 < mod('stunHit:' + P.type)) { c.stun = (c.stun || 0) + 1; clog(c, e.name + ' 暈眩了'); } // 近戰力量之盾
     if (an && landed && c.ehp > 0) applyAncient(c, e, an);
     if (ps.weak && ps.weak.n > 0) ps.weak.n--;
     if (P.leader === 'MEDIC') S.hp = Math.min(P.maxHp, S.hp + P.maxHp * 0.0075);
@@ -1146,9 +1313,11 @@
     if (!add(s.id, s.n)) { notify('warn', '倉庫已滿'); return; }
     S.summon.slots[slot] = null; invalidate(); emit('refresh'); save();
   }
+  function synOk(sy) { return markLv(sy.a) >= famTier(FAM[sy.b]) + 1 && markLv(sy.b) >= famTier(FAM[sy.a]) + 1; }
   function activeSynergies() {
     const ids = S.summon.slots.filter(Boolean).map(s => s.id);
-    return SYNERGY.filter(sy => ids.includes(sy.a) && ids.includes(sy.b));
+    // 梅沃爾：協同效果需要雙方的印記等級 ≥ 對方階級＋1
+    return SYNERGY.filter(sy => ids.includes(sy.a) && ids.includes(sy.b) && synOk(sy));
   }
 
   // ── 城鎮建設 ──
@@ -1310,11 +1479,13 @@
   }
   function setTax(v) { S.town.tax = Math.max(0, Math.min(25, v)); emit('refresh'); save(); }
   function addLoot(id, n) {
-    if (upg('autoLoot') && add(id, n)) return;
-    const s = S.loot.find(x => x[0] === id);
-    if (s) s[1] += n; else if (S.loot.length < 50) S.loot.push([id, n]);
+    if (mod('autoLoot') && add(id, n)) return; // 拾荒項鍊
+    // 梅沃爾：戰利品欄 100 格，超過時最舊的消失；未購買「戰利品堆疊」時只有骨類會堆疊
+    const s = (upg('lootStack') || I[id].prayer) && S.loot.find(x => x[0] === id);
+    if (s) s[1] += n; else { S.loot.push([id, n]); if (S.loot.length > LOOT_CAP) { const k = S.loot.findIndex(x => !I[x[0]].prayer); S.loot.splice(k < 0 ? 0 : k, 1); } }
     if (batch) batch.loot = true;
   }
+  const LOOT_CAP = 100;
   function lootAll() { S.loot = S.loot.filter(([id, n]) => !add(id, n)); if (S.loot.length) notify('warn', '倉庫已滿，部分戰利品未能拾取'); emit('refresh'); save(); }
   function killEnemy(c, e) {
     S.kills[e.id] = (S.kills[e.id] || 0) + 1; S.stats.kills++; useCons('combat');
@@ -1353,10 +1524,11 @@
     if (!batch && S.opts.notifyDrops) drops.forEach(([id, n]) => notify('drop', I[id].name + ' ×' + n, I[id].icon));
     clog(c, '擊破 ' + e.name + '，龍門幣 +' + g);
     // 地城
-    if (c.dungeon) {
-      const d = dgById(c.dungeon);
+    if (c.event) eventKill(c);
+    else if (c.dungeon) {
+      const d = dgById(c.dungeon), list = () => c.queue || d.enemies;
       c.idx++;
-      if (c.idx >= d.enemies.length) {
+      if (c.idx >= list().length) {
         S.dungeons[d.id] = (S.dungeons[d.id] || 0) + 1; S.stats.dungeons++;
         if (S.dungeons[d.id] === 1) { addOrundum(d.firstClear); add('7003', 1); notify('op', '首次通關「' + d.name + '」！合成玉 +' + d.firstClear + '、尋訪憑證 ×1', d.icon); }
         const [id, , a, b] = pickW(d.reward); const n = rnd(a, b); addLoot(id, n);
@@ -1364,16 +1536,19 @@
         if (d.gold) add('GOLD', rnd(d.gold[0], d.gold[1]));
         if (d.chest) addLoot(d.chest, 1);
         (d.extra || []).forEach(([x, p, q]) => { if (Math.random() < p) addLoot(x, q); });
+        if (S.dungeons[d.id] === 1) giveLore(d.id);
+        if (d.petAt && S.dungeons[d.id] >= d.petAt) rollPetById(d.pet, 1); // 梅沃爾 Pablo：通關 5 次必定取得
+        if (d.dyn === 'mist') { c.queue = mistQueue(d); c.readyIdx = null; }
         if (d.mist && S.dungeons[d.id] === 1) notify('op', '解鎖「戰鬥被動欄」：可放入一件模組，只取其被動效果（比照梅沃爾 Into the Mist）', d.icon);
         R.ANCIENT.forEach(an => { if (an.dg === d.id && S.dungeons[d.id] === an.n) notify('op', '解鎖古代源石技藝「' + an.name + '」', an.icon); });
         notify('lv', '「' + d.name + '」通關：' + I[id].name + ' ×' + n, d.icon);
         if (d.sh) {
           if (d.tier < 2) { const opts = R.ENH.filter(x => x.sh === d.sh && x.tier === d.tier); gainEnh(opts[Math.floor(Math.random() * opts.length)].id); }
           else { if (Math.random() < 0.01) gainEnh(d.sh + '_sup'); rollPetById(R.STRONGHOLDS.find(s => s.id === d.sh).pet, 0.02); }
-        } else if (d.pet) rollPetById(d.pet, 0.04);
+        } else if (d.pet && !d.petAt) rollPetById(d.pet, 0.04);
         c.idx = 0;
       }
-      c.enemy = d.enemies[c.idx];
+      c.enemy = list()[c.idx];
     }
     c.spawn = Math.max(500, 1500 - mod('respawnMs'));
   }
@@ -1383,7 +1558,7 @@
   function playerDied(c, e) {
     S.stats.deaths++; S.hp = P.maxHp; S.loot = [];
     // 梅沃爾死亡懲罰：隨機選一個裝備欄位，該欄位的裝備永久遺失（約 6/14 機率）
-    const slots = Object.keys(R.GEAR_SLOTS), sl = P.tm.protect ? null : slots[Math.floor(Math.random() * 14)], lost = sl && S.equip[sl]; // 梅沃爾有 14 個欄位：以 14 格擲骰，維持相同的遺失機率
+    const slots = Object.keys(R.GEAR_SLOTS), sl = P.tm.protect || c.event ? null : slots[Math.floor(Math.random() * 14)], lost = sl && S.equip[sl]; // 梅沃爾有 14 個欄位：以 14 格擲骰，維持相同的遺失機率
     if (lost) { delete S.equip[sl]; if (STK[sl]) S[STK[sl]][S.eqSet] = 0; invalidate(); if (batch) batch.notes.push('陣亡時遺失裝備：' + I[lost].name); }
     notify('warn', '作戰失敗：被 ' + e.name + ' 擊退，戰利品遺失' + (lost ? '，並遺失了 ' + I[lost].name : ''));
     if (batch) batch.died = e.name;
@@ -1391,17 +1566,20 @@
   }
   // 敵人攻擊：依機率發動特殊攻擊（梅沃爾 Monster Special Attacks）
   function enemyAttack(c, e) {
-    const ps = pst(c), rg = epas(e, 'regen');
+    const ps = pst(c), rg = epas(e, 'regen') + em('regen');
     if (rg && c.ehp < e.hp) c.ehp = Math.min(e.hp, c.ehp + Math.floor(e.hp * rg / 100));
     let sp = null;
     if (e.sp && e.sp.length) { let r = Math.random() * 100; for (const s of e.sp) if ((r -= s.chance) < 0) { sp = s; break; } }
+    if (c.eimm > 0) c.eimm--;
+    if (sp && sp.immune && c.eimm > 0) sp = null; // 霧行已生效時改為一般攻擊
     if (sp) clog(c, e.name + ' 使用「' + sp.name + '」');
-    const hits = (sp && sp.hits) || 1, taken = ps.stun > 0 || ps.freeze > 0 ? 1.3 : ps.sleep > 0 ? 1.2 : 1;
+    if (sp && sp.immune) { c.eimm = sp.immune; clog(c, e.name + ' 遁入迷霧，暫時免疫所有傷害'); }
+    const hits = sp && (sp.selfHeal || sp.immune) ? 0 : (sp && sp.hits) || 1, taken = ps.stun > 0 || ps.freeze > 0 ? 1.3 : ps.sleep > 0 ? 1.2 : 1;
     let landed = 0;
     for (let h = 0; h < hits; h++) {
       if ((sp && sp.sure) || Math.random() < enemyHitChance(e)) {
         const dmg = Math.max(1, Math.floor(rnd(1, enemyMaxHit(e)) * ((sp && sp.mult) || 1) * taken));
-        S.hp -= dmg; landed += dmg; clog(c, e.name + ' 造成 ' + dmg + ' 點傷害');
+        S.hp -= dmg; landed += dmg; stat('dmgTaken', dmg); clog(c, e.name + ' 造成 ' + dmg + ' 點傷害');
         if (mod('reflect') && c.ehp > 0) c.ehp -= Math.floor(dmg * mod('reflect') / 100); // 塔羅／首飾：反彈傷害
         if (!batch) emit('hit', { who: 'e', dmg });
         autoEat();
@@ -1413,11 +1591,16 @@
       if (sp.stun) { ps.stun = Math.max(ps.stun || 0, sp.stun); clog(c, '你被暈眩了'); }
       if (sp.freeze) { ps.freeze = Math.max(ps.freeze || 0, sp.freeze); clog(c, '你被凍結了'); }
       if (sp.sleep) { ps.sleep = Math.max(ps.sleep || 0, sp.sleep); clog(c, '你陷入沉睡'); }
-      if (sp.dot) { const tot = Math.floor(enemyMaxHit(e) * sp.dot[1] / 100); ps.dots.push({ name: sp.dot[0], left: sp.dot[2], per: Math.max(1, Math.round(tot / sp.dot[2])) }); clog(c, '你陷入' + sp.dot[0] + '狀態'); }
+      if (sp.dot && !(sp.dotChance && Math.random() * 100 >= sp.dotChance)) { const tot = Math.floor(enemyMaxHit(e) * sp.dot[1] / 100); ps.dots.push({ name: sp.dot[0], left: sp.dot[2], per: Math.max(1, Math.round(tot / sp.dot[2])) }); clog(c, '你陷入' + sp.dot[0] + '狀態'); }
       if (sp.slow) ps.slow = { pct: sp.slow[0], n: sp.slow[1] };
       if (sp.weak) ps.weak = { pct: sp.weak[0], n: sp.weak[1] };
       if (sp.heal) { const hv = Math.floor(landed * sp.heal / 100); c.ehp = Math.min(e.hp, c.ehp + hv); clog(c, e.name + ' 回復 ' + hv + ' 點生命'); }
+      if (sp.sleepBelow && S.hp < P.maxHp * sp.sleepBelow / 100) { ps.sleep = Math.max(ps.sleep || 0, 2); clog(c, '你陷入沉睡'); }
     }
+    if (sp && sp.selfHeal) { const hv = Math.floor(e.hp * sp.selfHeal / 100); c.ehp = Math.min(e.hp, c.ehp + hv); clog(c, e.name + ' 回復 ' + hv + ' 點生命'); }
+    // 梅沃爾侵蝕：每次攻擊（不論命中與否）依機率疊一層，最多 50 層
+    const ac = (e.afflict || 0) + (e.afflict || c.event ? em('aff') : 0);
+    if (ac && (c.aff || 0) < 50 && Math.random() * 100 < ac) { c.aff = (c.aff || 0) + 1; recalc(); }
     return true;
   }
   // 持續傷害：玩家每秒結算一次；敵人灼燒（古代源石技藝「點燃」）每 0.5 秒結算
@@ -1448,6 +1631,7 @@
     if (!P) recalc();
     while (dt > 0 && S.action && S.combat) {
       const e = E[c.enemy];
+      if (c.pause) return; // 梅沃爾：首領階段開始前暫停戰鬥，讓你更換裝備
       if (c.spawn > 0) {
         const s = Math.min(dt, c.spawn); c.spawn -= s; dt -= s; regen(s);
         if (c.spawn <= 0) spawn(c);
@@ -1469,7 +1653,8 @@
         if (c.ehp <= 0) { killEnemy(c, e); continue; }
       }
       if (c.eT <= 0) {
-        let iv = e.interval * 1000; if (c.eslow && c.eslow.n > 0) { iv *= 1 + c.eslow.pct / 100; c.eslow.n--; }
+        if (e.ccImmune) { c.stun = 0; c.eslow = null; }
+        let iv = e.interval * 1000 * (1 - em('spd') / 100); if (c.eslow && c.eslow.n > 0) { iv *= 1 + c.eslow.pct / 100; c.eslow.n--; }
         c.eT += iv;
         if (P.afx.eHeal && c.ehp > 0 && (c.et = (c.et || 0) + 1) % P.afx.eHeal[1] === 0) { c.ehp = Math.min(e.hp, Math.floor(c.ehp * (1 + P.afx.eHeal[0] / 100))); clog(c, e.name + ' 回復了生命'); }
         if (c.stun > 0) { c.stun--; clog(c, e.name + ' 無法行動'); }
@@ -1606,17 +1791,25 @@
   }
   function newTask(tier, quiet) {
     const t = SLAYER_TIERS[tier];
-    if (combatLevel() < t.req) { notify('warn', '戰鬥等級需達 ' + t.req); return; }
+    if (!t) return;
     if (t.sreq && skillLv('bounty') < t.sreq) { notify('warn', '懸賞等級需達 ' + t.sreq); return; }
-    if (t.cost && S.gold < t.cost) { notify('warn', '龍門幣不足：接取' + t.name + '懸賞需要 ' + t.cost.toLocaleString()); return; }
+    const cost = quiet ? 0 : t.cost; // 梅沃爾：任務完成後自動接續同階任務不收費
+    if (cost && have('bounty') < cost) { notify('warn', '合約賞金不足：接取' + t.name + '懸賞需要 ' + cost.toLocaleString()); return; }
     const cands = AREAS.filter(a => a.kind === 'main' || (a.kind === 'slayer' && skillLv('bounty') >= a.slayerLv && (!a.needItem || have(a.needItem) > 0 || Object.values(S.equip).includes(a.needItem)))).flatMap(a => a.enemies).filter(id => { const e = E[id]; return e.lv >= t.minLv && e.lv <= t.maxLv && !e.boss; });
     if (!cands.length) return;
     const eid = cands[Math.floor(Math.random() * cands.length)];
-    if (t.cost) S.gold -= t.cost; // 梅沃爾：接取懸賞需支付龍門幣
+    if (cost) add('bounty', -cost); // 梅沃爾：接取懸賞需支付懸賞幣
     S.slayer.task = { enemy: eid, left: rnd(t.count[0], t.count[1]), tier };
     S.slayer.tier = tier;
     if (!quiet) notify('lv', '新懸賞：擊破 ' + E[eid].name + ' ×' + S.slayer.task.left, E[eid].icon);
     emit('refresh'); save();
+  }
+  // 梅沃爾：延長目前懸賞（費用約為新任務一半），增加 階級×10＋懸賞等級÷5 隻
+  function extendTask() {
+    const tk = S.slayer.task; if (!tk) return; const t = SLAYER_TIERS[tk.tier];
+    if (have('bounty') < t.ext) { notify('warn', '合約賞金不足：延長需要 ' + t.ext); return; }
+    add('bounty', -t.ext); const n = (tk.tier + 1) * 10 + Math.floor(skillLv('bounty') / 5); tk.left += n;
+    notify('lv', '懸賞延長：+' + n + ' 隻', E[tk.enemy].icon); emit('refresh'); save();
   }
   function buyBounty(id) {
     const b = BOUNTY_SHOP.find(x => x.id === id);
@@ -1718,12 +1911,12 @@
 
   // ── 商店 ──
   function shopCost(u) { const n = upg(u.id); return n < u.costs.length ? u.costs[n] : null; }
-  function shopReqOk(u) { if (u.reqDg && !(S.dungeons[u.reqDg] > 0)) return false; if (!u.req) return true; return skillLv(u.req[0]) >= u.req[1][upg(u.id)]; }
+  function shopReqOk(u) { if (u.reqDg && (S.dungeons[u.reqDg] || 0) < (u.reqDgN || 1)) return false; if (!u.req) return true; return skillLv(u.req[0]) >= u.req[1][upg(u.id)]; }
   function shopMats(u) { return u.mats ? u.mats[upg(u.id)] || null : null; }
   function buyUpgrade(id) {
     const u = SHOP.find(x => x.id === id), c = shopCost(u);
     if (c == null) return;
-    if (!shopReqOk(u)) { notify('warn', u.reqDg && !(S.dungeons[u.reqDg] > 0) ? '需先通關「' + dgById(u.reqDg).name + '」' : '技能等級不足'); return; }
+    if (!shopReqOk(u)) { notify('warn', u.reqDg && (S.dungeons[u.reqDg] || 0) < (u.reqDgN || 1) ? '需先通關「' + dgById(u.reqDg).name + '」' + (u.reqDgN > 1 ? u.reqDgN + ' 次' : '') : '技能等級不足'); return; }
     if (S.gold < c) { notify('warn', '龍門幣不足'); return; }
     const mt = shopMats(u); if (mt && !mt.every(([m, n]) => have(m) >= n)) { notify('warn', '材料不足'); return; }
     if (mt) mt.forEach(([m, n]) => add(m, -n));
@@ -1737,17 +1930,20 @@
     if (!canAdd(id)) { notify('warn', '倉庫已滿'); return; }
     S.gold -= cost; add(id, n); save(); emit('refresh');
   }
+  const SALV_OUT = new Set((A.salvage || []).map(a => a.out[0]));
+  function sellPrice(id) { return Math.floor((I[id].sell || 0) * (SALV_OUT.has(id) ? 1 + pcp('salvage', 'sellGold') / 100 : 1)); }
   function sell(id, n) {
     if (S.bankLock[id]) { notify('warn', I[id].name + ' 已鎖定，無法出售'); return; }
     n = Math.min(n, have(id));
     if (n <= 0) return;
-    add(id, -n); add('GOLD', (I[id].sell || 0) * n);
+    add(id, -n); add('GOLD', sellPrice(id) * n); stat('sold', n); stat('soldGold', sellPrice(id) * n);
     emit('refresh'); save();
   }
 
   function sellMany(ids) {
     let g = 0, k = 0;
-    for (const id of ids) { const n = have(id); if (S.bankLock[id] || !n || !I[id] || !I[id].sell || id === 'GOLD') continue; add(id, -n); add('GOLD', I[id].sell * n); g += I[id].sell * n; k++; }
+    for (const id of ids) { const n = have(id); if (S.bankLock[id] || !n || !I[id] || !I[id].sell || id === 'GOLD') continue; add(id, -n); add('GOLD', sellPrice(id) * n); g += sellPrice(id) * n; k++; stat('sold', n); }
+    stat('soldGold', g);
     if (k) notify('lv', '出售 ' + k + ' 種物品，獲得 ' + g.toLocaleString() + ' 龍門幣', 'assets/item/GOLD.png');
     emit('refresh'); save(); return g;
   }
@@ -1778,6 +1974,13 @@
     if (o.town.deity === undefined) o.town.deity = null;
     if (!o.cook || !o.cook.sel) o.cook = { sel: {}, p: {} };
     if (o.train && o.train.elite === undefined) o.train.elite = null;
+    // v40：召喚印記。舊存檔已簽訂過的召喚協議直接給 16 個印記（Lv 3），其餘照規則重新發現
+    if (!o.summon.marks) { o.summon.marks = {}; Object.keys(FAM).forEach(id => { if ((o.found && o.found[id]) || (o.mastery && o.mastery['summon:' + id] > 0)) o.summon.marks[id] = 16; }); }
+    if (!o.rocks) o.rocks = {};
+    if (!o.foods) { o.foods = [o.food || null, null, null]; o.foodSlot = 0; }
+    if (o.upgrades && o.upgrades.autoLoot) { delete o.upgrades.autoLoot; o.bank.jw_loot = (o.bank.jw_loot || 0) + 1; o.found.jw_loot = true; } // 自動拾取改為拾荒項鍊
+    if (o.slayer && o.slayer.task && o.slayer.task.tier > 4) o.slayer.task.tier = 4;
+    if (o.slayer && o.slayer.tier > 4) o.slayer.tier = 4;
     if (!o.spell39) { o.spell39 = 1; const al = levelOf((o.skills.arts || { xp: 0 }).xp); const best = SPELLS.filter(s => s.lv <= al).pop(); o.spell = best ? best.id : 'sp1'; }
     if (needPetMap) { const old = o.pets; o.pets = {}; for (const k in old) o.pets[PET_MAP[k] || k] = old[k]; o.petMap12 = 1; }
     // v12：離線上限改為固定 24 小時，退還「離線作業延長」費用
@@ -1800,8 +2003,9 @@
   }
   function reset() { S = newState(); invalidate(); S.hp = recalc().maxHp; save(); emit('reload'); }
 
+  function monsterLog() { return Object.keys(E).filter(id => !E[id].sh && !E[id].orig); }
   function completion() {
-    const ids = Object.keys(I), en = Object.keys(E).filter(id => !E[id].sh);
+    const ids = Object.keys(I), en = Object.keys(E).filter(id => !E[id].sh && !E[id].orig);
     const items = ids.filter(id => S.found[id]).length / ids.length;
     const sk = Object.keys(SK).reduce((s, k) => s + skillLv(k), 0) / (Object.keys(SK).length * MAX_LV);
     let mt = 0, mn = 0; for (const s of [...Object.keys(A), 'farming']) for (const a of mItems(s)) { mt += masteryLv(s, a.id); mn += MAX_LV; }
@@ -1815,13 +2019,13 @@
   window.G = {
     get S() { return S; }, get P() { return getP(); }, get clock() { return clock; },
     XP_TABLE, MAX_LV, levelOf, skillLv, masteryLv, masteryXP, have, upg, mods, mod, bankMax, bankUsed,
-    poolMax, poolPct, poolCP, POOL_CP, poolCPText, spendPool, fishRoll, fishAreaOpen,
+    poolMax, poolPct, poolCP, poolCPText, spendPool, fishRoll, fishAreaOpen,
     on: f => listeners.push(f), emit, notify,
     findAct, actInterval, doubleChance, presChance, burnChance, stealChance, uniqueChance, stealDoubleChance, areaUniqueChance, buyCape, buyGlove, setCurse, setAura, curseFx, startAlt, setAltSel, altReady, startRaid, endRaid, raidChoose, raidPause, buyRaid, raidP, raidCoins, stealGold, stealthOf, canDo, startSkill, stopAction, xpMult,
     lightBonfire, bonfireOn, courseList, buildObstacle, destroyObstacle, tarotState, tarotCost, tarotUpgrade, tarotNeed, tarotMax, potTier, potOut, upgradePot, weaponAmmo, ammoFits, runePlan, foodHeal,
     plotUnlockCost, unlockPlot, plant, plotReady, harvest, harvestAll, makeCompost,
     startCombat, startDungeon, dungeonUnlocked, buildPillar, obCostMul, startStronghold, shLock, setEnh, dgById, canFight, eat, playerHitChance, enemyHitChance, enemyMaxHit, playerMaxHit, recalc, triangle, combatType, combatLevel,
-    autoEatThreshold, lootAll, newTask, buyBounty, bury, toggleTactic, tacticCost, hasRunes, spell, equip, unequip, eqSum, useItem, usePotion, potVal,
+    autoEatThreshold, lootAll, newTask, extendTask, buyBounty, bury, toggleTactic, tacticCost, hasRunes, spell, equip, unequip, eqSum, useItem, usePotion, potVal,
     opStats, lvCost, levelUp, eliteCost, canElite, elite, squadSlots, setSquad, expAvail, gacha,
     shopCost, shopReqOk, buyUpgrade, buyItem, sell, canAdd,
     claimTokens, mItems, moodOf, baseSkillsOf, baseRoomOf, baseEffect, baseBonus, baseAssign, baseUnassign, baseRotate, dormRate, MOOD_MAX, eqSetCount, switchSet, sellMany, toggleLock, setBankTab,
@@ -1829,9 +2033,9 @@
     equipFam, unequipFam, activeSynergies, famMaxHit,
     townStats, townCost, townCanPay, townBuild, townDonate, townTrade, taskDone, claimTask, setTax, townCap, TOWN_TICK,
     season, seasonLeft, worship, deityFx, setDeity, townHeal, healCost, landUsed, landOwned, landCost, townBuyLand,
-    buildElitePillar, setCookSel, perfectChance, stationDbl, fireXpMul, setAncient, ancientOk, ancientOn, upgradesFrom, upgradeItem, passiveOk, setPassive, shopMats, epas, pst,
+    marks, markLv, famTier, synOk, rock, rockMax, rockResp, MARK_CUM, buildElitePillar, setCookSel, perfectChance, stationDbl, fireXpMul, setAncient, ancientOk, ancientOn, upgradesFrom, upgradeItem, passiveOk, setPassive, shopMats, epas, pst,
     setStyle(s) { S.styles[combatType()] = s; invalidate(); emit('refresh'); save(); },
     setSpell(id) { const sp = SPELLS.find(x => x.id === id); if (skillLv('arts') < sp.lv) { notify('warn', '源石技藝等級不足'); return; } S.spell = id; S.ancient = null; invalidate(); emit('refresh'); save(); },
-    setFood(id) { if (shLocked()) return; S.food = id; emit('refresh'); save(); },
+    setFood, selectFoodSlot, unequipFood, foodRecipe, LOOT_CAP, areaOf, resumeCombat, loreOpen, claimLore, invalidate, monsterLog, pcp, mfx, growTime, sellPrice, mxpAll, eventOpen, startEvent, chooseEvMod, quitEvent, trainCostPct, eDr, em,
   };
 })();

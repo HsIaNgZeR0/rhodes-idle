@@ -372,7 +372,7 @@
   // 源石採掘
   [['30011', 1, 3, 7], ['3141', 1, 3, 5], ['30041', 5, 3, 10], ['30051', 12, 3.2, 15], ['3112', 20, 3.5, 22], ['30012', 30, 3.8, 32],
    ['30083', 40, 4.2, 45], ['30093', 50, 4.6, 58], ['3113', 60, 5, 72], ['30042', 70, 5, 85], ['30013', 85, 6, 120]]
-    .forEach(([id, lv, t, xp]) => act('mining', { lv, time: t, xp, out: [id, 1] }));
+    .forEach(([id, lv, t, xp], i) => act('mining', { lv, time: t, xp, out: [id, 1], resp: [5, 1, 5, 10, 10, 15, 15, 20, 30, 60, 120][i] })); // 梅沃爾礦石重生秒數（銅錫 5、鐵煤 10、銀金 15、秘銀 20、精金 30、符文 60、龍晶 120）
   const GEMS = [['4002', 5, 1], ['rn1', 40, 3], ['rn2', 30, 2], ['rn3', 20, 1], ['3141', 5, 10]];
   // 釣魚：8 個釣場對應原作 8 個本體釣場（魚／雜物／特殊機率照搬）
   const HUNT_AREAS = [
@@ -591,7 +591,7 @@
     ['enemy_1158_divman', '潛水員', 45, 50, 440, 210, [...SEEDS_MID, 'lt4', 'lt5'], 'nu_record', 'ia2'],
     ['enemy_1160_hvyslr', '碼頭水手', 85, 135, 760, 700, [...SEEDS_HIGH, 'lt8', 'lt9'], 'nu_stone', 'ia4'],
   ];
-  NPCS.forEach(([ic, n, lv, xp, per, gold, loot, unique, area], i) => act('intel', { id: 'npc' + (i + 1), name: n, icon: P('enemy/' + ic), lv, time: 3, xp, per, gold, loot, unique, area, out: ['NPC', 1] }));
+  NPCS.forEach(([ic, n, lv, xp, per, gold, loot, unique, area], i) => act('intel', { id: 'npc' + (i + 1), name: n, icon: P('enemy/' + ic), lv, time: 3, xp, per, gold, loot, unique, area, out: ['NPC', 1], maxHit: Math.round(15 + lv * 2.2) })); // 梅沃爾：偷竊失敗會受到對象最大傷害以內的傷害
   A.intel.sort((a, b) => a.lv - b.lv);
   const INTEL_AREAS = [
     { id: 'ia1', name: '龍門外環', lv: 1, uniques: ['au_medal'] },
@@ -1015,7 +1015,6 @@
     { id: 'eqSet', group: '一般', name: '額外裝備組', desc: '多一組可隨時切換的裝備模組組合（最多 3 組）。未使用的組會保管其模組，不佔倉庫', icon: P('bskill/bskill_train_defender1'), costs: [20000, 600000], req: null },
     { id: 'dgSwap', group: '一般', name: '地城換裝許可', desc: '允許在地城作戰途中切換裝備組', icon: P('bskill/bskill_man_spd_variable21'), costs: [1500000], req: null },
     { id: 'shSwap', group: '一般', name: '據點換裝許可', desc: '允許在據點作戰途中更換裝備、食物與裝備組（比照梅沃爾 Stronghold Equipment Swapping）', icon: P('bskill/bskill_man_spd_add2'), costs: [30000000], req: null },
-    { id: 'autoLoot', group: '一般', name: '自動拾取', desc: '戰利品直接存入倉庫，不需手動拾取', icon: P('bskill/bskill_man_limit_cost1'), costs: [80000], req: null },
     { id: 'squad', group: '一般', name: '編隊擴充', desc: '編隊欄位 +1（基本 4 名）', icon: P('bskill/bskill_ctrl_felyne'), costs: [50000, 500000], req: null },
     { id: 'multiTree', group: '工具', name: '雙重回收', desc: '可同時回收兩種物資（比照梅沃爾 Multi-Tree）：間隔取兩者較長者，每次兩種都獲得物資與經驗', icon: P('bskill/bskill_recycle_spd_cost4'), costs: [1000000], req: null },
     { id: 'gHaste', group: '神殿升級', name: '永續急速', desc: '模組工坊、彈藥加工基礎間隔 −15%（需通關「高塔殘響」）', icon: P('enemy/enemy_1548_ltniak'), costs: [50000000], req: null, reqDg: 'dgA', mods: { 'int:crafting': 15, 'int:fletching': 15 } },
@@ -1037,15 +1036,14 @@
     { id: 'sl_lamp', name: '熾熱提燈', price: 10000, item: true }, { id: 'sl_boots', name: '攀登靴', price: 15000, item: true },
   ];
   const SLAYER_TIERS = [
-    { name: '簡易', minLv: 1, maxLv: 30, count: [10, 30], coin: 3, req: 1 },
-    { name: '一般', minLv: 25, maxLv: 60, count: [20, 50], coin: 6, req: 15 },
-    { name: '困難', minLv: 50, maxLv: 85, count: [30, 70], coin: 10, req: 40 },
-    { name: '精英', minLv: 75, maxLv: 120, count: [40, 90], coin: 16, req: 70 },
-    { name: '大師', minLv: 95, maxLv: 130, count: [50, 100], coin: 25, req: 90, sreq: 85 },
-    { name: '傳奇', minLv: 110, maxLv: 140, count: [60, 120], coin: 40, req: 100, sreq: 95 },
+    { name: '簡易', minLv: 1, maxLv: 30, count: [10, 30], coin: 3, sreq: 1 },
+    { name: '一般', minLv: 25, maxLv: 60, count: [20, 50], coin: 6, sreq: 25 },
+    { name: '困難', minLv: 50, maxLv: 85, count: [30, 70], coin: 10, sreq: 50 },
+    { name: '精英', minLv: 75, maxLv: 120, count: [40, 90], coin: 16, sreq: 75 },
+    { name: '大師', minLv: 95, maxLv: 145, count: [50, 100], coin: 25, sreq: 85 },
   ];
-  // 梅沃爾：接取新懸賞需支付龍門幣（簡易免費）
-  [0, 2000, 5000, 15000, 25000, 50000].forEach((c, i) => SLAYER_TIERS[i].cost = c);
+  // 梅沃爾：接取／更換懸賞與延長任務都付合約賞金（懸賞幣）；本作賞金產量約為原作 1/10，價格同比例縮小。「傳奇」以上屬資料片，不收錄
+  [[0, 10], [200, 80], [500, 270], [1500, 640], [2500, 1250]].forEach(([c, x], i) => { SLAYER_TIERS[i].cost = c; SLAYER_TIERS[i].ext = x; });
 
   // ═════ 召喚協議（召喚）═════
   item('sh1', '資質憑證', 'LGG_SHD', 3, 4, 'misc', { desc: '簽訂召喚協議用的憑證。可在商店購買。' });
@@ -1277,6 +1275,62 @@
     else if (e.elite && e.lv >= 40) { const k = /盾|重裝|重甲|裝甲|戰車|巨像|石像/.test(e.name) ? 'dr' : ['dr', 'regen', 'enrage', 'reflect'][h % 4]; e.pas.push(mkPas(k, { dr: 10, regen: 0.2, enrage: 20, reflect: 5 }[k])); }
   }
   for (const id in E) { const e = E[id]; if (e.base) { e.sp = E[e.base].sp; e.pas = E[e.base].pas; } }
+  // ═════ v40：王庭之霧照梅沃爾 Into the Mist 重做 ═════
+  // 20 隻從高階敵人隨機抽出的「受侵蝕」敵人（受到傷害 −20%、每次攻擊 70% 機率疊一層侵蝕：最大生命 −1%，最多 50 層，擊破後清空），再接三個首領階段
+  // 首領階段只能用與首領相同的攻擊類型造成傷害，每個階段開始前暫停，讓你更換裝備組
+  const mkVar = (pre, id, o) => { const b = E[id]; E[pre + id] = Object.assign({}, b, { id: pre + id, orig: id, pas: (b.pas || []).slice() }, o); return pre + id; };
+  const AFF_PAS = { k: 'dr', v: 20, name: '受侵蝕', desc: '受到的傷害 −20%；每次攻擊 70% 機率使你疊一層「侵蝕」（最大生命 −1%，最多 50 層）' };
+  const MIST_POOL = Object.values(E).filter(e => !e.base && !e.orig && !e.boss && e.lv >= 85 && e.lv <= 140 && AREAS.some(a => a.enemies.includes(e.id))).map(e => mkVar('aff_', e.id, { name: '受侵蝕的' + e.name, afflict: 70, pas: [...(e.pas || []), AFF_PAS] }));
+  {
+    const d = DUNGEONS.find(x => x.id === 'dgE'), bosses = d.enemies.slice(-3);
+    E.enemy_2081_skztxs.type = 'magic'; // 梅沃爾三階段分別為近戰、遠程、魔法
+    bosses.forEach(id => Object.assign(E[id], { styleLock: true, afflict: 70, mistBoss: true }));
+    Object.assign(d, { dyn: 'mist', slayerLv: 90, poolN: 20, enemies: bosses, pool: MIST_POOL, gold: [1000000, 1000000], petAt: 5, pet: 'char_4134_cetsyr', books: ['lore_dawn', 'lore_end'] });
+  }
+  // ═════ v40：「黑暗降臨」事件（梅沃爾 Impending Darkness Event，本體最終地城）═════
+  // 5 輪；每輪開始選一個敵人修正（之後整個事件都生效、會累加）；每輪依序清完 4 個高階懸賞區域（每區 5～8 隻隨機敵人，最後一隻是「霧中首領」），再擊敗「恐懼之器」
+  const EV_AREAS = ['s9', 's10', 's11', 's12'];
+  const MB_PAS = { k: 'dr', v: 20, name: '霧中首領', desc: '生命 +20%、受到的傷害 −20%、攻擊間隔 −20%、命中與閃避 +20%' };
+  AREAS.filter(a => EV_AREAS.includes(a.id)).forEach(a => a.enemies.forEach(id => mkVar('mb_', id, { name: E[id].name + '（霧中首領）', hp: Math.round(E[id].hp * 1.2), interval: +(E[id].interval * 0.8).toFixed(2), acc: Math.round(E[id].acc * 1.2), eva: Math.round(E[id].eva * 1.2), pas: [...(E[id].pas || []), MB_PAS] })));
+  const BANE_SP = [
+    { name: '脆弱心智', chance: 30, mult: 0.65, weak: [30, 3], desc: '30% 機率：造成 65% 傷害，命中時你的傷害 −30%，持續 3 回合' },
+    { name: '霧行', chance: 20, immune: 3, desc: '20% 機率：遁入迷霧，接下來 3 回合免疫你的所有傷害（已生效時改為一般攻擊）' },
+    { name: '窒息', chance: 20, sure: 1, mult: 0.3, dot: ['窒息', 200, 4], sleepBelow: 50, desc: '20% 機率：必中，4 秒內共受到其最大傷害 200% 的傷害；你的生命低於一半時沉睡 2 回合' },
+    { name: '壓倒之力', chance: 30, hits: 8, mult: 0.8, dot: ['灼燒', 60, 3], dotChance: 20, desc: '30% 機率：8 次攻擊，每次 80% 傷害；20% 機率使你灼燒' },
+  ];
+  const BANE_PAS = [{ k: 'dr', v: 50, name: '侵蝕之力', desc: '受到的傷害 −50%；每次攻擊必定疊一層侵蝕；只會受到與自身相同攻擊類型的傷害；免疫暈眩、凍結、沉睡、遲滯與弱化術式' }];
+  // 恐懼之器每次出現都隨機一種攻擊類型（梅沃爾 Bane 的攻擊類型隨機）；第 5 輪為強化版
+  [['bane', 150], ['bane_final', 160]].forEach(([id, lv], i) => {
+    enemy(id, '恐懼之器' + (i ? '・終焉' : ''), lv, { boss: 1, type: 'magic', icon: P('enemy/enemy_1536_ncrmcr'), styleLock: true, afflict: 100, ccImmune: true, randType: true, sp: BANE_SP, pas: BANE_PAS, bone: 'bone3' });
+    Object.assign(E[id], i ? { hp: 24000, maxHit: 760 } : { hp: 16000, maxHit: 700 }); // 梅沃爾 Bane：16,000 生命
+  });
+  const EV_MODS = [
+    { id: 'em1', name: '狂暴', txt: '敵人最大傷害 +10%', k: 'maxHit', v: 10 }, { id: 'em2', name: '堅韌', txt: '敵人受到的傷害 −10%', k: 'dr', v: 10 },
+    { id: 'em3', name: '迅捷', txt: '敵人攻擊間隔 −10%', k: 'spd', v: 10 }, { id: 'em4', name: '精準', txt: '敵人命中 +20%', k: 'acc', v: 20 },
+    { id: 'em5', name: '靈巧', txt: '敵人閃避 +20%', k: 'eva', v: 20 }, { id: 'em6', name: '再生', txt: '敵人每次攻擊回復 0.5% 最大生命', k: 'regen', v: 0.5 },
+    { id: 'em7', name: '蔓延', txt: '敵人每次攻擊額外 20% 機率疊一層侵蝕', k: 'aff', v: 20 }, { id: 'em8', name: '破甲', txt: '你的傷害減免 −5%', k: 'pdr', v: 5 },
+  ];
+  // 力量之盾與力量之戒（依序為第 1～4 輪獎勵）
+  item('sh_melee', '近戰力量之盾', 'equip/uniequip_003_hsguma', 6, 1000000, 'gear', { gear: { slot: 'armor', tier: 8, req: 99, skill: 'defence', dr: 9, mods: { 'mh:melee': 10, 'stunHit:melee': 10, eDrNeg: 5 } }, desc: '近戰最大傷害 +10%、近戰命中時 10% 機率使敵人暈眩、敵人受到的傷害減免 −5%。' });
+  item('sh_ranged', '遠程力量之盾', 'equip/uniequip_003_hsguma', 6, 1000000, 'gear', { gear: { slot: 'armor', tier: 8, req: 99, skill: 'defence', dr: 9, mods: { 'mh:ranged': 10, eDrNeg: 5 } }, desc: '遠程最大傷害 +10%、敵人受到的傷害減免 −5%。' });
+  item('sh_magic', '源石技藝力量之盾', 'equip/uniequip_003_hsguma', 6, 1000000, 'gear', { gear: { slot: 'armor', tier: 8, req: 99, skill: 'defence', dr: 9, mods: { 'mh:magic': 10, eDrNeg: 5 } }, desc: '源石技藝最大傷害 +10%、敵人受到的傷害減免 −5%。' });
+  item('ring_power', '力量之戒', 'equip/uniequip_002_silent', 6, 1000000, 'gear', { gear: { slot: 'ring', tier: 8, req: 99, skill: 'attack', mods: { minHitPct: 5, eDrNeg: 5 } }, desc: '最大傷害的 5% 加到最小傷害、敵人受到的傷害減免 −5%。' });
+  const EVENT = { id: 'dgF', name: '黑暗降臨', icon: P('enemy/enemy_1536_ncrmcr'), prev: 'dgE', slayerLv: 85, areas: EV_AREAS, rounds: 5, rewards: ['sh_melee', 'sh_ranged', 'sh_magic', 'ring_power'], pet: 'char_4133_logos', book: 'lore_dark', firstClear: 5000 };
+  PETS.push({ id: 'char_4134_cetsyr', name: '「文明的存續」', src: 'dungeon', mods: { maxhit: 2 }, icon: P('avatar/char_4134_cetsyr') }, { id: 'char_4133_logos', name: '邏各斯', src: 'dungeon', mods: { eDrNeg: 1 }, icon: P('avatar/char_4133_logos') });
+  SHOP.push({ id: 'trainEnh', group: '一般', name: '演習費用減免強化', desc: '演習關卡的材料費用減免上限由 95% 提高到 100%（比照梅沃爾 Agility Item Cost Reduction Enhancement）', icon: P('bskill/bskill_train_all'), costs: [250000000], req: ['training', [99]], reqDg: 'dgE', reqDgN: 5 });
+  // 傳說書（梅沃爾 Lore）：首次通關指定地城時取得，可在倉庫閱讀；內容為本作原創
+  const LORE = [
+    ['lore_past', '燃燒的過去', 'd5', '切爾諾伯格陷落之前，移動城市的引擎從未停歇。有人說天災只是自然，有人說它是一封寫給大地的回信。羅德島的檔案室裡，第一份紀錄只有一句話：「我們來得太晚。」\n\n但晚到的人也能選擇不再離開。'],
+    ['lore_air', '高塔的回聲', 'dgA', '巫王把聲音藏進塔的每一層磚縫。登塔的人會聽見自己的名字被念出，一次比一次溫柔，直到他忘記自己為何而來。\n\n回聲終會散去，留下的只有攀登的人。'],
+    ['lore_water', '雪祀之歌', 'dgB', '雪原上的祭司說，海是倒過來的天空。伊莎瑪拉在冰層下唱歌，歌聲讓凍土裂開，也讓信徒的心變得與冰一樣澄澈而寒冷。'],
+    ['lore_earth', '大地之鞭', 'dgC', '哈蘭杜汗的騎士相信，大地記得每一道車轍。當他們舉起鞭子，不是為了驅趕牲口，而是提醒群山：它們也曾在戰火中移動。'],
+    ['lore_fire', '萬火歸一', 'dgD', '火焰沒有國籍。它從薩爾貢的沙丘燒到烏薩斯的凍原，最後在一個名字前停下。那名字被所有火焰共同記住，也被所有灰燼共同遺忘。'],
+    ['lore_hero', '最初的英雄與未知的惡', 'd7', '異質核心深處，有一段不屬於任何文明的訊號。博士在筆記邊緣寫下：「它不是在呼救，而是在倒數。」那一頁的其餘部分被撕去了。'],
+    ['lore_dawn', '新的黎明', 'dgE', '王庭的霧散去時，倖存者看見的不是勝利，而是一片終於能看清的廢墟。他們開始搬石頭——為了讓下一個走進來的人，不必再迷路。'],
+    ['lore_end', '終結的開始', 'dgE', '在霧的最深處，有人留下一行字：「當你讀到這裡，就代表霧不再保護你了。」字跡很新，像是剛寫下不久。'],
+    ['lore_dark', '黑暗降臨', 'dgF', '恐懼並不需要形體。它借用了一副軀殼，學會了我們的語言，只為了問一個問題：「你們為什麼還不放棄？」\n\n羅德島的回答，寫在每一張還亮著燈的作戰記錄上。'],
+  ];
+  LORE.forEach(([id, n, dg, txt]) => item(id, n, 'item/act26side_token_fragmenta', 4, 0, 'misc', { lore: txt, loreDg: dg, use: 'read', desc: '傳說書：首次通關「' + (DUNGEONS.find(x => x.id === dg) || { name: '黑暗降臨' }).name + '」時取得。可在倉庫閱讀，也可在完成度頁隨時重讀。' }));
 
   // ═════ v39：城鎮信仰、季節、地形（梅沃爾 Township Worship／Seasons／Biomes）═════
   TOWN_B.push({ id: 'shrine', name: '祈禱所', ic: 'trap_617_xb2otml', lv: 10, max: 20, w: 1, fx: { worship: 20 }, cost: { stone: 40, build: 40, gold: 3000 }, icon: P('avatar/trap_617_xb2otml') },
@@ -1296,11 +1350,15 @@
   const BIOMES = [['grass', '草原', 1, { food: 25 }], ['forest', '森林', 1, { build: 25 }], ['mount', '山地', 1, { stone: 25, metal: 10 }], ['water', '水域', 1, { food: 10, med: 10 }],
     ['swamp', '沼澤', 15, { med: 50, food: -25 }], ['valley', '谷地', 15, { food: 10, build: 10, stone: 10, metal: 10, med: 10 }], ['arid', '荒漠平原', 15, { metal: 25, stone: 25, food: -25 }],
     ['jungle', '叢林', 35, { build: 50, med: 25, food: -10 }], ['desert', '沙漠', 35, { stone: 50, metal: 25, food: -50 }], ['snow', '雪原', 35, { metal: 50, food: -50 }]].map(([id, name, lv, mul]) => ({ id, name, lv, mul, max: 40 }));
+  // v40：梅沃爾拾荒項鍊（Amulet of Looting）：裝備後戰利品自動存入倉庫；原作從蜘蛛森林寶箱 4.55% 開出，這裡放在「龍門暗巷」的通關獎勵
+  item('jw_loot', '拾荒項鍊', 'equip/uniequip_002_bpipe', 4, 780, 'gear', { gear: { slot: 'amulet', tier: 3, req: 1, skill: 'attack', mods: { autoLoot: 1 } }, desc: '裝備後，作戰戰利品自動存入倉庫（比照梅沃爾 Amulet of Looting）。沒有作戰數值。' });
+  { const d = DUNGEONS.find(x => x.id === 'd2'), tot = d.reward.reduce((s, r) => s + r[1], 0); d.reward.push(['jw_loot', +(tot * 0.0477).toFixed(2), 1, 1]); }
+  SHOP.push({ id: 'lootStack', group: '一般', name: '戰利品堆疊', desc: '戰利品欄中的同種物品會堆疊（未購買時，只有素材骨類會堆疊）。比照梅沃爾 Loot Container Stacking', icon: P('bskill/bskill_man_limit_cost1'), costs: [75000000], req: null, reqDg: 'dgD', mats: [[['bounty', 25000], ['jw_loot', 5]]] });
   // 精通代幣（梅沃爾 Mastery Token）：每個有精通的技能一種，使用後精通池 +0.1% 上限
   for (const id in I) if (I[id].name.includes('{SK}') || (I[id].desc || '').includes('{SK}')) { const k = I[id].capeOf || I[id].glove; I[id].name = I[id].name.replace('{SK}', SK[k].name); I[id].desc = I[id].desc.replace('{SK}', SK[k].name); }
   ['farming', ...Object.keys(A)].forEach(k => { if (SK[k] && !I['mtok_' + k]) item('mtok_' + k, SK[k].name + '精通代幣', 'MTL_SKILL2', 3, 0, 'misc', { mtok: k, use: 'mtok', desc: '使用後「' + SK[k].name + '」精通池增加上限的 0.1%。' }); });
   BOUNTY_SHOP.push({ id: 'autoFight', name: '自動懸賞作戰', desc: '自動接取的新懸賞會直接切換為作戰目標（地城中不會切換；可在懸賞頁關閉）', icon: P('item/1stact'), price: 3000, once: true });
   window.RI = { I, SK, A, E, AREAS, CLS, CLASS_PASSIVE, ELITE_GOLD, SHOP, BUY, CATS, LINES, NONCOMBAT, GATHER, ARTISAN_PRES, GEMS, HUNT_AREAS, FISH_SPECIAL, FISH_JUNK,
     FARM, PLOTS, INTEL_AREAS, CAPES, GLOVES, POT, POTIONS, GEAR_SLOTS, OBSTACLES, SPELLS, CURSES, AURAS, ALT_MAGIC, RAID, TACTICS, DUNGEONS, PETS, BOUNTY_SHOP, SLAYER_TIERS, TAROT_UNIQUE, TAROT_STD_ML, TAROT_UQ_ML, POT_TIER_ML, ROMAN,
-    FAM, SYNERGY, TOWN_RES, TOWN_B, TOWN_DONATE, TOWN_TRADE, TOWN_TASKS, CONSUMABLES, STRONGHOLDS, SH_TIER, ENH, SH_RUNS, PILLARS, ELITE_PILLARS, ANCIENT, UPGRADES, ESP, SEASONS, SEASON_TICKS, DEITIES, BIOMES, GODS };
+    FAM, SYNERGY, TOWN_RES, TOWN_B, TOWN_DONATE, TOWN_TRADE, TOWN_TASKS, CONSUMABLES, STRONGHOLDS, SH_TIER, ENH, SH_RUNS, PILLARS, ELITE_PILLARS, EVENT, EV_MODS, LORE, MIST_POOL, ANCIENT, UPGRADES, ESP, SEASONS, SEASON_TICKS, DEITIES, BIOMES, GODS };
 })();

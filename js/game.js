@@ -62,10 +62,13 @@
     for (let slot = 0; slot < OBSTACLES.length; slot++) { const ob = OBSTACLES[slot].find(o => o.id === S.train.built[slot]); if (!ob) { full = false; break; } addMods(m, ob.mods); }
     if (full && S.train.pillar) { const pl = R.PILLARS.find(p => p.id === S.train.pillar); if (pl) addMods(m, pl.mods); }
     for (const p of PETS) if (S.pets[p.id]) addMods(m, p.mods);
+    // 塔羅占卜（梅沃爾 Astrology）：每顆星的加成 × 該星等級
     for (const a of A.tarot) {
       const t = S.tarot[a.id]; if (!t) continue;
-      a.skills.forEach((sk, j) => { if (t.s[j]) m['xp:' + sk] = (m['xp:' + sk] || 0) + t.s[j] * 2; if (t.u[0]) m['dbl:' + sk] = (m['dbl:' + sk] || 0) + t.u[0]; if (t.u[1]) m['pres:' + sk] = (m['pres:' + sk] || 0) + t.u[1]; });
+      ['s', 'u'].forEach(kd => (kd === 's' ? a.std : a.uq).forEach(([, mm], j) => { const lv = t[kd][j] || 0; if (lv) for (const k in mm) m[k] = (m[k] || 0) + mm[k] * lv; }));
     }
+    // 合劑：有對應加成鍵的直接套用（只在該技能進行時才會消耗次數）
+    for (const sc in S.pot) { const it = I[S.pot[sc].id], d = it && POT[it.potion]; if (d && d.mk) m[d.mk] = (m[d.mk] || 0) + it.val; }
     m['int:mining'] = (m['int:mining'] || 0) + 5 * upg('drill');
     m['int:salvage'] = (m['int:salvage'] || 0) + 5 * upg('hook');
     m['int:hunting'] = (m['int:hunting'] || 0) + 5 * upg('trap') + (upg('trap') >= 7 ? 5 : 0);
@@ -154,7 +157,7 @@
   }
   function addMastery(skill, id, timeSec) {
     const k = mKey(skill, id), T = masteryTotals(skill), ml = masteryLv(skill, id);
-    const x = (T.unlocked * T.tot / (T.n * MAX_LV) + ml * T.n / 10) * timeSec * 0.5 * (1 + (mod('masteryXP') + (skill === 'intel' ? (poolCP(skill, 1) ? 3 : 0) : poolCP(skill, 0) ? 5 : 0)) / 100);
+    const x = (T.unlocked * T.tot / (T.n * MAX_LV) + ml * T.n / 10) * timeSec * 0.5 * (1 + (mod('masteryXP') + mod('mxp:' + skill) + (skill === 'intel' ? (poolCP(skill, 1) ? 3 : 0) : poolCP(skill, 0) ? 5 : 0)) / 100);
     const before = ml;
     S.mastery[k] = (S.mastery[k] || 0) + x;
     S.pool[skill] = Math.min(poolMax(skill), (S.pool[skill] || 0) + x * (skillLv(skill) >= 99 ? 0.5 : 0.25));
@@ -201,17 +204,30 @@
     const it = I[id]; if (!it || !it.potion || have(id) < 1) return;
     add(id, -1);
     S.pot[it.scope] = { id, charges: it.charges + mod('potCharges') };
-    notify('lv', '使用 ' + it.name, it.icon); emit('refresh'); save();
+    invalidate(); notify('lv', '使用 ' + it.name, it.icon); emit('refresh'); save();
   }
   function chargePot(skill) {
     for (const scope in S.pot) {
       if (!potApplies(scope, skill)) continue;
+      if (Math.random() * 100 < mod('potPres')) continue; // 塔羅：合劑次數保留
       const p = S.pot[scope];
       if (--p.charges <= 0) {
         if (have(p.id) > 0) { add(p.id, -1); p.charges = I[p.id].charges + mod('potCharges'); }
-        else { delete S.pot[scope]; notify('warn', I[p.id].name + ' 已用完'); }
+        else { delete S.pot[scope]; invalidate(); notify('warn', I[p.id].name + ' 已用完'); }
       }
     }
+  }
+  // 梅沃爾：合劑階級依精通（1／20／50／90）；倉庫中 3 瓶低階可換 1 瓶高階（需要該階的精通等級）
+  function potTier(t) { const ml = masteryLv('pharmacy', 'pot_' + t); return R.POT_TIER_ML.filter(x => ml >= x).length; }
+  function potOut(a) { if (a.pot) a.out[0] = 'pot_' + a.pot + potTier(a.pot); return a.out[0]; }
+  function upgradePot(id) {
+    const it = I[id]; if (!it || !it.potion || it.tier >= 3) return;
+    const need = R.POT_TIER_ML[it.tier + 1];
+    if (masteryLv('pharmacy', 'pot_' + it.potion) < need) { notify('warn', '需要該合劑的精通等級 ' + need); return; }
+    const n = Math.floor(have(id) / 3); if (n < 1) { notify('warn', '需要 3 瓶才能升階'); return; }
+    const nid = 'pot_' + it.potion + (it.tier + 2);
+    if (!canAdd(nid)) { notify('warn', '倉庫已滿'); return; }
+    add(id, -3 * n); add(nid, n); notify('lv', I[nid].name + ' ×' + n, I[nid].icon); emit('refresh'); save();
   }
 
   // ── 寵物 ──
@@ -238,7 +254,7 @@
   function fishAreaOpen(id) { const ar = HUNT_AREAS.find(x => x.id === id); return !!ar && (!ar.need || !!S.fishUnlock[id]); }
   function fishRoll(a) {
     const ar = HUNT_AREAS.find(x => x.id === a.area), ml = masteryLv('hunting', a.id);
-    const special = Math.min(1, ar.special + ((ml >= 50 ? 3 : 0) + mod('fishSp') + potVal('fish', 'hunting')) / 100);
+    const special = Math.min(1, ar.special + ((ml >= 50 ? 3 : 0) + mod('fishSp')) / 100);
     const junk = ml >= 65 || poolCP('hunting', 1) ? 0 : Math.min(ar.junk, 1 - special);
     return { special, junk, fish: Math.max(0, 1 - special - junk) };
   }
@@ -325,9 +341,10 @@
     const pres = a.in && Math.random() < presChance(a);
     if (!pres) { for (const [id, n] of a.in || []) add(id, -n); if (a.gold) add('GOLD', -a.gold); }
     let mult = Math.random() < doubleChance(a) ? 2 : 1, xpMul = 1;
+    potOut(a);
     const [oid, q] = a.out;
     if (oid === 'GOLD') {
-      add('GOLD', Math.round(q * (1 + 0.08 * upg('tradeLv')) * mult));
+      add('GOLD', Math.round(q * (1 + 0.08 * upg('tradeLv') + mod('tradeGold') / 100) * mult));
       if (a.orundum && Math.random() < a.orundum[0]) addOrundum(a.orundum[1]);
     } else if (oid === 'OP') {
       recruitRoll(a);
@@ -351,20 +368,32 @@
       if (!produce('burnt', 1)) return 'full';
       mult = 0;
     } else if (sk === 'power') {
-      if (Math.random() < 0.4 && !produce('ash', 1)) return 'full';
+      if (Math.random() < 0.4 && !produce('ash', mult)) return 'full';
+      if (Math.random() * 100 < mod('gemPower')) { const g = pickW(GEMS); produce(g[0], g[2]); }
     } else if (sk === 'tarot') {
-      if (!produce('stardust', mult + mod('plus:tarot'))) return 'full';
-      if (Math.random() < 0.02) produce('golddust', 1);
+      // 梅沃爾：每次研究 5% 機率得到星塵、2% 機率得到金色星塵
+      if (Math.random() < 0.05 && !produce('stardust', mult + mod('plus:tarot'))) return 'full';
+      if (Math.random() < 0.02) produce('golddust', mult);
     } else {
-      let n = q * mult * (1 + mod('mul:' + sk));
+      let n = (q + mod('base:' + sk)) * mult * (1 + mod('mul:' + sk));
       if (a.multi) n += Math.floor(Math.max(0, skillLv(sk) - a.lv) / 20);
       if (sk === 'summon') n += 5 * Math.floor(Math.max(0, skillLv(sk) - a.lv) / 10) * mult;
       if (GATHER.includes(sk) && poolCP(sk, 3) && Math.random() < 0.1) n++;
       n += mod('plus:' + sk); // 梅沃爾：斗篷的額外數量不受雙倍影響
+      if (Math.random() * 100 < mod('plusP:' + sk) + (sk === 'mining' ? potVal('swing', 'mining') : 0)) n++;
+      if (sk === 'factory' && oid === '3003' && Math.random() * 100 < potVal('seegold', 'factory')) n++;
       if (!produce(oid, n)) return 'full';
     }
-    if (sk === 'mining' && (Math.random() < 0.01 || mod('gemAll'))) { const g = pickW(GEMS); produce(g[0], g[2]); }
-    if (sk === 'salvage' && Math.random() < 0.005) produce('nest', 1);
+    if (sk === 'mining' && (Math.random() < 0.01 + mod('gemP') / 100 || mod('gemAll'))) { const g = pickW(GEMS); produce(g[0], g[2]); }
+    if (sk === 'salvage' && Math.random() < 0.005 + (mod('nestP') + potVal('nest', 'salvage')) / 100) produce('nest', 1);
+    if (sk === 'salvage' && a.lv >= 68 && Math.random() * 100 < mod('dustSalvage')) produce('stardust', mult);
+    // 梅沃爾元素合劑／塔羅：精煉結晶時額外得到隨機結晶
+    if (sk === 'refining' && I[oid].cat === 'rune') {
+      const ep = S.pot.refining && I[S.pot.refining.id].potion === 'elem' ? I[S.pot.refining.id] : null;
+      if (ep && Math.random() * 100 < ep.val) produce('rn' + rnd(1, 4), [2, 4, 6, 8][ep.tier]);
+      if (Math.random() * 100 < mod('elemP')) produce('rn' + rnd(1, 4), 1);
+    }
+    if (sk === 'pharmacy' && a.pot && Math.random() * 100 < potVal('herbpot', 'pharmacy')) produce('pot_' + a.pot + rnd(1, 4), 1);
     addXP(sk, a.xp * (a.burn && !mult ? 0.2 : 1) * xpMul);
     addMastery(sk, a.id, SK[sk].type === 'artisan' ? a.time : ivSec); // 梅沃爾：加工類以基礎時間計
     rollToken(sk);
@@ -385,7 +414,7 @@
     const sel = S.altSel[sp.kind];
     if (sp.kind === 'learn' || sp.kind === 'alch') { if (!sel || have(sel) < 1 || S.bankLock[sel]) return warn('請先選擇倉庫中的物品（鎖定的物品不可使用）'); }
     if (sp.kind === 'r2r') { if (!sel || !R.FISH_JUNK.includes(sel) || have(sel) < 1) return warn('請先選擇倉庫中的釣魚雜物'); }
-    if (sp.kind === 'r2r2' && have(sp.input[0]) < sp.input[1]) return warn('需要 ' + I[sp.input[0]].name);
+    if ((sp.kind === 'r2r2' || sp.kind === 'urn') && have(sp.input[0]) < sp.input[1]) return warn('需要 ' + I[sp.input[0]].name);
     if (sp.kind === 'heat') { const w = findAct('workshop', sel); if (!w || w.cat !== HEAT_CAT) return warn('請先選擇加工站「基礎」配方'); if (skillLv('workshop') < w.lv) return warn('加工站等級不足'); if (!w.in.every(([id, n]) => have(id) >= n)) return warn('配方材料不足'); }
     return true;
   }
@@ -403,6 +432,7 @@
     if (sp.kind === 'learn') { add(sel, -1); if (!produce('3141', 1)) return 'full'; }
     else if (sp.kind === 'alch') { add(sel, -1); add('GOLD', Math.floor((I[sel].sell || 0) * sp.pct / 100 * (1 + mod('gold') / 100))); }
     else if (sp.kind === 'bone') { if (!produce(sp.out || 'bone1', 3)) return 'full'; }
+    else if (sp.kind === 'urn') { if (!canAdd(sp.out)) return 'full'; add(sp.input[0], -sp.input[1]); produce(sp.out, 1); }
     else if (sp.kind === 'r2r' || sp.kind === 'r2r2') { if (sp.kind === 'r2r') add(sel, -1); else add(sp.input[0], -sp.input[1]); const g = R.GEMS[Math.floor(Math.random() * R.GEMS.length)]; if (!produce(g[0], g[2])) return 'full'; }
     else if (sp.kind === 'heat') { const w = findAct('workshop', sel); w.in.forEach(([id, n]) => add(id, -n)); if (!produce(w.out[0], w.out[1] * sp.n * (Math.random() < doubleChance(w) ? 2 : 1))) return 'full'; }
     payRunes(sp.runes);
@@ -444,8 +474,9 @@
   function lightBonfire(actId) {
     const a = findAct('power', actId);
     if (!a || skillLv('power') < a.lv) return;
-    if (have(a.fuel) < 10) { notify('warn', '需要 10 個' + I[a.fuel].name); return; }
-    add(a.fuel, -10);
+    const free = potVal('heat', 'power') > 0; // 梅沃爾控溫合劑：點燃篝火免費
+    if (!free && have(a.fuel) < 10) { notify('warn', '需要 10 個' + I[a.fuel].name); return; }
+    if (free) chargePot('power'); else add(a.fuel, -10);
     S.bonfire = { until: clock + 10 * 60000, boost: a.boost, fuel: a.fuel };
     invalidate(); notify('lv', '無人機加速啟動：基建技能經驗 +' + Math.round(a.boost * 100) + '%，持續 10 分鐘', I[a.fuel].icon);
     emit('refresh'); save();
@@ -492,7 +523,7 @@
     while (S.action && S.action.progress >= S.action.iv) {
       S.action.progress -= S.action.iv;
       const ob = list[S.action.idx % list.length];
-      addXP('training', ob.xp); add('GOLD', ob.gold); addMastery('training', ob.id, S.action.iv / 1000);
+      addXP('training', ob.xp); add('GOLD', Math.round(ob.gold * (1 + mod('trainGold') / 100))); addMastery('training', ob.id, S.action.iv / 1000); chargePot('training');
       rollPet('training', S.action.iv / 1000 * skillLv('training') / 25e6);
       S.stats.actions++;
       S.action.idx = (S.action.idx + 1) % list.length;
@@ -502,15 +533,18 @@
   }
 
   // ── 塔羅占卜 ──
-  function tarotState(id) { return S.tarot[id] || (S.tarot[id] = { s: [0, 0, 0], u: [0, 0] }); }
-  function tarotCost(kind, lv) { return kind === 's' ? 20 * (lv + 1) * (lv + 1) : 3 * (lv + 1) * (lv + 1); }
+  function tarotState(id) { const t = S.tarot[id] || (S.tarot[id] = { s: [0, 0, 0], u: [0, 0, 0] }); while (t.u.length < 3) t.u.push(0); return t; }
+  // 梅沃爾：一般星 10×2^n 星塵（最多 8 級）、特殊星 50×2^n 金色星塵（最多 5 級）
+  const tarotMax = kind => kind === 's' ? 8 : 5;
+  function tarotCost(kind, lv) { return kind === 's' ? 10 * Math.pow(2, lv) : 50 * Math.pow(2, lv); }
+  function tarotNeed(kind, j) { return (kind === 's' ? R.TAROT_STD_ML : R.TAROT_UQ_ML)[j]; }
   function tarotUpgrade(id, kind, j) {
     const t = tarotState(id), lv = t[kind][j];
-    if (lv >= 5) return;
+    if (lv >= tarotMax(kind)) return;
     const a = findAct('tarot', id);
     if (skillLv('tarot') < a.lv) { notify('warn', '塔羅占卜等級不足'); return; }
-    const need = Math.ceil((lv + 1) * 10);
-    if (masteryLv('tarot', id) < need) { notify('warn', '需要該牌的精通等級 ' + need); return; }
+    const need = tarotNeed(kind, j);
+    if (masteryLv('tarot', id) < need) { notify('warn', '需要該牌陣的精通等級 ' + need); return; }
     const cur = kind === 's' ? 'stardust' : 'golddust', c = tarotCost(kind, lv);
     if (have(cur) < c) { notify('warn', I[cur].name + '不足'); return; }
     add(cur, -c); t[kind][j]++; invalidate(); emit('refresh'); save();
@@ -544,9 +578,10 @@
     // 梅沃爾：未施肥 50% 枯萎；精通 50 級或精通池 25% 後不再枯萎
     const fml = masteryLv('farming', c.id);
     if (!p.compost && fml < 50 && !poolCP('farming', 1) && Math.random() < 0.5) { notify('warn', c.name + ' 枯萎了……（使用營養液噴灑器可避免）'); emit('refresh'); save(); return 0; }
-    const yieldP = 1 + (mod('farmYield') + potVal('farm', 'farming') + (p.compost ? 50 : 0) + fml + (poolCP('farming', 2) ? 5 : 0) + (poolCP('farming', 3) ? 10 : 0)) / 100; // 梅沃爾：精通每級提高收成
+    const yieldP = 1 + (mod('farmYield') + (p.compost ? 50 : 0) + fml + (poolCP('farming', 2) ? 5 : 0) + (poolCP('farming', 3) ? 10 : 0)) / 100; // 梅沃爾：精通每級提高收成
     let n = c.type === 'tree' ? c.prod[1] : (c.type === 'allot' ? rnd(5, 12) : rnd(3, 8));
     n = Math.max(1, Math.round(n * yieldP));
+    if (Math.random() * 100 < mod('dbl:farming') + mod('dbl:all')) n *= 2; // 梅沃爾豐收合劑／塔羅：苗圃雙倍
     if (!add(c.prod[0], n)) { S.farm.plots[type][idx] = p; notify('warn', '倉庫已滿'); return null; }
     chargePot('farming');
     addXP('farming', c.xp * n * 0.6); useCons('farming'); S.stats.harvests++;
@@ -762,12 +797,15 @@
     notify('lv', I[id].name + ' 次數 +500（共 ' + S.gloves[id] + '）', I[id].icon); save(); emit('refresh');
   }
   function combatType() { const w = S.equip.weapon; return w ? I[w].gear.style : 'melee'; }
+  // 梅沃爾：槍械（本作狙擊模組）用彈藥、弩用弩矢、投擲武器不用彈藥
+  function weaponAmmo() { const w = S.equip.weapon && I[S.equip.weapon].gear; if (!w || w.style !== 'ranged') return null; return w.noAmmo ? 'none' : (w.ammo || 'arrow'); }
+  function ammoFits() { const q = S.equip.quiver && I[S.equip.quiver], wa = weaponAmmo(); return !!q && wa !== 'none' && (wa === null || (q.ammo === true ? 'arrow' : q.ammo) === wa); }
 
   // ── 作戰數值 ──
   let P = null;
   function eqSum() {
     const s = { acc: 0, str: 0, rstr: 0, mdmg: 0, def: 0, dr: 0, hp: 0, regen: 0, spd: 0 };
-    const noAmmo = S.equip.weapon && I[S.equip.weapon].gear.noAmmo;
+    const noAmmo = !ammoFits();
     for (const slot in S.equip) { if (slot === 'quiver' && noAmmo) continue; const g = I[S.equip[slot]].gear; for (const k in s) s[k] += g[k] || 0; }
     return s;
   }
@@ -777,12 +815,16 @@
     S.squad.forEach(id => { const s = opStats(id); hp += s.hp; atk += s.atk; def += s.def; });
     const leader = S.squad[0] ? OPS[S.squad[0]].cls : null;
     const eq = eqSum(), type = combatType(), tm = tacticMods(type), st = S.styles[type];
-    const lv = k => skillLv(k);
+    // 塔羅：裝備加成 +%（梅沃爾 Terra／Syllia／Arachi）
+    eq.str = Math.floor(eq.str * (1 + mod('eqStr') / 100)); eq.rstr = Math.floor(eq.rstr * (1 + mod('eqRstr') / 100)); eq.mdmg = eq.mdmg * (1 + mod('eqMdmg') / 100);
+    const lv = k => skillLv(k) + mod('hid:' + k); // 塔羅：隱藏等級
     // 編隊加成（方舟特色）：改為有上限的百分比，避免取代梅沃爾以裝備與等級為主的成長（滿編 5 名頂級幹員約 +13% 命中與傷害、+8% 閃避）
     const atkP = Math.min(15, atk / 300) / 100, defP = Math.min(10, def / 200) / 100, hpB = Math.min(100, Math.floor(hp / 150)), atkB = 0, defB = 0;
-    const accP = 1 + (mod('acc') + (tm.acc || 0) + potVal('acc', 'combat')) / 100;
-    const hitP = 1 + (mod('maxhit') + (tm.maxhit || 0) + potVal('str', 'combat')) / 100;
-    const evaP = 1 + (mod('eva') + (tm.eva || 0) + potVal('def', 'combat')) / 100;
+    // 合劑（梅沃爾）：近戰命中／近戰力量只對近戰有效；輔助合劑只對同類攻擊有效
+    const pv = t => potVal(t, 'combat');
+    const accP = 1 + (mod('acc') + (tm.acc || 0) + (type === 'melee' ? pv('acc') : type === 'ranged' ? pv('rassist') : pv('massist'))) / 100;
+    const hitP = 1 + (mod('maxhit') + (tm.maxhit || 0) + (type === 'melee' ? pv('str') : type === 'ranged' ? pv('rstr') : pv('mdmg'))) / 100;
+    const evaP = 1 + (mod('eva') + (tm.eva || 0)) / 100;
     let acc, maxHit, interval = 2400, xpTo;
     const meleeHit = (eff, b) => Math.floor(10 * (1.3 + eff / 10 + b / 80 + eff * b / 640));
     if (type === 'melee') {
@@ -812,7 +854,7 @@
     interval *= 1 - eq.spd / 100;
     // 增益術式（梅沃爾 Auroras）：僅源石技藝攻擊時生效
     const au = auraOn(type), fx = au ? au.fx : {};
-    let evaM = evaMelee * (1 + defP) * (1 + ((fx.eva || 0) + (fx.mEva0 || 0)) / 100), evaG = evaMagic * (1 + defP) * (1 + (fx.mEva || 0) / 100);
+    let evaM = evaMelee * (1 + defP) * (1 + ((fx.eva || 0) + (fx.mEva0 || 0) + pv('def') + pv('rassist')) / 100), evaG = evaMagic * (1 + defP) * (1 + ((fx.mEva || 0) + pv('massist')) / 100);
     if (au) { interval = (interval - (fx.intMs || 0)) * (1 - (fx.intPct || 0) / 100); maxHit = Math.floor(maxHit * (1 + (fx.mMax || 0) / 100)) + (fx.maxFlat || 0); }
     dr = Math.min(75, dr);
     const maxHp = lv('hitpoints') * 10 + eq.hp + hpB + mod('hp');
@@ -825,7 +867,7 @@
     if (af.mEva && type !== 'magic') evaG *= 1 - af.mEva / 100;
     const regenMul = (1 + (eq.regen + mod('regen') + (tm.regen || 0)) / 100) * (1 - (af.regen || 0) / 100);
     const wpn = S.equip.weapon && I[S.equip.weapon].gear.special;
-    P = { type, style: st, xpTo, maxHp, acc: Math.floor(acc), evaMelee: Math.floor(evaM), evaMagic: Math.floor(evaG), maxHit: Math.max(1, maxHit), minHit: fx.minHit || 0, life: fx.life || 0, special: wpn || null, aura: au, dr, interval, leader, atk, def, hp, regenMul, eq, tm, afx: af };
+    P = { type, style: st, xpTo, maxHp, acc: Math.floor(acc), evaMelee: Math.floor(evaM), evaMagic: Math.floor(evaG), maxHit: Math.max(1, maxHit), minHit: (fx.minHit || 0) + Math.floor(maxHit * mod('minHitPct') / 100), life: (fx.life || 0) + mod('lifesteal'), special: wpn || null, aura: au, dr, interval, leader, atk, def, hp, regenMul, eq, tm, afx: af };
     if (S.hp > maxHp) S.hp = maxHp;
     return P;
   }
@@ -834,8 +876,17 @@
   function curseFx(e) { const c = S.combat; if (!c || !c.cursed || E[c.enemy] !== e) return {}; const cu = CURSES.find(x => x.id === c.cursed); return cu ? cu.fx : {}; }
   // 法杖提供的結晶不消耗（梅沃爾元素法杖）
   function freeRunes() { const w = S.equip.weapon && I[S.equip.weapon]; return (w && w.gear.freeRunes) || []; }
-  function runesOk(list) { const fr = freeRunes(); return list.every(([id, n]) => fr.includes(id) || have(id) >= n); }
-  function payRunes(list) { if (!(Math.random() * 100 < mod('runePres') + (S.action && S.action.combat ? potVal('rune', 'combat') : 0))) { const fr = freeRunes(); list.forEach(([id, n]) => { if (!fr.includes(id)) add(id, -n); }); } }
+  // 複合結晶（梅沃爾 Combination Runes）：不足的部分以同時含有該結晶的複合結晶補上，一個可同時抵兩種
+  const COMBO_IDS = Object.keys(I).filter(id => I[id].combo);
+  function runePlan(list) {
+    const fr = freeRunes(), need = {}, use = {};
+    list.forEach(([id, n]) => { if (!fr.includes(id)) need[id] = (need[id] || 0) + n; });
+    for (const id in need) { const u = Math.min(have(id), need[id]); if (u) use[id] = u; need[id] -= u; }
+    for (const c of COMBO_IDS) { const [a, b] = I[c].combo, d = Math.max(need[a] || 0, need[b] || 0); if (!d) continue; const u = Math.min(have(c), d); if (!u) continue; use[c] = u; if (need[a]) need[a] = Math.max(0, need[a] - u); if (need[b]) need[b] = Math.max(0, need[b] - u); }
+    return Object.values(need).every(v => v <= 0) ? use : null;
+  }
+  function runesOk(list) { return !!runePlan(list); }
+  function payRunes(list) { if (!(Math.random() * 100 < mod('runePres') + (S.action && S.action.combat ? potVal('rune', 'combat') : 0) + (S.action && S.action.skill === 'altmagic' ? mod('runePresAlt') : 0))) { const u = runePlan(list) || {}; for (const id in u) add(id, -u[id]); } }
   function setCurse(id) { if (id && skillLv('arts') < CURSES.find(x => x.id === id).lv) { notify('warn', '源石技藝等級不足'); return; } S.curse = S.curse === id ? null : id; if (S.combat) S.combat.cursed = null; invalidate(); emit('refresh'); save(); }
   function setAura(id) { if (id && skillLv('arts') < AURAS.find(x => x.id === id).lv) { notify('warn', '源石技藝等級不足'); return; } S.aura = S.aura === id ? null : id; invalidate(); emit('refresh'); save(); }
   function hitChance(acc, eva) { return acc < eva ? 0.5 * acc / eva : 1 - 0.5 * eva / acc; }
@@ -845,7 +896,8 @@
     const p = getP();
     const cf = curseFx(e);
     const eva = e.eva * (p.type === 'magic' ? (e.type === 'magic' ? 1.15 : 0.9) : 1) * (1 - ((p.type === 'magic' ? cf.eMEva || 0 : 0) + (cf.eEva || 0)) / 100);
-    return hitChance(p.acc, eva);
+    const h = hitChance(p.acc, eva);
+    return potVal('luck', 'combat') ? 1 - (1 - h) * (1 - h) : h; // 梅沃爾鑽石幸運合劑：命中擲兩次取較好
   }
   function enemyHitChance(e) {
     const p = getP(), cf = curseFx(e);
@@ -858,7 +910,7 @@
     if (p.tm && S.tactics.some(t => TACTICS.find(x => x.id === t).mods.prot === e.type)) m *= 0.4;
     return Math.max(1, Math.floor(m));
   }
-  function playerMaxHit(e) { const p = getP(), tri = triangle(p.type, e.type), task = S.slayer && S.slayer.task && E[S.slayer.task.enemy] === e; return Math.max(1, Math.floor(p.maxHit * (tri > 0 ? 1.1 : tri < 0 ? 0.85 : 1) * (task ? 1 + mod('slayerDmg') / 100 : 1) * (S.combat && S.combat.dungeon ? 1 + mod('dgDmg') / 100 : 1))); }
+  function playerMaxHit(e) { const p = getP(), tri = triangle(p.type, e.type), task = S.slayer && S.slayer.task && E[S.slayer.task.enemy] === e; return Math.max(1, Math.floor(p.maxHit * (tri > 0 ? 1.1 : tri < 0 ? 0.85 : 1) * (task ? 1 + mod('slayerDmg') / 100 : 1) * (S.combat && S.combat.dungeon ? 1 + mod('dgDmg') / 100 : 1) * (S.combat && !S.combat.dungeon && (areaOf(S.combat.enemy) || {}).slayerLv ? 1 + mod('slayAreaDmg') / 100 : 1))); }
 
   // ── 作戰流程 ──
   function areaOf(eid) { return AREAS.find(a => a.enemies.includes(eid)); }
@@ -927,13 +979,15 @@
   function autoEat() {
     const f = S.food; const [th, eff0, until] = autoEatTier(), eff = eff0 * (1 - ((P && P.afx.eat) || 0) / 100);
     if (!(S.hp < P.maxHp * th)) return;
-    while (S.hp < P.maxHp * until && f && have(f) > 0) { add(f, -1); S.hp = Math.min(P.maxHp, S.hp + Math.max(1, Math.round(I[f].heal * eff))); }
+    const eff2 = eff * (1 + potVal('famish', 'combat') / 100), pres = mod('foodPres') + potVal('famish', 'combat');
+    while (S.hp < P.maxHp * until && f && have(f) > 0) { if (!(Math.random() * 100 < pres)) add(f, -1); S.hp = Math.min(P.maxHp, S.hp + Math.max(1, Math.round(foodHeal(f) * eff2))); }
   }
   function eat() {
     const f = S.food;
     if (!f || have(f) <= 0) { notify('warn', '沒有可食用的料理'); return; }
-    getP(); add(f, -1); S.hp = Math.min(P.maxHp, S.hp + I[f].heal); emit('hp');
+    getP(); if (!(Math.random() * 100 < mod('foodPres'))) add(f, -1); S.hp = Math.min(P.maxHp, S.hp + foodHeal(f)); emit('hp');
   }
+  function foodHeal(f) { return Math.round(I[f].heal * (1 + mod('foodHeal') / 100)); }
   function clog(c, t) { if (batch) return; c.log.unshift(t); if (c.log.length > 7) c.log.pop(); }
   function spell() { return SPELLS.find(s => s.id === S.spell) || SPELLS[0]; }
   function hasRunes() { return runesOk(spell().runes); }
@@ -942,7 +996,7 @@
     const to = P.xpTo;
     if (to.includes('+')) { const [a, b] = to.split('+'); addXP(a, d * 0.2); addXP(b, d * 0.2); } else addXP(to, d * 0.4);
     addXP('hitpoints', d * 0.133);
-    if (S.tactics.length) addXP('command', d * 0.05);
+    if (S.tactics.length) addXP('command', d / 30 * tacticCost()); // 梅沃爾：每點傷害 1/30 × 啟用中祈禱的基礎點數
   }
   function playerAttack(c, e) {
     if (P.type === 'magic') {
@@ -961,11 +1015,12 @@
     if (S.tactics.length) {
       const cost = tacticCost();
       if (S.prayer < cost) { S.tactics = []; invalidate(); recalc(); notify('warn', '指揮點數耗盡，戰術已解除'); }
-      else S.prayer -= Math.max(1, Math.ceil(cost * (1 - mod('prayCost') / 100) * (1 + (P.afx.pray || 0) / 100)));
+      else if (!(Math.random() * 100 < mod('prayPres') + potVal('divine', 'combat'))) S.prayer -= Math.max(1, Math.ceil(cost * (1 - mod('prayCost') / 100) * (1 + (P.afx.pray || 0) / 100))); // 梅沃爾神聖合劑：保留指揮點數
     }
     // 彈藥（梅沃爾：遠程攻擊每次消耗 1 發，可被保留）
-    if (P.type === 'ranged' && !(S.equip.weapon && I[S.equip.weapon].gear.noAmmo)) {
-      if (!S.equip.quiver || !(S.qn[S.eqSet] > 0)) { notify('warn', '沒有彈藥，作戰停止（請在「彈藥」欄裝備彈藥）'); stopAction(); return false; }
+    if (P.type === 'ranged' && weaponAmmo() !== 'none') {
+      if (!S.equip.quiver || !(S.qn[S.eqSet] > 0)) { notify('warn', '沒有彈藥，作戰停止（請在「彈藥」欄裝備' + (weaponAmmo() === 'bolt' ? '弩矢' : '彈藥') + '）'); stopAction(); return false; }
+      if (!ammoFits()) { notify('warn', weaponAmmo() === 'bolt' ? '弩只能使用弩矢，作戰停止' : '狙擊模組不能使用弩矢，作戰停止'); stopAction(); return false; }
       if (!(Math.random() * 100 < mod('ammoPres') + potVal('ammo', 'combat')) && --S.qn[S.eqSet] <= 0) { notify('warn', I[S.equip.quiver].name + ' 用完了'); delete S.equip.quiver; S.qn[S.eqSet] = 0; invalidate(); recalc(); }
     }
     // 武器特殊攻擊（梅沃爾：依機率取代一般攻擊）
@@ -995,7 +1050,7 @@
   function useFam(i) {
     const s = S.summon.slots[i]; if (!s) return;
     const f = FAM[s.id];
-    s.n--; addXP('summon', f.useXp); addMastery('summon', s.id, 0.4);
+    if (!(Math.random() * 100 < mod('famPres'))) s.n--; addXP('summon', f.useXp); addMastery('summon', s.id, 0.4);
     if (s.n <= 0) { S.summon.slots[i] = null; invalidate(); notify('warn', '召喚協議用完：' + f.name, f.icon); if (!batch) emit('refresh'); }
   }
   function useSummonFor(sk) { S.summon.slots.forEach((s, i) => { if (s && FAM[s.id].skills.includes(sk)) useFam(i); }); }
@@ -1153,8 +1208,10 @@
       const loot = e.loot || (ar && ar.loot);
       const rate = e.dropRate != null ? e.dropRate : 0.75;
       if (loot && Math.random() < rate) {
-        const [id, , a, b] = pickW(loot);
+        let [id, , a, b] = pickW(loot);
         let n = rnd(a, b); if (Math.random() < (P.tm.loot || 0) / 100) n *= 2;
+        // 梅沃爾幸運藥草合劑：掉落的藥草種苗直接變成藥草
+        if (I[id].seedOf && /^herb/.test(I[id].seedOf) && Math.random() * 100 < potVal('luckyherb', 'combat')) id = I[id].seedOf;
         addLoot(id, n); drops.push([id, n]);
       }
       if (ar && ar.rec && Math.random() < ar.rec[1]) { addLoot(ar.rec[0], 1); drops.push([ar.rec[0], 1]); }
@@ -1163,10 +1220,10 @@
     // 懸賞
     const t = S.slayer.task;
     if (t && t.enemy === e.id) {
-      t.left--; add('bounty', SLAYER_TIERS[t.tier].coin); addXP('bounty', e.hp / 10);
+      t.left--; add('bounty', Math.round(SLAYER_TIERS[t.tier].coin * (1 + mod('slayCoin') / 100))); addXP('bounty', e.hp / 10);
       rollPet('bounty', 0.0005);
       if (t.left <= 0) {
-        add('bounty', SLAYER_TIERS[t.tier].coin * 5);
+        add('bounty', Math.round(SLAYER_TIERS[t.tier].coin * 5 * (1 + mod('slayCoin') / 100)));
         notify('lv', '懸賞完成！賞金 +' + SLAYER_TIERS[t.tier].coin * 5, I.bounty.icon);
         S.slayer.task = null;
         if (upg('autoTask')) { newTask(t.tier, true); const nt = S.slayer.task; if (nt && upg('autoFight') && S.opts.autoFight !== false && !c.dungeon && !canFight(nt.enemy)) { c.enemy = nt.enemy; c.nextEnemy = true; notify('lv', '自動懸賞作戰：前往 ' + E[nt.enemy].name, E[nt.enemy].icon); } }
@@ -1220,6 +1277,7 @@
         else if (Math.random() < enemyHitChance(e)) {
           const dmg = rnd(1, enemyMaxHit(e));
           S.hp -= dmg; clog(c, e.name + ' 造成 ' + dmg + ' 點傷害');
+          if (mod('reflect') && c.ehp > 0) c.ehp -= Math.floor(dmg * mod('reflect') / 100); // 塔羅：反彈傷害
           if (!batch) emit('hit', { who: 'e', dmg });
           autoEat();
           if (S.hp > 0 && P.tm.redeem && S.hp < P.maxHp * 0.1) { S.hp = Math.min(P.maxHp, S.hp + Math.floor(P.maxHp * P.tm.redeem / 100)); clog(c, '緊急救援：回復生命'); }
@@ -1241,7 +1299,7 @@
     regenAcc += ms;
     while (regenAcc >= 10000) {
       regenAcc -= 10000; const p = getP();
-      const mul = p.regenMul * (S.action && S.action.combat ? potVal('regen', 'combat') || 1 : 1);
+      const mul = p.regenMul * (S.action && S.action.combat ? 1 + potVal('regen', 'combat') / 100 : 1);
       S.hp = Math.min(p.maxHp, (p.afx.regen >= 100 ? 0 : Math.max(1, Math.floor(p.maxHp * 0.01 * mul)) + mod('regenFlat')));
     }
   }
@@ -1395,7 +1453,7 @@
     const tc = TACTICS.find(x => x.id === id);
     const i = S.tactics.indexOf(id);
     if (i >= 0) S.tactics.splice(i, 1);
-    else { if (skillLv('command') < tc.lv) { notify('warn', '指揮等級不足'); return; } if (S.prayer <= 0) { notify('warn', '沒有指揮點數，請先收容識別物'); return; } S.tactics.push(id); }
+    else { if (skillLv('command') < tc.lv) { notify('warn', '指揮等級不足'); return; } if (S.prayer <= 0) { notify('warn', '沒有指揮點數，請先收容識別物'); return; } if (S.tactics.length >= 2) { notify('warn', '最多同時啟用 2 個戰術（比照梅沃爾），請先關閉一個'); return; } S.tactics.push(id); }
     invalidate(); emit('refresh'); save();
   }
 
@@ -1499,6 +1557,10 @@
     const PET_MAP = { char_285_medic2: 'char_4232_hbound', char_286_cast3: 'char_311_mudrok', char_501_durin: 'char_4143_sensi', char_4136_phonor: 'char_284_spot', char_4106_bryota: 'char_4119_wanqin', char_4045_heidi: 'char_349_chiave', char_4015_spuria: 'char_4164_tecno', char_4123_ela: 'char_181_flower', char_4119_wanqin: 'char_130_doberm', char_4010_etlchi: 'char_109_fmout', char_291_aglina: 'char_4106_bryota' };
     // v23：狙擊攻擊改為需要彈藥，舊存檔贈送 1,500 發制式蝕刻彈（已裝備狙擊武器者直接放入彈藥欄）
     if (needAmmo) { o.ammoGift = 1; const w = o.equip && o.equip.weapon; if (w && I[w] && I[w].gear.style === 'ranged' && !o.equip.quiver) { o.equip.quiver = 'am1'; o.qn[o.eqSet || 0] = 1500; } else o.bank.am1 = (o.bank.am1 || 0) + 1500; }
+    // v38：梅沃爾同時最多 2 個祈禱；合劑改為一種一個配方，舊的分階精通合併；塔羅特殊星改為 3 顆
+    if (o.tactics && o.tactics.length > 2) o.tactics = o.tactics.slice(0, 2);
+    if (!o.potMerge38) { o.potMerge38 = 1; R.POTIONS.forEach(([t]) => { let mx = 0; [1, 2, 3].forEach(k => { const key = 'pharmacy:pot_' + t + k; if (o.mastery[key]) { mx = Math.max(mx, o.mastery[key]); delete o.mastery[key]; } }); if (mx) o.mastery['pharmacy:pot_' + t] = Math.max(o.mastery['pharmacy:pot_' + t] || 0, mx); }); }
+    for (const id in (o.tarot || {})) { const t = o.tarot[id]; if (t && t.u) while (t.u.length < 3) t.u.push(0); }
     if (needPetMap) { const old = o.pets; o.pets = {}; for (const k in old) o.pets[PET_MAP[k] || k] = old[k]; o.petMap12 = 1; }
     // v12：離線上限改為固定 24 小時，退還「離線作業延長」費用
     if (o.upgrades && o.upgrades.offline) { delete o.upgrades.offline; o.gold = (o.gold || 0) + 100000; }
@@ -1538,7 +1600,7 @@
     poolMax, poolPct, poolCP, POOL_CP, poolCPText, spendPool, fishRoll, fishAreaOpen,
     on: f => listeners.push(f), emit, notify,
     findAct, actInterval, doubleChance, presChance, burnChance, stealChance, uniqueChance, stealDoubleChance, areaUniqueChance, buyCape, buyGlove, setCurse, setAura, curseFx, startAlt, setAltSel, altReady, startRaid, endRaid, raidChoose, raidPause, buyRaid, raidP, raidCoins, stealGold, stealthOf, canDo, startSkill, stopAction, xpMult,
-    lightBonfire, bonfireOn, courseList, buildObstacle, destroyObstacle, tarotState, tarotCost, tarotUpgrade,
+    lightBonfire, bonfireOn, courseList, buildObstacle, destroyObstacle, tarotState, tarotCost, tarotUpgrade, tarotNeed, tarotMax, potTier, potOut, upgradePot, weaponAmmo, ammoFits, runePlan, foodHeal,
     plotUnlockCost, unlockPlot, plant, plotReady, harvest, harvestAll, makeCompost,
     startCombat, startDungeon, dungeonUnlocked, buildPillar, obCostMul, startStronghold, shLock, setEnh, dgById, canFight, eat, playerHitChance, enemyHitChance, enemyMaxHit, playerMaxHit, recalc, triangle, combatType, combatLevel,
     autoEatThreshold, lootAll, newTask, buyBounty, bury, toggleTactic, tacticCost, hasRunes, spell, equip, unequip, eqSum, useItem, usePotion, potVal,

@@ -61,6 +61,10 @@
   // ═════ 術式結晶（源石精煉）═════
   const RUNES = [['rn1', '晶化源石', 'act38d1_token_coin', 1], ['rn2', '汐斯塔的黑曜石', 'token_Obsidian', 2], ['rn3', '晶體元件', 'MTL_SL_OC3', 3], ['rn4', '晶體電路', 'MTL_SL_OC4', 4], ['rn5', '晶體電子單元', 'MTL_SL_OEU', 5], ['rn6', '燒結核凝晶', 'MTL_SL_SHJ', 5]];
   RUNES.forEach(([id, n, ic, r], i) => item(id, n, ic, r, [2, 4, 8, 15, 30, 60][i], 'rune', { desc: '施放源石技藝所需的術式結晶。' }));
+  // 複合結晶（梅沃爾 Combination Runes）：一個可同時抵一個兩種結晶
+  const COMBOS = [['rc1', '類凝結核', 'MTL_SL_JH', 'rn1', 'rn2', 10], ['rc2', '手性屈光體', 'MTL_SL_QGT', 'rn1', 'rn3', 20], ['rc3', '轉質鹽組', 'MTL_SL_ZY', 'rn2', 'rn3', 30],
+    ['rc4', '轉質鹽聚塊', 'MTL_SL_ZYK', 'rn1', 'rn4', 40], ['rc5', '重相位對映體', 'MTL_SL_DYT', 'rn2', 'rn4', 50], ['rc6', '聚能動力單元', 'MTL_SL_DJ4', 'rn3', 'rn4', 60]];
+  COMBOS.forEach(([id, n, ic, a, b], i) => item(id, n, ic, Math.min(5, 2 + Math.floor(i / 2)), [8, 9, 10, 11, 12, 13][i], 'rune', { combo: [a, b], desc: '複合結晶：施法時一個可同時抵 1 個' + I[a].name + '與 1 個' + I[b].name + '（比照梅沃爾複合符文）。' }));
 
   // ═════ 釣魚（水棲生物；等級／捕獲間隔／經驗照搬原作對應魚種）═════
   // [id, 名稱, 官方敵人圖, 等級, 最短秒, 最長秒, 經驗, 售價, 釣場, 對應原作魚種, 說明]
@@ -164,33 +168,51 @@
     ['lt10', '有效情報值', 'act4d0_intelligencepoint', 6, 5000]];
   LOOTS.forEach(([id, n, ic, r, s]) => item(id, n, ic, r, s, 'loot'));
 
-  // ═════ 合劑（醫療部藥劑）═════
+  // ═════ 合劑（醫療部藥劑；比照梅沃爾 Herblore：每種合劑只有一個配方，產出階級由精通決定，I/II/III/IV 於精通 1/20/50/90 解鎖）═════
   const POTIONS = [
-    // [類型, 名稱, 圖, 一階等級, 主藥草, 效果說明, 每階數值, 範圍]
-    ['acc', '精準合劑', 'ap_supply_lt_10', 1, 'herb1', '命中值 +{v}%', [10, 15, 22], 'combat'],
-    ['str', '強攻合劑', 'ap_supply_lt_60', 5, 'herb2', '最大傷害 +{v}%', [5, 8, 12], 'combat'],
-    ['def', '防護合劑', 'ap_supply_lt_80', 10, 'herb3', '閃避值 +{v}%', [10, 15, 22], 'combat'],
-    ['gather', '純淨鮮花露', 'ap_supply_lt_100_2024_1', 15, 'herb1', '採掘／回收／釣魚雙倍機率 +{v}%', [5, 8, 12], 'gather'],
-    ['cook', '八味草花露', 'ap_supply_lt_100_2026_2', 20, 'herb2', '燒焦機率 −{v}%', [30, 50, 75], 'cooking'],
-    ['regen', '急性感染抑制劑', 'act1mainss_token_medi', 25, 'herb3', '生命回復速度 ×{v}', [2, 3, 4], 'combat'],
-    ['art', '工匠專注劑', 'act19side_token_reagents', 30, 'herb4', '加工／工坊／精煉／藥劑／炊事 材料保留 +{v}%', [5, 10, 15], 'artisan'],
-    ['thief', '辣瓶樹水', 'act16mini_token_sap', 35, 'herb4', '情報蒐集隱匿值 +{v}', [15, 25, 40], 'intel'],
-    ['farm', '改性植物激素', 'avatar/trap_104_dplant', 40, 'herb5', '收成數量 +{v}%', [10, 20, 30], 'farming'],
-    ['dr', '源石抑制合劑', 'ap_supply_lt_100', 50, 'herb5', '傷害減免 +{v}', [3, 5, 8], 'combat'],
-    ['xp', '理智濃縮液', 'ap_supply_lt_120', 65, 'herb5', '非戰鬥技能經驗 +{v}%', [3, 5, 8], 'skill'],
-    ['fish', '漁夫寧神茶', 'ap_supply_lt_100_2026_5', 12, 'herb6', '特殊漁獲機率 +{v}%', [3, 5, 8], 'hunting'],
-    ['ammo', '流光彈藥穩定劑', 'act35side_token_dust', 42, 'herb7', '彈藥保留 +{v}%', [10, 20, 30], 'combat'],
-    ['rune', '結晶共振劑', 'MTL_SL_BN', 80, 'herb8', '作戰時術式結晶保留 +{v}%', [10, 15, 20], 'combat'],
+    // [類型, 名稱, 圖, 等級, 藥草, 副材料, 效果說明, 每階數值, 每階次數, 範圍, 經驗, 直接套用的加成鍵]
+    ['nest', '進貨許可藥劑', 'ap_supply_lt_100_2024_2', 1, 'herb1', [['seed_crop1', 2]], '廢墟回收找到進貨通行證機率 +{v}%', [5, 10, 15, 30], [50, 50, 75, 100], 'salvage', 5],
+    ['acc', '精準合劑', 'ap_supply_lt_10', 5, 'herb1', [['bone1', 1]], '近戰命中 +{v}%', [8, 12, 15, 25], [20, 20, 20, 30], 'combat', 8],
+    ['def', '防護合劑', 'ap_supply_lt_80', 10, 'herb1', [['raw1', 1]], '近戰／遠程閃避 +{v}%', [8, 12, 15, 25], [30, 30, 30, 40], 'combat', 10],
+    ['rassist', '狙擊輔助合劑', 'ap_supply_lt_100_2024_5', 15, 'herb6', [['raw3', 1]], '狙擊時命中、遠程閃避 +{v}%', [4, 8, 12, 20], [15, 15, 15, 20], 'combat', 14],
+    ['gather', '純淨鮮花露', 'ap_supply_lt_100_2024_1', 15, 'herb1', [['30011', 2]], '採掘／回收／釣魚雙倍機率 +{v}%', [5, 8, 12, 16], [15, 30, 45, 60], 'gather', 15],
+    ['heat', '控溫合劑', 'ap_supply_lt_100_2025_3', 20, 'herb2', [['fuel1', 3]], '啟動無人機加速不消耗燃料', [1, 1, 1, 1], [5, 10, 15, 25], 'power', 18],
+    ['cook', '八味草花露', 'ap_supply_lt_100_2026_2', 20, 'herb2', [['raw2', 2]], '燒焦機率 −{v}%', [30, 50, 75, 100], [15, 30, 45, 60], 'cooking', 18],
+    ['massist', '術式輔助合劑', 'ap_supply_lt_100_2025_4', 25, 'herb2', [['bone2', 1]], '術式攻擊時命中、法術閃避 +{v}%', [4, 8, 12, 20], [15, 15, 15, 20], 'combat', 22],
+    ['art', '工匠專注劑', 'ap_supply_lt_100_2025_5', 30, 'herb3', [['30012', 1]], '加工／工坊／精煉／藥劑／炊事 材料保留 +{v}%', [5, 10, 15, 20], [15, 30, 45, 60], 'artisan', 26],
+    ['gcook', '慷慨廚師合劑', 'ap_supply_lt_100_2026_1', 32, 'herb3', [['raw8', 2]], '宿舍炊事雙倍機率 +{v}%', [10, 20, 30, 50], [15, 30, 40, 60], 'cooking', 28, 'dbl:cooking'],
+    ['regen', '急性感染抑制劑', 'ap_supply_lt_120_2022_1', 35, 'herb3', [['rn2', 1]], '生命回復 +{v}%', [30, 60, 100, 150], [15, 25, 40, 60], 'combat', 31],
+    ['seegold', '見金合劑', 'ap_supply_lt_120_2022_2', 36, 'herb3', [['3003', 1]], '製造赤金時 {v}% 機率額外 +1（不受雙倍影響）', [10, 20, 40, 75], [20, 30, 50, 80], 'factory', 33],
+    ['fish', '漁夫寧神茶', 'ap_supply_lt_100_2026_5', 40, 'herb6', [['raw4', 2]], '釣魚雙倍機率 +{v}%', [3, 5, 8, 12], [5, 10, 15, 20], 'hunting', 36, 'dbl:hunting'],
+    ['famish', '飽腹合劑', 'ap_supply_lt_120_2022_3', 40, 'herb3', [['crop2', 1]], '自動進食效率 +{v}%、進食時料理保留機率 +{v}%', [5, 10, 15, 25], [10, 20, 30, 40], 'combat', 38],
+    ['sfletch', '精密加工合劑', 'ap_supply_lt_120_2022_4', 42, 'herb7', [['30041', 2]], '彈藥加工雙倍機率 +{v}%', [5, 10, 15, 25], [20, 30, 40, 50], 'fletching', 39, 'dbl:fletching'],
+    ['ammo', '流光彈藥穩定劑', 'ap_supply_lt_120_2023_1', 42, 'herb7', [['30042', 1]], '彈藥保留 +{v}%', [10, 20, 30, 40], [15, 15, 15, 20], 'combat', 40],
+    ['thief', '辣瓶樹水', 'ap_supply_lt_120_2023_3', 45, 'herb4', [['seed_crop2', 2]], '情報蒐集隱匿值 +{v}', [15, 30, 50, 75], [20, 30, 40, 50], 'intel', 41],
+    ['rstr', '狙擊強化合劑', 'ap_supply_lt_120_2023_4', 45, 'herb7', [['raw5', 2]], '狙擊最大傷害 +{v}%', [5, 10, 15, 25], [5, 5, 5, 10], 'combat', 45],
+    ['stardust', '秘沙合劑', 'ap_supply_lt_120_2024_2', 47, 'herb7', [['stardust', 1]], '塔羅占卜間隔 −{v}%', [3, 5, 10, 15], [5, 10, 15, 25], 'tarot', 47, 'int:tarot'],
+    ['craft', '工坊專注合劑', 'ap_supply_lt_120_2024_3', 49, 'herb4', [['30052', 3]], '模組工坊雙倍機率 +{v}%', [5, 10, 15, 25], [10, 10, 10, 15], 'crafting', 41, 'dbl:crafting'],
+    ['luckyherb', '幸運藥草合劑', 'ap_supply_lt_120_2024_4', 50, 'herb4', [['compost', 2]], '作戰掉落的藥草種苗有 {v}% 機率直接變成藥草', [10, 20, 30, 50], [8, 10, 15, 20], 'combat', 47],
+    ['swing', '完美揮擊合劑', 'ap_supply_lt_120_2024_5', 53, 'herb4', [['30051', 2], ['30083', 1]], '源石採掘時 {v}% 機率額外 +1（不受雙倍影響）', [10, 20, 40, 80], [30, 50, 80, 100], 'mining', 53],
+    ['necro', '召喚強化合劑', 'ap_supply_lt_120_2025_3', 55, 'herb4', [['bone2', 1], ['30061', 20]], '召喚協議基礎數量 +{v}', [1, 2, 3, 5], [15, 30, 45, 60], 'summon', 50, 'base:summon'],
+    ['divine', '神聖合劑', 'ap_supply_lt_120_2025_4', 57, 'herb5', [['bone2', 2]], '指揮點數保留機率 +{v}%', [10, 15, 20, 35], [15, 20, 25, 30], 'combat', 51],
+    ['str', '強攻合劑', 'ap_supply_lt_60', 60, 'herb5', [['raw9', 1], ['bone3', 1]], '近戰最大傷害 +{v}%', [1, 3, 6, 10], [5, 5, 5, 10], 'combat', 60],
+    ['perf', '演習強化劑', 'ap_supply_lt_120_2025_5', 62, 'herb5', [['raw5', 1]], '戰術演習間隔 −{v}%', [4, 6, 8, 12], [10, 20, 30, 50], 'training', 61, 'int:training'],
+    ['elem', '元素合劑', 'ap_supply_lt_120_2025_6', 63, 'herb5', [['rn3', 2]], '精煉結晶時 {v}% 機率額外得到隨機結晶', [5, 10, 25, 50], [20, 30, 40, 50], 'refining', 63],
+    ['mdmg', '術式增幅合劑', 'ap_supply_lt_120_2025_8', 65, 'herb5', [['raw9', 1], ['crop3', 1]], '術式最大傷害 +{v}%', [1, 5, 10, 15], [5, 5, 5, 5], 'combat', 85],
+    ['xp', '理智濃縮液', 'ap_supply_lt_120', 65, 'herb5', [['30013', 1]], '非戰鬥技能經驗 +{v}%', [3, 5, 8, 12], [15, 30, 45, 60], 'skill', 70],
+    ['herbpot', '草藥學合劑', 'ap_supply_lt_120_2026_1', 71, 'herb5', [], '{v}% 機率額外得到一瓶隨機階級的同種合劑', [1, 2, 3, 6], [20, 30, 40, 60], 'pharmacy', 99],
+    ['farm', '豐收合劑', 'ap_supply_lt_120_2023_2', 74, 'herb5', [['crop3', 2], ['crop1', 2]], '苗圃雙倍收成機率 +{v}%', [10, 15, 20, 30], [10, 10, 10, 10], 'farming', 112],
+    ['rune', '結晶共振劑', 'ap_supply_lt_120_2026_3', 80, 'herb8', [['rn4', 2]], '作戰時術式結晶保留 +{v}%', [10, 15, 20, 30], [15, 15, 15, 20], 'combat', 120],
+    ['luck', '鑽石幸運合劑', 'ap_supply_lt_120_2026_4', 85, 'herb8', [['4002', 1]], '命中判定擲兩次，取較好的結果', [1, 1, 1, 1], [5, 10, 15, 25], 'combat', 160],
+    ['dr', '源石抑制合劑', 'ap_supply_lt_100', 90, 'herb8', [['raw14', 2], ['bone3', 1]], '傷害減免 +{v}', [2, 4, 6, 10], [10, 15, 20, 30], 'combat', 180],
   ];
-  const POT = {};
-  POTIONS.forEach(([t, n, ic, lv, herb, txt, vals, scope]) => {
-    [0, 1, 2].forEach(k => {
-      const id = 'pot_' + t + (k + 1);
-      item(id, n + ' ' + ['I', 'II', 'III'][k], ic, 3 + k, 20 + lv * (k + 1), 'potion', { potion: t, tier: k, val: vals[k], charges: [30, 50, 80][k], scope, txt: txt.replace('{v}', vals[k]) });
+  const POT = {}, POT_TIER_ML = [1, 20, 50, 90], ROMAN = ['I', 'II', 'III', 'IV'];
+  POTIONS.forEach(([t, n, ic, lv, herb, sec, txt, vals, ch, scope, xp, mk]) => {
+    [0, 1, 2, 3].forEach(k => {
+      item('pot_' + t + (k + 1), n + ' ' + ROMAN[k], ic, Math.min(6, 3 + k), 20 + lv * (k + 1), 'potion', { potion: t, tier: k, val: vals[k], charges: ch[k], scope, txt: txt.replace(/\{v\}/g, vals[k]) });
     });
-    POT[t] = { name: n, lv, herb, scope, txt };
+    POT[t] = { name: n, lv, herb, sec, scope, txt, vals, xp, mk };
   });
-
   // ═════ 模組（裝備）：圖示與名稱取自官方幹員模組 ═════
   const GEAR_SLOTS = { weapon: '主武器', armor: '重裝模組', medic: '醫療模組', vanguard: '先鋒模組', support: '輔助模組', special: '特種模組' };
   const GEAR_DEF = {
@@ -246,7 +268,7 @@
     trade: ['雙倍機率 +15%', { 'dbl:trade': 15 }], recruit: ['動作間隔 −15%', { 'int:recruit': 15 }], summon: ['材料保留 +20%、協議數量 +10', { 'pres:summon': 20, 'plus:summon': 10 }],
     town: ['建築費用 −15%', { townCost: 15 }], attack: ['命中加成 +40', {}, { acc: 40 }], strength: ['近戰力量加成 +20', {}, { str: 20 }],
     defence: ['防禦加成 +80', {}, { def: 80 }], hitpoints: ['每次回復額外 +10 生命', { regenFlat: 10 }], ranged: ['彈藥保留 +50%', { ammoPres: 50 }],
-    arts: ['術式結晶保留 +30%（本作沒有減免結晶的法杖，改為保留）', { runePres: 30 }], command: ['戰術點數消耗 −50%', { prayCost: 50 }], bounty: ['對懸賞目標傷害 +5%', { slayerDmg: 5 }],
+    arts: ['術式結晶保留 +30%', { runePres: 30 }], command: ['戰術點數消耗 −50%', { prayCost: 50 }], bounty: ['對懸賞目標傷害 +5%', { slayerDmg: 5 }],
   };
   const CAPES = [];
   for (const k in CAPE_FX) {
@@ -294,9 +316,6 @@
     const txt = Object.keys(st).filter(k => k !== 'mods').map(k => JW_TXT[k] + ' +' + st[k]).concat(st.mods ? ['作戰龍門幣 +' + st.mods.gold + '%'] : []).join('、');
     item(id, n, 'equip/' + ic, Math.min(6, 2 + Math.floor(lv / 20)), Math.round(gold / 3), 'gear', { gear: Object.assign({ slot, tier: 3, req: 1, skill: 'attack' }, st), desc: GEAR_SLOTS[slot] + '：' + txt });
   });
-  // 塔羅
-  const TAROT_NAMES = ['節制', '倒吊人', '隱者', '星', '教宗', '力量', '魔術師', '戰車'];
-
   // ═════ 技能 ═════
   const SK = {
     salvage: { name: '廢墟回收', icon: P('bskill/bskill_recycle_spd_cost1'), type: 'gather', desc: '在荒廢城區回收裝置、燃料與原料。偶爾會找到進貨通行證。' },
@@ -400,29 +419,46 @@
     if (k === 'CASTER') inp.push(['rn' + t, 20]);
     act('crafting', { id: 'g_' + CLS[k].key + t, lv: CRAFT_REQ[t], time: [3, 4, 5, 6, 8, 10][t - 1], xp: [15, 40, 90, 180, 400, 900][t - 1], out: ['g_' + CLS[k].key + t, 1], in: inp, gold: [100, 500, 2000, 8000, 30000, 100000][t - 1], cat: CLS[k].name });
   }
-  // 彈藥加工（梅沃爾 Fletching）：每次產出 15 發
+  // 彈藥加工（梅沃爾 Fletching）：先做半成品（彈殼／弩矢桿），再組成彈藥；槍弩分開使用彈藥與弩矢
+  item('fl_case', '蝕刻彈彈殼', 'act16side_token_bolt', 1, 1, 'mat', { desc: '彈藥的半成品（比照梅沃爾 Arrow Shafts）。在彈藥加工製作。' });
+  item('fl_shaft', '機械零件', 'act12d0_token_components', 1, 1, 'mat', { desc: '弩矢的半成品（比照梅沃爾 Headless Bolts）。在彈藥加工製作。' });
+  item('fl_string', '褐素纖維', 'MTL_SL_XW', 2, 6, 'mat', { desc: '用亞麻編成的弩弦（比照梅沃爾 Bowstring），在模組工坊製作，用來組裝弩。' });
+  act('fletching', { id: 'fl_case', lv: 1, time: 1, xp: 1, out: ['fl_case', 15], in: [['30061', 1]], cat: '半成品' });
+  act('fletching', { id: 'fl_shaft', lv: 10, time: 1, xp: 3, out: ['fl_shaft', 10], in: [['30061', 1], ['30041', 1]], cat: '半成品' });
+  act('crafting', { id: 'fl_string', lv: 5, time: 2, xp: 8, out: ['fl_string', 1], in: [['crop2', 1]], cat: '材料' });
   const AMMO = [
-    ['am1', '制式蝕刻彈', 'item/act16side_token_bolt', 1, 8, [['30041', 1], ['30011', 1]], 5],
-    ['am2', '圖利斯卡亞炮彈', 'item/main16_dud', 15, 15, [['30041', 2], ['3112', 1]], 10],
-    ['am3', '破牆榴彈', 'equip/uniequip_002_ash', 30, 24, [['30042', 1], ['30031', 2]], 16],
-    ['am4', '輕機槍彈鏈', 'equip/uniequip_002_tachak', 45, 34, [['30042', 2], ['30032', 1]], 24],
+    ['am1', '制式蝕刻彈', 'equip/uniequip_002_aprl', 1, 8, [['30011', 1]], 5],
+    ['am2', '圖利斯卡亞炮彈', 'item/main16_dud', 15, 15, [['3112', 1]], 10],
+    ['am3', '破牆榴彈', 'equip/uniequip_002_ash', 30, 24, [['30031', 2]], 16],
+    ['am4', '輕機槍彈鏈', 'equip/uniequip_002_tachak', 45, 34, [['30042', 1], ['30032', 1]], 24],
     ['am5', '「律外」特種彈', 'equip/uniequip_002_phenxi', 60, 46, [['30043', 1], ['30052', 1]], 34],
     ['am6', '刺針式合金爆破彈', 'equip/uniequip_003_ash', 75, 60, [['30043', 2], ['30083', 1], ['rn3', 2]], 46],
   ];
   AMMO.forEach(([id, n, ic, lv, rstr, inp, xp], i) => {
     // 售價讓每小時淨收入落在同等級其他技能的中段（梅沃爾箭矢單價很低，主要用途是自己作戰消耗）
-    item(id, n, ic, Math.min(6, i + 1), [1, 2, 3, 4, 6, 14][i], 'gear', { ammo: true, gear: { slot: 'quiver', tier: i + 1, req: lv, skill: 'ranged', rstr }, desc: '彈藥：遠程力量 +' + rstr + '。狙擊攻擊時每次消耗 1 發（整組放入彈藥欄）。' });
-    act('fletching', { id, lv, time: 2, xp, out: [id, 15], in: inp, cat: '彈藥' });
+    item(id, n, ic, Math.min(6, i + 1), [1, 2, 3, 4, 6, 14][i], 'gear', { ammo: 'arrow', gear: { slot: 'quiver', tier: i + 1, req: lv, skill: 'ranged', rstr }, desc: '彈藥：遠程力量 +' + rstr + '。搭配狙擊模組（槍械）使用，每次攻擊消耗 1 發（整組放入彈藥欄）。' });
+    act('fletching', { id, lv, time: 2, xp, out: [id, 15], in: [['fl_case', 15], ...inp], cat: '彈藥' });
   });
-  // 弩矢（梅沃爾 Bolts）：同階遠程力量較高、每次只產出 10 發、材料較貴
-  [['bo1', '制式弩矢', 'uniequip_002_meteo', 10, 10, [['30041', 1], ['30012', 1]], 8],
-   ['bo2', '穿甲弩矢', 'uniequip_002_kroos2', 25, 19, [['30042', 1], ['3112', 1], ['30012', 1]], 14],
-   ['bo3', '爆裂弩矢', 'uniequip_002_jesica', 40, 30, [['30042', 2], ['30032', 1]], 22],
+  // 弩矢（梅沃爾 Bolts）：只能搭配弩使用；同階遠程力量較高、每次只產出 10 發、材料較貴
+  [['bo1', '制式弩矢', 'uniequip_002_meteo', 10, 10, [['30012', 1]], 8],
+   ['bo2', '穿甲弩矢', 'uniequip_002_kroos2', 25, 19, [['3112', 1], ['30012', 1]], 14],
+   ['bo3', '爆裂弩矢', 'uniequip_002_jesica', 40, 30, [['30042', 1], ['30032', 1]], 22],
    ['bo4', '源石弩矢', 'uniequip_002_archet', 55, 42, [['30043', 1], ['rn2', 2]], 31],
    ['bo5', '高能弩矢', 'uniequip_002_fartth', 70, 57, [['30043', 2], ['30053', 1]], 42],
    ['bo6', '深海特製弩矢', 'uniequip_003_archet', 85, 75, [['30044', 1], ['rn4', 2]], 58]].forEach(([id, n, ic, lv, rstr, inp, xp], i) => {
-    item(id, n, 'equip/' + ic, Math.min(6, i + 1), [2, 3, 5, 7, 10, 20][i], 'gear', { ammo: true, gear: { slot: 'quiver', tier: i + 1, req: lv, skill: 'ranged', rstr }, desc: '弩矢：遠程力量 +' + rstr + '。狙擊攻擊時每次消耗 1 發（整組放入彈藥欄）。' });
-    act('fletching', { id, lv, time: 2.5, xp, out: [id, 10], in: inp, cat: '弩矢' });
+    item(id, n, 'equip/' + ic, Math.min(6, i + 1), [2, 3, 5, 7, 10, 20][i], 'gear', { ammo: 'bolt', gear: { slot: 'quiver', tier: i + 1, req: lv, skill: 'ranged', rstr }, desc: '弩矢：遠程力量 +' + rstr + '。只能搭配弩使用，每次攻擊消耗 1 發（整組放入彈藥欄）。' });
+    act('fletching', { id, lv, time: 2.5, xp, out: [id, 10], in: [['fl_shaft', 10], ...inp], cat: '弩矢' });
+  });
+  // 弩（梅沃爾 Crossbows）：遠程主武器，使用弩矢；遠程力量高於同階狙擊模組，但攻擊間隔 +8%
+  [['cb1', '輕型手弩', 'swllow', '灰喉', 8, [['30041', 8]]],
+   ['cb2', '連發弩', 'bluep', '藍毒', 22, [['30042', 6], ['3112', 4]]],
+   ['cb3', '獵弩', 'milu', '守林人', 38, [['30042', 10], ['30032', 4]]],
+   ['cb4', '重弩', 'poca', '早露', 52, [['30043', 6], ['30052', 4]]],
+   ['cb5', '月蝕弩', 'lunacu', '子月', 68, [['30044', 3], ['30053', 4]]],
+   ['cb6', '遠牙長弩', 'fartth', '遠牙', 82, [['30044', 6], ['30083', 4], ['rn4', 15]]]].forEach(([id, n, ic, op, lv, inp], i) => {
+    const t = i + 1;
+    item(id, n, 'equip/' + (t === 6 ? 'uniequip_003_' : 'uniequip_002_') + ic, t, [25, 120, 450, 1700, 5500, 17000][i], 'gear', { gear: { slot: 'weapon', style: 'ranged', tier: t, req: EQUIP_REQ[t], skill: 'ranged', acc: 10 + t * 16, rstr: 10 + t * 15, spd: -8, ammo: 'bolt' }, desc: '弩：使用弩矢（原型：' + op + '的模組；比照梅沃爾弩）。攻擊間隔 +8%。' });
+    act('fletching', { id, lv, time: 4, xp: [24, 60, 115, 200, 320, 500][i], out: [id, 1], in: [['fl_string', 1], ...inp], cat: '弩' });
   });
   // 投擲武器（梅沃爾 Throwing Knives）：遠程主武器，不需要也不會消耗彈藥，數值低於槍弩＋彈藥
   [['tk1', '制式飛刀', 'uniequip_002_ethan', 5, [['30041', 10], ['30061', 5]]],
@@ -435,7 +471,13 @@
     item(id, n, 'equip/' + ic, t, [20, 100, 400, 1500, 5000, 15000][i], 'gear', { gear: { slot: 'weapon', style: 'ranged', tier: t, req: EQUIP_REQ[t], skill: 'ranged', acc: 8 + t * 14, rstr: Math.round(8 + t * 13 + [8, 15, 24, 34, 46, 60][i] * 0.7), noAmmo: true }, desc: '投擲武器：不使用彈藥（比照梅沃爾飛刀）。' });
     act('fletching', { id, lv, time: 4, xp: [20, 50, 100, 180, 300, 480][i], out: [id, 1], in: inp, cat: '投擲武器' });
   });
-  JEWELRY.forEach(([id, , , , lv, , inp, gold]) => act('crafting', { id, lv, time: 4, xp: Math.round(10 + lv * lv / 8), out: [id, 1], in: inp, gold, cat: '首飾' }));
+  // 紀念章（梅沃爾 Urns：工藝製作，再以聖化術式加持，收容後得到大量指揮點數）
+  item('urn1', '巡展紀念章', 'act1arkhub_token_seal', 3, 250, 'mat', { desc: '尚未加持的紀念章（比照梅沃爾 Small Urn）。以非戰鬥源石技藝「聖化術式 I」加持。' });
+  item('urn1e', '陳小姐紀念獎牌', 'act12side_point_cmemomedal', 4, 500, 'bone', { prayer: 300, cmdXp: 300, desc: '加持過的紀念章（比照梅沃爾 Small Urn (Enchanted)）。收容後得到 300 指揮點數。' });
+  item('urn2', '數據黑盒', 'act1bossrush_token_relic', 4, 550, 'mat', { desc: '尚未加持的紀念物（比照梅沃爾 Medium Urn）。以非戰鬥源石技藝「聖化術式 II」加持。' });
+  item('urn2e', '魂靈書籤', 'rogue_4_token_bp', 5, 1100, 'bone', { prayer: 1000, cmdXp: 1000, desc: '加持過的紀念物（比照梅沃爾 Medium Urn (Enchanted)）。收容後得到 1,000 指揮點數。' });
+  act('crafting', { id: 'urn1', lv: 50, time: 3, xp: 50, out: ['urn1', 1], in: [['30032', 1], ['ash', 15]], cat: '紀念章' });
+  act('crafting', { id: 'urn2', lv: 85, time: 3, xp: 105, out: ['urn2', 1], in: [['30032', 1], ['ash', 25]], cat: '紀念章' });  JEWELRY.forEach(([id, , , , lv, , inp, gold]) => act('crafting', { id, lv, time: 4, xp: Math.round(10 + lv * lv / 8), out: [id, 1], in: inp, gold, cat: '首飾' }));
   // 源石精煉（符文）
   RUNES.forEach(([id], i) => act('refining', { lv: [1, 5, 15, 30, 50, 70][i], time: 2.5, xp: [5, 7, 10, 15, 22, 32][i], out: [id, 1], in: [['3141', 1]], multi: true, cat: '結晶' }));
   // 法杖（梅沃爾元素法杖／秘儀法杖）：源石技藝主武器，施法時指定結晶不消耗；傷害低於術師模組
@@ -449,11 +491,22 @@
     item(id, n, 'equip/' + ic, t, [30, 150, 500, 1800, 6000, 18000][i], 'gear', { gear: { slot: 'weapon', style: 'magic', tier: t, req: EQUIP_REQ[t], skill: 'arts', acc: 8 + t * 12, mdmg: t * 3, freeRunes: free }, desc: '法杖：施法時不消耗' + free.map(r => I[r].name).join('、') + '（比照梅沃爾' + (free.length > 1 ? '秘儀' : '元素') + '法杖）。' });
     act('refining', { id, lv, time: 4, xp: [25, 60, 120, 210, 340, 520][i], out: [id, 1], in: inp, cat: '法杖' });
   });
-  // 醫療部藥劑（草藥學）
-  POTIONS.forEach(([t, n, ic, lv, herb]) => [0, 1, 2].forEach(k => {
-    const base = [['30021', 2], ['30022', 2], ['30023', 1]][k];
-    act('pharmacy', { lv: Math.min(99, lv + k * 15), time: 3, xp: Math.round((10 + lv * 1.2) * (1 + k * 0.8)), out: ['pot_' + t + (k + 1), 1], in: [[herb, k + 1], base], cat: ['I', 'II', 'III'][k] + ' 階' });
+  // 複合結晶（梅沃爾：精煉等級 10～60，原料為 1 源石碎片＋兩種結晶各 2 個）
+  COMBOS.forEach(([id, , , a, b, lv], i) => act('refining', { lv, time: 2.5, xp: [24, 28, 32, 36, 40, 44][i], out: [id, 1], in: [['3141', 1], [a, 2], [b, 2]], multi: true, cat: '複合結晶' }));
+  // 術師裝備（梅沃爾 Wizard 套裝：學徒／熟練／專家各 4 件；本作放在四個模組欄位，提供術式傷害加成）
+  const WIZ = [['wz_hat', '兜帽', 'support'], ['wz_boot', '靴', 'vanguard'], ['wz_bot', '下襬', 'special'], ['wz_robe', '法袍', 'armor']];
+  const WIZ_IC = [['mint', 'pudd', 'greyy', 'beewax'], ['tomimi', 'sntlla', 'iris', 'delphn'], ['lin', 'heyak', 'lionhd', 'billro']];
+  const WIZ_OP = [['薄綠', '布丁', '格雷伊', '蜜蠟'], ['特米米', '寒檀', '愛麗絲', '戴菲恩'], ['林', '霍爾海雅', '萊恩哈特', '卡涅利安']];
+  ['學徒', '熟練', '專家'].forEach((tn, k) => WIZ.forEach(([id, pn, slot], j) => {
+    const t = [1, 3, 5][k], lv = [[1, 4, 7, 11], [35, 39, 43, 47], [65, 69, 73, 77]][k][j];
+    const st = slot === 'support' ? { acc: [8, 22, 40][k], mdmg: [1, 2, 4][k] } : slot === 'armor' ? { def: [16, 40, 72][k], mdmg: [2, 4, 6][k] } : slot === 'special' ? { def: [8, 22, 40][k], mdmg: [1, 3, 5][k] } : { def: [5, 14, 26][k], mdmg: [1, 2, 3][k] };
+    const iid = id + (k + 1);
+    item(iid, tn + '術師' + pn, 'equip/uniequip_002_' + WIZ_IC[k][j], t, [10, 150, 1500][k], 'gear', { gear: Object.assign({ slot, tier: t, req: [1, 40, 70][k], skill: 'arts', wiz: true }, st), desc: '術師裝備（原型：' + WIZ_OP[k][j] + '的模組；比照梅沃爾' + ['Acolyte', 'Adept', 'Expert'][k] + ' Wizard 套裝）。' });
+    act('refining', { id: iid, lv, time: 3, xp: [[11, 14, 17, 21], [60, 64, 68, 72], [140, 144, 148, 152]][k][j], out: [iid, 1], in: [['rn' + (k + 1), [20, 50, 100][k]]].concat(k ? [[['30032', '30033'][k - 1], [3, 5][k - 1]]] : []), cat: '術師裝備' });
   }));
+  // 醫療部藥劑（草藥學）
+  // 梅沃爾：每次 2 秒、所有階級材料與經驗相同；產出階級依該合劑的精通等級
+  POTIONS.forEach(([t, , , lv, herb, sec, , , , scope, xp]) => act('pharmacy', { id: 'pot_' + t, pot: t, lv, time: 2, xp, out: ['pot_' + t + '1', 1], in: [[herb, t === 'herbpot' ? 3 : 1], ...sec], cat: scope === 'combat' ? '作戰合劑' : '技能合劑' }));
   // 製造站
   act('factory', { lv: 1, time: 6, xp: 10, out: ['3003', 1] });
   act('factory', { lv: 5, time: 4, xp: 6, out: ['2001', 1] });
@@ -522,12 +575,50 @@
     { id: 'ia3', name: '卡西米爾荒野', lv: 50, uniques: ['au_model'] },
     { id: 'ia4', name: '暗巷黑市', lv: 70, uniques: ['au_purse', 'lt10'] },
   ];
-  // 塔羅占卜（占星）
-  const TAROT_SK = [['cooking', 'pharmacy', 'hitpoints'], ['salvage', 'power', 'training'], ['intel', 'tarot', 'refining'], ['hunting', 'farming', 'cooking'],
-    ['recruit', 'trade', 'factory'], ['mining', 'workshop', 'strength'], ['arts', 'refining', 'crafting'], ['attack', 'defence', 'ranged']];
-  const TAROT_UNIQUE = [['dbl', '雙倍機率 +{v}%'], ['pres', '材料保留 +{v}%']];
-  TAROT_NAMES.forEach((n, i) => act('tarot', { id: 'tarot' + (i + 1), name: n, icon: P('item/tarot_' + (i + 1)), lv: [1, 10, 20, 30, 40, 50, 60, 75][i], time: 3, xp: [8, 14, 22, 30, 40, 52, 64, 82][i], out: ['stardust', 1], skills: TAROT_SK[i] }));
-
+  // 塔羅占卜（梅沃爾 Astrology）：本體 11 個星座＋發現地圖擴充 1 個（對應製造站／貿易站），共 12 個。
+  // 方舟只有 8 張塔羅牌圖，另外 4 個以「逆位」呈現（圖示倒置）。
+  // 每個牌陣 6 顆星：一般星於精通 1/40/80 解鎖、最多 8 級（流光之沙 10×2^n）；特殊星於精通 20/60/99 解鎖、最多 5 級（事相結晶 50×2^n）。
+  const sk2 = (a, b, k) => Object.assign({ [k + ':' + a]: 1 }, b ? { [k + ':' + b]: 1 } : {});
+  const TAROT = [
+    ['tarot1', '節制', 1, 0, 1, 5, ['salvage', 'farming'],
+      [['廢墟回收、苗圃種植經驗 +{v}%', sk2('salvage', 'farming', 'xp')], ['廢墟回收、苗圃種植精通經驗 +{v}%', sk2('salvage', 'farming', 'mxp')], ['廢墟回收、苗圃種植雙倍機率 +{v}%', sk2('salvage', 'farming', 'dbl')]],
+      [['回收找到進貨通行證機率 +{v}%', { nestP: 1 }], ['苗圃收成數量 +{v}%', { farmYield: 1 }], ['回收 Lv 68 以上的物資時 {v}% 機率得到流光之沙', { dustSalvage: 1 }]]],
+    ['tarot2', '倒吊人', 2, 0, 10, 13, ['attack', 'workshop'],
+      [['命中 +{v}%、攻擊經驗 +{v}%', { acc: 1, 'xp:attack': 1 }], ['加工站經驗、精通經驗 +{v}%', { 'xp:workshop': 1, 'mxp:workshop': 1 }], ['加工站雙倍機率 +{v}%', { 'dbl:workshop': 1 }]],
+      [['隱藏攻擊等級 +{v}', { 'hid:attack': 1 }], ['加工站間隔 −{v}%', { 'int:workshop': 1 }], ['最大傷害的 {v}% 加到最小傷害', { minHitPct: 1 }]]],
+    ['tarot3', '隱者', 3, 0, 20, 21, ['hunting', 'power'],
+      [['釣魚、發電站經驗 +{v}%', sk2('hunting', 'power', 'xp')], ['釣魚、發電站精通經驗 +{v}%', sk2('hunting', 'power', 'mxp')], ['釣魚、發電站雙倍機率 +{v}%', sk2('hunting', 'power', 'dbl')]],
+      [['釣魚特殊收穫機率 +{v}%', { fishSp: 1 }], ['釣魚、發電站間隔 −{v}%', sk2('hunting', 'power', 'int')], ['發電時 {v}% 機率得到隨機源石結晶', { gemPower: 1 }]]],
+    ['tarot4', '星', 4, 0, 30, 29, ['strength', 'mining'],
+      [['命中 +{v}%、強度經驗 +{v}%', { acc: 1, 'xp:strength': 1 }], ['源石採掘經驗、精通經驗 +{v}%', { 'xp:mining': 1, 'mxp:mining': 1 }], ['源石採掘雙倍機率 +{v}%', { 'dbl:mining': 1 }]],
+      [['隱藏強度等級 +{v}、近戰力量加成 +{v}%', { 'hid:strength': 1, eqStr: 1 }], ['採掘時找到源石結晶機率 +{v}%', { gemP: 1 }], ['採掘時 {v}% 機率額外 +1', { 'plusP:mining': 1 }]]],
+    ['tarot5', '教宗', 5, 0, 40, 37, ['hitpoints', 'cooking'],
+      [['命中 +{v}%、生命經驗 +{v}%', { acc: 1, 'xp:hitpoints': 1 }], ['宿舍炊事經驗、精通經驗 +{v}%', { 'xp:cooking': 1, 'mxp:cooking': 1 }], ['宿舍炊事雙倍機率 +{v}%', { 'dbl:cooking': 1 }]],
+      [['宿舍炊事間隔 −{v}%', { 'int:cooking': 1 }], ['吸血 +{v}%', { lifesteal: 1 }], ['料理回復量 +{v}%、進食時料理保留機率 +{v}%', { foodHeal: 1, foodPres: 1 }]]],
+    ['tarot6', '力量', 6, 0, 45, 41, ['factory', 'trade'],
+      [['製造站、貿易站經驗 +{v}%', sk2('factory', 'trade', 'xp')], ['製造站材料保留 +{v}%', { 'pres:factory': 1 }], ['製造站、貿易站精通經驗 +{v}%', sk2('factory', 'trade', 'mxp')]],
+      [['貿易站訂單龍門幣 +{v}%', { tradeGold: 1 }], ['製造站間隔 −{v}%', { 'int:factory': 1 }], ['製造站、貿易站雙倍機率 +{v}%', sk2('factory', 'trade', 'dbl')]]],
+    ['tarot7', '魔術師', 7, 0, 50, 45, ['ranged', 'fletching'],
+      [['命中 +{v}%、狙擊經驗 +{v}%', { acc: 1, 'xp:ranged': 1 }], ['彈藥加工經驗、精通經驗 +{v}%', { 'xp:fletching': 1, 'mxp:fletching': 1 }], ['彈藥加工雙倍機率 +{v}%', { 'dbl:fletching': 1 }]],
+      [['隱藏狙擊等級 +{v}、遠程力量加成 +{v}%', { 'hid:ranged': 1, eqRstr: 1 }], ['彈藥保留 +{v}%', { ammoPres: 1 }], ['彈藥加工時 {v}% 機率額外 +1', { 'plusP:fletching': 1 }]]],
+    ['tarot8', '戰車', 8, 0, 60, 53, ['arts', 'refining'],
+      [['命中 +{v}%、源石技藝經驗 +{v}%', { acc: 1, 'xp:arts': 1 }], ['源石精煉經驗、精通經驗 +{v}%', { 'xp:refining': 1, 'mxp:refining': 1 }], ['源石精煉雙倍機率 +{v}%', { 'dbl:refining': 1 }]],
+      [['隱藏源石技藝等級 +{v}、術式傷害加成 +{v}%', { 'hid:arts': 1, eqMdmg: 1 }], ['非戰鬥源石技藝結晶保留 +{v}%', { runePresAlt: 1 }], ['精煉結晶時 {v}% 機率額外得到隨機結晶', { elemP: 1 }]]],
+    ['tarot9', '隱者（逆位）', 3, 1, 70, 61, ['intel', 'training'],
+      [['情報蒐集、戰術演習經驗 +{v}%', sk2('intel', 'training', 'xp')], ['情報蒐集、戰術演習精通經驗 +{v}%', sk2('intel', 'training', 'mxp')], ['情報蒐集雙倍機率 +{v}%', { 'dbl:intel': 1 }]],
+      [['情報蒐集、戰術演習間隔 −{v}%', sk2('intel', 'training', 'int')], ['戰術演習龍門幣 +{v}%', { trainGold: 1 }], ['情報蒐集隱匿值 +{v}', { stealth: 10 }]]],
+    ['tarot10', '戰車（逆位）', 8, 1, 80, 69, ['defence', 'bounty'],
+      [['隱藏防禦等級 +{v}、防禦經驗 +{v}%', { 'hid:defence': 1, 'xp:defence': 1 }], ['懸賞經驗 +{v}%', { 'xp:bounty': 1 }], ['作戰龍門幣 +{v}%', { gold: 1 }]],
+      [['合約賞金 +{v}%', { slayCoin: 1 }], ['在懸賞區域作戰時傷害 +{v}%', { slayAreaDmg: 1 }], ['反彈傷害 +{v}%', { reflect: 1 }]]],
+    ['tarot11', '教宗（逆位）', 5, 1, 90, 77, ['command', 'crafting'],
+      [['指揮經驗 +{v}%', { 'xp:command': 1 }], ['模組工坊經驗、精通經驗 +{v}%', { 'xp:crafting': 1, 'mxp:crafting': 1 }], ['模組工坊雙倍機率 +{v}%', { 'dbl:crafting': 1 }]],
+      [['模組工坊間隔 −{v}%', { 'int:crafting': 1 }], ['模組工坊時 {v}% 機率額外 +1', { 'plusP:crafting': 1 }], ['指揮點數保留機率 +{v}%', { prayPres: 1 }]]],
+    ['tarot12', '魔術師（逆位）', 7, 1, 95, 85, ['pharmacy', 'summon'],
+      [['醫療部藥劑、召喚協議經驗 +{v}%', sk2('pharmacy', 'summon', 'xp')], ['醫療部藥劑、召喚協議精通經驗 +{v}%', sk2('pharmacy', 'summon', 'mxp')], ['醫療部藥劑、召喚協議雙倍機率 +{v}%', sk2('pharmacy', 'summon', 'dbl')]],
+      [['醫療部藥劑、召喚協議間隔 −{v}%', sk2('pharmacy', 'summon', 'int')], ['合劑次數保留機率 +{v}%', { potPres: 1 }], ['召喚協議次數保留機率 +{v}%', { famPres: 1 }]]],
+  ];
+  const TAROT_STD_ML = [1, 40, 80], TAROT_UQ_ML = [20, 60, 99], TAROT_UNIQUE = [];
+  TAROT.forEach(([id, name, card, rev, lv, xp, skills, std, uq]) => act('tarot', { id, name, icon: P('item/tarot_' + card), rev: !!rev, lv, time: 3, xp, out: ['stardust', 1], skills, std, uq }));
   // ═════ 戰術演習（敏捷）═════
   // 每格兩個選擇；mods 為永久被動
   const OBST = [
@@ -589,6 +680,8 @@
     { id: 'alt_bone2', name: '識別物鑄造 II', icon: P('skill/amgoat_2'), lv: 56, xp: 24, kind: 'bone', out: 'bone2', runes: [['rn3', 2], ['rn2', 1]], desc: '產生 3 個游擊隊員徽章（比照梅沃爾 Blessed Offering）' },
     { id: 'alt_r2r2', name: '廢品變現 II', icon: P('skill/weedy_2'), lv: 70, xp: 32, kind: 'r2r2', input: ['30011', 1], runes: [['rn2', 2], ['rn4', 2]], desc: '把 1 個源岩轉換為隨機一種源石結晶（比照梅沃爾 Rags to Riches II）' },
     { id: 'alt_alch3', name: '源石鍊金 III', icon: P('skill/absin_1'), lv: 76, xp: 39, kind: 'alch', pct: 160, runes: [['rn5', 2], ['rn3', 2]], desc: '把選擇的物品轉換為其售價 160% 的龍門幣' },
+    { id: 'alt_holy1', name: '聖化術式 I', icon: P('skill/cgbird_2'), lv: 40, xp: 25, kind: 'urn', input: ['urn1', 1], out: 'urn1e', runes: [['rn2', 5], ['rn3', 5]], desc: '加持 1 個巡展紀念章，收容後得到 300 指揮點數（比照梅沃爾 Holy Invocation I）' },
+    { id: 'alt_holy2', name: '聖化術式 II', icon: P('skill/cgbird_3'), lv: 80, xp: 55, kind: 'urn', input: ['urn2', 1], out: 'urn2e', runes: [['rn4', 8], ['rn5', 7]], desc: '加持 1 個數據黑盒，收容後得到 1,000 指揮點數（比照梅沃爾 Holy Invocation II）' },
     { id: 'alt_heat4', name: '速熔術式 IV', icon: P('skill/lava2_1'), lv: 75, xp: 30, kind: 'heat', n: 4, runes: [['rn3', 2], ['rn5', 3]], desc: '直接完成選擇的加工站「基礎」配方，產量 ×4' },
   ];
   ALT_MAGIC.sort((a, b) => a.lv - b.lv);
@@ -1008,6 +1101,6 @@
   ['farming', ...Object.keys(A)].forEach(k => { if (SK[k] && !I['mtok_' + k]) item('mtok_' + k, SK[k].name + '精通代幣', 'MTL_SKILL2', 3, 0, 'misc', { mtok: k, use: 'mtok', desc: '使用後「' + SK[k].name + '」精通池增加上限的 0.1%。' }); });
   BOUNTY_SHOP.push({ id: 'autoFight', name: '自動懸賞作戰', desc: '自動接取的新懸賞會直接切換為作戰目標（地城中不會切換；可在懸賞頁關閉）', icon: P('item/1stact'), price: 3000, once: true });
   window.RI = { I, SK, A, E, AREAS, CLS, CLASS_PASSIVE, ELITE_GOLD, SHOP, BUY, CATS, LINES, NONCOMBAT, GATHER, ARTISAN_PRES, GEMS, HUNT_AREAS, FISH_SPECIAL, FISH_JUNK,
-    FARM, PLOTS, INTEL_AREAS, CAPES, GLOVES, POT, POTIONS, GEAR_SLOTS, OBSTACLES, SPELLS, CURSES, AURAS, ALT_MAGIC, RAID, TACTICS, DUNGEONS, PETS, BOUNTY_SHOP, SLAYER_TIERS, TAROT_UNIQUE,
+    FARM, PLOTS, INTEL_AREAS, CAPES, GLOVES, POT, POTIONS, GEAR_SLOTS, OBSTACLES, SPELLS, CURSES, AURAS, ALT_MAGIC, RAID, TACTICS, DUNGEONS, PETS, BOUNTY_SHOP, SLAYER_TIERS, TAROT_UNIQUE, TAROT_STD_ML, TAROT_UQ_ML, POT_TIER_ML, ROMAN,
     FAM, SYNERGY, TOWN_RES, TOWN_B, TOWN_DONATE, TOWN_TRADE, TOWN_TASKS, CONSUMABLES, STRONGHOLDS, SH_TIER, ENH, SH_RUNS, PILLARS };
 })();

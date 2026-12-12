@@ -207,8 +207,9 @@
       }).join('') + `<div class="card small dim"><b>情報蒐集（比照梅沃爾盜竊）</b>：成功率 =（100＋隱匿）÷（100＋察覺）。隱匿 = 技能等級＋對象精通等級（精通 99 再 +75）＋加成。<br>精通每級龍門幣 +1%；精通 50 動作間隔 −0.2 秒。專屬掉落機率 =（100＋隱匿）÷（10000×察覺）；區域專屬掉落每件 1/500，精通池 95% 時 ×3。</div>`;
     } else if (k === 'workshop' || k === 'crafting' || k === 'pharmacy' || k === 'fletching' || k === 'refining') {
       const cats = [...new Set(acts.map(a => a.cat))];
+      if (k === 'pharmacy') acts.forEach(a => G.potOut(a));
       body = tabsHtml(k, cats) + (k === 'crafting' ? '<div class="dim small" style="margin-bottom:8px">模組即裝備：在倉庫點選後可裝備，提供作戰數值。主武器（近衛／狙擊／術師模組）決定攻擊類型。</div>' : '') +
-        `<div class="acts">${acts.filter(a => a.cat === tab[k]).map(a => actCard(a, { extra: k === 'crafting' || ((k === 'fletching' || k === 'refining') && I[a.out[0]].gear) ? `<div class="meta">${gearLine(a.out[0])}</div>` : k === 'pharmacy' ? `<div class="meta">${I[a.out[0]].txt}・${I[a.out[0]].charges} 次</div>` : '' })).join('')}</div>`;
+        `<div class="acts">${acts.filter(a => a.cat === tab[k]).map(a => actCard(a, { extra: k === 'crafting' || ((k === 'fletching' || k === 'refining') && I[a.out[0]].gear) ? `<div class="meta">${gearLine(a.out[0])}</div>` : k === 'pharmacy' ? `<div class="meta">${I[a.out[0]].txt}・${I[a.out[0]].charges} 次${I[a.out[0]].tier < 3 ? '・<span class="dim">精通 ' + R.POT_TIER_ML[I[a.out[0]].tier + 1] + ' 起改做 ' + R.ROMAN[I[a.out[0]].tier + 1] + ' 階</span>' : ''}</div>` : '' })).join('')}</div>`;
     } else {
       body = `<div class="acts">${acts.map(a => actCard(a)).join('')}</div>`;
       if (k === 'mining') body = '<div class="dim small" style="margin-bottom:8px">每次採掘有 1% 機率額外挖到源石結晶（含至純源石）。</div>' + body;
@@ -221,7 +222,7 @@
     const g = I[id].gear;
     const p = [];
     if (g.acc) p.push('命中 +' + g.acc); if (g.str) p.push('近戰強度 +' + g.str); if (g.rstr) p.push('遠程強度 +' + g.rstr); if (g.mdmg) p.push('技藝傷害 +' + g.mdmg + '%');
-    if (g.special) p.push('特殊攻擊「' + g.special.name + '」' + g.special.desc); if (g.def) p.push('防禦 +' + g.def); if (g.dr) p.push('減傷 +' + g.dr); if (g.hp) p.push('生命 +' + g.hp); if (g.regen) p.push('回復 +' + g.regen + '%'); if (g.spd) p.push('攻速 +' + g.spd + '%'); if (g.noAmmo) p.push('不使用彈藥'); if (g.freeRunes) p.push('不消耗' + g.freeRunes.map(r => I[r].name).join('、'));
+    if (g.special) p.push('特殊攻擊「' + g.special.name + '」' + g.special.desc); if (g.def) p.push('防禦 +' + g.def); if (g.dr) p.push('減傷 +' + g.dr); if (g.hp) p.push('生命 +' + g.hp); if (g.regen) p.push('回復 +' + g.regen + '%'); if (g.spd) p.push(g.spd > 0 ? '攻速 +' + g.spd + '%' : '攻擊間隔 +' + (-g.spd) + '%'); if (g.noAmmo) p.push('不使用彈藥'); else if (g.style === 'ranged') p.push(g.ammo === 'bolt' ? '使用弩矢' : '使用彈藥'); if (I[id].ammo) p.push(I[id].ammo === 'bolt' ? '搭配弩' : '搭配狙擊模組'); if (g.freeRunes) p.push('不消耗' + g.freeRunes.map(r => I[r].name).join('、'));
     const it = I[id], req = g.skill === 'all' ? (g.req ? '需所有技能 99' : '需完成度 100%') : '需' + SK[g.skill].name + ' ' + g.req;
     if (it.capeOf || it.capeMax || it.glove || (g.mods && it.desc)) p.push(it.desc.replace(/（需有剩餘次數.*$/, ''));
     if (it.glove) p.push('剩餘 ' + fmt(G.S.gloves[id] || 0) + ' 次');
@@ -349,12 +350,16 @@
   // 塔羅
   function renderTarot() {
     const S = G.S;
-    let html = `<div class="card small">持有 ${ic('stardust', G.have('stardust'), 's')} 流光之沙　${ic('golddust', G.have('golddust'), 's')} 事相結晶。<span class="dim">解讀牌陣可獲得流光之沙（2% 機率事相結晶）。強化需要該牌的精通等級（第 n 級需精通 n×10）。</span></div><div class="tarots">`;
+    let html = `<div class="card small">持有 ${ic('stardust', G.have('stardust'), 's')} 流光之沙　${ic('golddust', G.have('golddust'), 's')} 事相結晶。<span class="dim">比照梅沃爾占星：每次解讀 5% 機率得到流光之沙、2% 機率得到事相結晶。每個牌陣 6 顆星：一般星在精通 1／40／80 解鎖，最多 8 級（流光之沙 10、20、40…）；特殊星在精通 20／60／99 解鎖，最多 5 級（事相結晶 50、100、200…）。逆位牌以倒置的牌面呈現。</span></div><div class="tarots">`;
+    const star = (a, t, kd, j, txt, mm) => {
+      const lv = t[kd][j] || 0, mx = G.tarotMax(kd), need = G.tarotNeed(kd, j), open = G.masteryLv('tarot', a.id) >= need, v0 = mm[Object.keys(mm)[0]];
+      const shown = txt.replace(/\{v\}/g, lv * v0);
+      return `<div class="tm ${kd === 'u' ? 'uq' : ''} ${open ? '' : 'mute'}"><span>${open ? shown : '精通 ' + need + ' 解鎖：' + txt.replace(/\{v\}/g, mx * v0) + '（滿級）'}</span><span class="lvdots">${'◆'.repeat(lv)}${'◇'.repeat(mx - lv)}</span>${open && lv < mx ? `<button class="btn sm" data-act="tarotUp" data-id="${a.id}" data-k="${kd}" data-j="${j}">${G.tarotCost(kd, lv)} ${kd === 's' ? '沙' : '結晶'}</button>` : ''}</div>`;
+    };
     A.tarot.forEach(a => {
       const t = G.tarotState(a.id), on = S.action && S.action.skill === 'tarot' && S.action.id === a.id, lock = G.skillLv('tarot') < a.lv;
-      html += `<div class="tarot ${on ? 'on' : ''} ${lock ? 'lock' : ''}"><button class="tcard" data-act="start" data-skill="tarot" data-id="${a.id}"><img src="${a.icon}" alt=""><b>${a.name}</b><span class="small dim">${lock ? '需要 Lv ' + a.lv : 'Lv ' + a.lv + '・精通 ' + G.masteryLv('tarot', a.id)}</span>${on ? `<div class="bar pbar"><i data-prog="tarot:${a.id}"></i></div>` : ''}</button>
-        <div class="tmods">${a.skills.map((sk, j) => `<div class="tm"><span>${SK[sk].name}經驗 +${t.s[j] * 2}%</span><span class="lvdots">${'◆'.repeat(t.s[j])}${'◇'.repeat(5 - t.s[j])}</span>${t.s[j] < 5 ? `<button class="btn sm" data-act="tarotUp" data-id="${a.id}" data-k="s" data-j="${j}">${G.tarotCost('s', t.s[j])} 沙</button>` : ''}</div>`).join('')}
-        ${TAROT_UNIQUE.map(([key, txt], j) => `<div class="tm uq"><span>${txt.replace('{v}', t.u[j])}（三項技能）</span><span class="lvdots">${'◆'.repeat(t.u[j])}${'◇'.repeat(5 - t.u[j])}</span>${t.u[j] < 5 ? `<button class="btn sm" data-act="tarotUp" data-id="${a.id}" data-k="u" data-j="${j}">${G.tarotCost('u', t.u[j])} 結晶</button>` : ''}</div>`).join('')}</div></div>`;
+      html += `<div class="tarot ${on ? 'on' : ''} ${lock ? 'lock' : ''}"><button class="tcard" data-act="start" data-skill="tarot" data-id="${a.id}"><img src="${a.icon}" alt="" class="${a.rev ? 'rev' : ''}"><b>${a.name}</b><span class="small dim">${lock ? '需要 Lv ' + a.lv : 'Lv ' + a.lv + '・精通 ' + G.masteryLv('tarot', a.id)}</span><span class="small dim">${a.skills.map(k => SK[k].name).join('・')}</span>${on ? `<div class="bar pbar"><i data-prog="tarot:${a.id}"></i></div>` : ''}</button>
+        <div class="tmods">${a.std.map(([txt, mm], j) => star(a, t, 's', j, txt, mm)).join('')}${a.uq.map(([txt, mm], j) => star(a, t, 'u', j, txt, mm)).join('')}</div></div>`;
     });
     return html + '</div>';
   }
@@ -490,7 +495,7 @@
   function renderCommand() {
     const S = G.S;
     const bones = ['bone1', 'bone2', 'bone3'];
-    return skillHead('command') + `<div class="card"><b>指揮點數：<span data-prayer>${fmt(S.prayer)}</span></b><div class="dim small">擊破敵人會掉落識別物。收容識別物可獲得指揮點數與經驗；作戰中每次攻擊依啟用的戰術消耗點數。</div>
+    return skillHead('command') + `<div class="card"><b>指揮點數：<span data-prayer>${fmt(S.prayer)}</span></b><div class="dim small">擊破敵人會掉落識別物。收容識別物可獲得指揮點數與經驗；作戰中每次攻擊依啟用的戰術消耗點數。比照梅沃爾：最多同時啟用 2 個戰術；指揮經驗 = 每點傷害 1/30 × 啟用中戰術的點數合計。紀念章（模組工坊製作，以聖化術式加持）可換取大量指揮點數。</div>
       <div class="acts" style="margin-top:10px">${bones.map(id => `<div class="act">${ic(id, G.have(id))}<b>${I[id].name}</b><div class="meta">每個：點數 +${I[id].prayer}・經驗 +${I[id].cmdXp}</div>
       <div class="row"><button class="btn sm" data-act="bury" data-id="${id}" data-n="1">收容 1</button><button class="btn sm" data-act="bury" data-id="${id}" data-n="10">收容 10</button><button class="btn sm" data-act="bury" data-id="${id}" data-n="999999">全部</button></div></div>`).join('')}</div></div>
       <div class="sec-h">戰術 <small>每次攻擊消耗 ${G.tacticCost()} 點</small></div>
@@ -552,6 +557,7 @@
     if (it.gear) btns.push(`<button class="btn pri sm" data-act="equip" data-id="${id}">裝備</button>`);
     if (it.heal) btns.push(`<button class="btn sm" data-act="setFood" data-id="${id}">設為作戰料理</button>`);
     if (it.potion) btns.push(`<button class="btn pri sm" data-act="use" data-id="${id}">使用（${it.charges} 次）</button>`);
+    if (it.potion && it.tier < 3) btns.push(`<button class="btn sm" data-act="potUp" data-id="${id}" ${G.have(id) < 3 || G.masteryLv('pharmacy', 'pot_' + it.potion) < R.POT_TIER_ML[it.tier + 1] ? 'disabled' : ''}>升階：3 瓶換 1 瓶 ${R.ROMAN[it.tier + 1]}（需精通 ${R.POT_TIER_ML[it.tier + 1]}）</button>`);
     if (it.prayer) btns.push(`<button class="btn sm" data-act="bury" data-id="${id}" data-n="999999">全部收容</button>`);
     if (it.use) btns.push(`<button class="btn pri sm" data-act="use" data-id="${id}">使用／打開</button>`);
     if (it.mtok) btns.push(`<button class="btn sm" data-act="tokAll" data-id="${id}">全部使用</button>`);
@@ -819,7 +825,8 @@
     SRC = {};
     const put = (id, t) => { if (!I[id]) return; (SRC[id] || (SRC[id] = [])).includes(t) || SRC[id].push(t); };
     for (const s in A) for (const a of A[s]) {
-      if (a.out && a.out[0] !== 'GOLD' && a.out[0] !== 'OP' && a.out[0] !== 'NPC') put(a.out[0], SK[s].name + (a.name ? '：' + a.name : ''));
+      if (a.pot) [1, 2, 3, 4].forEach(k => put('pot_' + a.pot + k, SK[s].name + (k > 1 ? '（精通 ' + R.POT_TIER_ML[k - 1] + ' 起，或 3 瓶低階升階）' : '')));
+      else if (a.out && a.out[0] !== 'GOLD' && a.out[0] !== 'OP' && a.out[0] !== 'NPC') put(a.out[0], SK[s].name + (a.name ? '：' + a.name : ''));
       if (s === 'intel') { (a.loot || []).forEach(x => put(Array.isArray(x) ? x[0] : x, '情報蒐集：' + a.name)); [].concat(a.unique || []).forEach(x => put(x, '情報蒐集：' + a.name + '（稀有）')); }
     }
     (R.INTEL_AREAS || []).forEach(a => (a.uniques || []).forEach(x => put(x, '情報區域：' + a.name)));
@@ -839,10 +846,10 @@
     (R.CAPES || []).forEach(c => put(c.id, c.skill === 'all' ? '商店購買（全技能 99 級）' : c.skill === 'comp' ? '商店購買（完成度 100%）' : '商店購買（' + SK[c.skill].name + ' 99 級）'));
     (R.GLOVES || []).forEach(g => put(g[0], '商店購買'));
     for (const k in SK) put('mtok_' + k, SK[k].name + '（依精通進度隨機獲得）');
-    (R.ALT_MAGIC || []).forEach(sp => { if (sp.kind === 'learn') put('3141', '轉化術式：' + sp.name); if (sp.kind === 'bone') put(sp.out || 'bone1', '轉化術式：' + sp.name); if (/^r2r/.test(sp.kind)) (R.GEMS || []).forEach(g => put(g[0], '轉化術式：' + sp.name)); });
+    (R.ALT_MAGIC || []).forEach(sp => { if (sp.kind === 'learn') put('3141', '轉化術式：' + sp.name); if (sp.kind === 'bone') put(sp.out || 'bone1', '轉化術式：' + sp.name); if (/^r2r/.test(sp.kind)) (R.GEMS || []).forEach(g => put(g[0], '轉化術式：' + sp.name)); if (sp.kind === 'urn') put(sp.out, '非戰鬥源石技藝：' + sp.name); });
     AREAS.forEach(a => a.rec && put(a.rec[0], '作戰區域：' + a.name + '（稀有）'));
     put('7003', '地城首次通關');
-    (BOUNTY_SHOP || []).forEach(b => b.item && put(b.id, '懸賞商店'));    put('bounty', '完成懸賞任務'); put('golddust', SK.tarot.name + '（2% 機率）'); put('burnt', SK.cooking.name + '（失敗）'); put('compost', '苗圃：以 10 爐渣製作');
+    (BOUNTY_SHOP || []).forEach(b => b.item && put(b.id, '懸賞商店'));    put('bounty', '完成懸賞任務'); put('golddust', SK.tarot.name + '（2% 機率）'); put('stardust', SK.tarot.name + '（5% 機率）'); ['rn1', 'rn2', 'rn3', 'rn4'].forEach(r => put(r, '元素合劑（精煉時）')); put('burnt', SK.cooking.name + '（失敗）'); put('compost', '苗圃：以 10 爐渣製作');
   }
   function GATHER_EXTRA() {
     const r = [];
@@ -898,6 +905,7 @@
       case 'build': G.buildObstacle(d.id); break;
       case 'destroy': if (confirm('拆除後被動效果會消失，重建需要再次支付費用。確定拆除？')) G.destroyObstacle(+d.slot); break;
       case 'tarotUp': G.tarotUpgrade(d.id, d.k, +d.j); break;
+      case 'potUp': G.upgradePot(d.id); if (G.have(d.id) > 0) itemModal(d.id); else closeModal(); break;
       case 'plant': G.plant(d.t, +d.i, d.c, tab.compost !== false); break;
       case 'harvest': G.harvest(d.t, +d.i); break;
       case 'harvestAll': G.harvestAll(); break;

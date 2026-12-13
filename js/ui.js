@@ -38,7 +38,7 @@
       ${nav('base', 'assets/item/AP_BASE.png', '基建派駐')}
       ${nav('gacha', 'assets/item/TKT_GACHA.png', '尋訪')}
       ${nav('completion', 'assets/item/act1lock_point_reward.png', '完成度')}
-      ${nav('stats', 'assets/item/act26side_token_fragmenta.png', '統計')}
+      ${nav('stats', 'assets/item/STORY_REVIEW_COIN.png', '統計')}
       ${nav('settings', 'assets/item/mod_unlock_token.png', '設定與存檔')}
       <div class="nav-h">作戰</div>
       ${nav('combat', 'assets/skill/skcom_born_up.png', '作戰', S.action && S.action.combat ? '<i class="run"></i>' : '')}
@@ -220,7 +220,7 @@
       const cats = [...new Set(acts.map(a => a.cat))];
       if (k === 'pharmacy') acts.forEach(a => G.potOut(a));
       body = tabsHtml(k, cats) + (k === 'crafting' ? '<div class="dim small" style="margin-bottom:8px">模組即裝備：在倉庫點選後可裝備，提供作戰數值。主武器（近衛／狙擊／術師模組）決定攻擊類型。</div>' : '') +
-        `<div class="acts">${acts.filter(a => a.cat === tab[k]).map(a => actCard(a, { extra: k === 'crafting' || ((k === 'fletching' || k === 'refining') && I[a.out[0]].gear) ? `<div class="meta">${gearLine(a.out[0])}</div>` : k === 'pharmacy' ? `<div class="meta">${I[a.out[0]].txt}・${I[a.out[0]].charges} 次${I[a.out[0]].tier < 3 ? '・<span class="dim">精通 ' + R.POT_TIER_ML[I[a.out[0]].tier + 1] + ' 起改做 ' + R.ROMAN[I[a.out[0]].tier + 1] + ' 階</span>' : ''}</div>` : '' })).join('')}</div>`;
+        `<div class="acts">${acts.filter(a => a.cat === tab[k]).map(a => actCard(a, { extra: (k === 'crafting' || k === 'fletching' || k === 'refining') && I[a.out[0]].gear ? `<div class="meta">${gearLine(a.out[0])}</div>` : k === 'pharmacy' ? `<div class="meta">${I[a.out[0]].txt}・${I[a.out[0]].charges} 次${I[a.out[0]].tier < 3 ? '・<span class="dim">精通 ' + R.POT_TIER_ML[I[a.out[0]].tier + 1] + ' 起改做 ' + R.ROMAN[I[a.out[0]].tier + 1] + ' 階</span>' : ''}</div>` : '' })).join('')}</div>`;
     } else {
       body = `<div class="acts">${acts.map(a => actCard(a)).join('')}</div>`;
       if (k === 'mining') body = '<div class="dim small" style="margin-bottom:8px">每次採掘有 1% 機率額外挖到源石結晶（含至純源石）。</div>' + body;
@@ -806,7 +806,7 @@
       html += `<div class="small dim">點敵人可查看掉落。王庭之霧的受侵蝕敵人與黑暗降臨的霧中首領屬於變體，不另計入。</div>`;
       html += AREAS.map(a => sect(a.name, a.enemies)).join('') + DUNGEONS.map(d => sect('地城：' + d.name, d.enemies)).join('') + R.SH_RUNS.map(d => sect('據點：' + d.name, d.enemies)).join('');
       html += sect('其他', [...log]);
-    } else if (k === '夥伴') html += `<div class="sec-h">夥伴 <small>${PETS.filter(p => S.pets[p.id]).length}/${PETS.length}</small></div><div class="squad">${PETS.map(p => `<div class="opc ${S.pets[p.id] ? '' : 'lockpet'}"><img src="${p.icon}" alt=""><span class="nm">${S.pets[p.id] ? p.name : '？？？'}</span><span class="sub">${({ dungeon: '地城', raid: '突襲演習', stronghold: '據點' })[p.src] || (SK[p.src] ? SK[p.src].name : p.src)}</span>${S.pets[p.id] ? `<span class="sub acc">${modText(p.mods)}</span>` : ''}</div>`).join('')}</div>`;
+    } else if (k === '夥伴') html += `<div class="sec-h">夥伴 <small>${PETS.filter(p => S.pets[p.id]).length}/${PETS.length}</small></div><div class="squad">${PETS.map(p => `<div class="opc ${S.pets[p.id] ? '' : 'lockpet'}"><img src="${p.icon}" alt=""><span class="nm">${S.pets[p.id] ? p.name : '？？？'}</span><span class="sub">${({ dungeon: '地城', raid: '突襲演習', stronghold: '據點', area: '懸賞區域' })[p.src] || (SK[p.src] ? SK[p.src].name : p.src)}</span>${S.pets[p.id] ? `<span class="sub acc">${modText(p.mods)}</span>` : ''}</div>`).join('')}</div>`;
     else html += `<div class="small dim">比照梅沃爾 Lore：首次通關指定地城時取得傳說書。已解鎖的書隨時可在這裡閱讀；賣掉後也能在這裡重新領取。</div><div class="shop">${R.LORE.map(([id, nm, dg]) => { const open = G.loreOpen(id), d = G.dgById(dg); return `<div class="it">${ic(id)}<div class="info"><b>${open ? nm : '？？？'}</b><div class="d">${open ? '已解鎖' : '首次通關「' + d.name + '」後解鎖'}</div></div>${open ? `<button class="btn sm pri" data-act="readLore" data-id="${id}">閱讀</button>${G.have(id) ? '' : `<button class="btn sm" data-act="claimLore" data-id="${id}">領取</button>`}` : ''}</div>`; }).join('')}</div>`;
     return html;
   }

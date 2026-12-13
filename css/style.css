@@ -301,6 +301,7 @@ details summary { cursor: pointer; min-height: 32px; display: flex; align-items:
 
 /* ═════ v3：召喚協議與城鎮建設 ═════ */
 .req img { width: 22px; height: 22px; object-fit: contain; }
+.req .ic > img:not(.ovl) { width: 100%; height: 100%; } /* v41：需求列的稀有度底框內圖標置中填滿 */
 .shop .it.lock { opacity: .5; }
 .shop .it.done { opacity: .6; }
 .shop .it .ins { margin-top: 4px; display: flex; flex-wrap: wrap; gap: 2px; }

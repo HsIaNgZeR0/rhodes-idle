@@ -959,20 +959,21 @@
       enh: [[{ eva: 3 }, '閃避 +3%'], [{ dr: 1 }, '傷害減免 +1%'], [{ hp: 2 }, '最大生命 +2%']], sup: [{ eva: 6, dr: 2, hp: 4, regen: 20 }, '閃避 +6%、傷害減免 +2%、最大生命 +4%、生命回復 +20%'] },
   ];
   const ENH = [], SH_RUNS = [];
-  STRONGHOLDS.forEach(s => {
-    s.icon = P('enemy/' + s.enemies[s.enemies.length - 1]);
+  function addSH(s) {
+    s.icon = s.icon || P('enemy/' + s.enemies[s.enemies.length - 1]);
     [0, 1].forEach(t => s.enh.forEach(([m, txt], k) => ENH.push({ id: s.id + '_' + t + '_' + k, sh: s.id, tier: t, slot: k, name: s.name + '・' + SH_TIER[t].name + SHAPES[k], mods: Object.fromEntries(Object.entries(m).map(([a, v]) => [a, v * (t + 1)])), desc: txt.replace(/\d+/, d => d * (t + 1)) })));
     ENH.push({ id: s.id + '_sup', sh: s.id, tier: 2, slot: -1, name: s.name + '・卓越◆', mods: s.sup[0], desc: s.sup[1] });
     SH_TIER.forEach((tt, t) => {
       const ids = s.enemies.map((bid, i) => {
-        const b = E[bid], boss = i === s.enemies.length - 1, id = bid + '@' + s.id + t;
-        enemy(id, b.name, s.lv[t] + (boss ? 5 : i * 2), { boss, type: b.type, icon: b.icon, sh: s.id, pure: true, base: bid });
-        const e = E[id]; e.hp = Math.round(e.hp * tt.hp); e.maxHit = Math.round(e.maxHit * tt.mh); e.acc = Math.round(e.acc * tt.acc); e.eva = Math.round(e.eva * tt.acc);
+        const b = E[bid], boss = s.flat ? !!b.boss : i === s.enemies.length - 1, id = bid + '@' + s.id + t;
+        enemy(id, b.name, s.lv[t] + (boss ? 5 : s.flat ? 0 : i * 2), { boss, type: b.type, icon: b.icon, sh: s.id, pure: true, base: bid, sp: b.sp, pas: b.pas });
+        const e = E[id]; e.hp = Math.round(e.hp * tt.hp * (boss && s.bossHp ? s.bossHp : 1)); e.maxHit = Math.round(e.maxHit * tt.mh); e.acc = Math.round(e.acc * tt.acc); e.eva = Math.round(e.eva * tt.acc);
         return id;
       });
-      SH_RUNS.push({ id: s.id + ':' + t, sh: s.id, tier: t, name: s.name + '（' + tt.name + '）', icon: s.icon, enemies: ids, reward: t < 2 ? L(T(tt.lt), 10, 1 + t, 3 + t * 2) : [...L(T(4), 10, 3, 6), ['30115', 3, 1, 2], ['30125', 3, 1, 2], ['30135', 3, 1, 2], ['4002', 1, 1, 1]], firstClear: [400, 800, 1500][t] });
+      SH_RUNS.push({ id: s.id + ':' + t, sh: s.id, tier: t, name: s.name + '（' + tt.name + '）', icon: s.icon, enemies: ids, gold: s.gold, reward: t < 2 ? L(T(tt.lt), 10, 1 + t, 3 + t * 2) : [...L(T(4), 10, 3, 6), ['30115', 3, 1, 2], ['30125', 3, 1, 2], ['30135', 3, 1, 2], ['4002', 1, 1, 1]], firstClear: [400, 800, 1500][t] * (s.fcMul || 1) });
     });
-  });
+  }
+  STRONGHOLDS.forEach(addSH);
   STRONGHOLDS.forEach(s => PETS.push({ id: s.pet, name: s.petName, src: 'stronghold', mods: { maxhit: 2, dr: 1 }, icon: P('avatar/' + s.pet) }));
 
   // ═════ 突襲演習（梅沃爾 Golbin Raid）═════
@@ -1317,6 +1318,40 @@
   item('ring_power', '力量之戒', 'equip/uniequip_002_silent', 6, 1000000, 'gear', { gear: { slot: 'ring', tier: 8, req: 99, skill: 'attack', mods: { minHitPct: 5, eDrNeg: 5 } }, desc: '最大傷害的 5% 加到最小傷害、敵人受到的傷害減免 −5%。' });
   const EVENT = { id: 'dgF', name: '黑暗降臨', icon: P('enemy/enemy_1536_ncrmcr'), prev: 'dgE', slayerLv: 85, areas: EV_AREAS, rounds: 5, rewards: ['sh_melee', 'sh_ranged', 'sh_magic', 'ring_power'], pet: 'char_4133_logos', book: 'lore_dark', firstClear: 5000 };
   PETS.push({ id: 'char_4134_cetsyr', name: '「文明的存續」', src: 'dungeon', mods: { maxhit: 2 }, icon: P('avatar/char_4134_cetsyr') }, { id: 'char_4133_logos', name: '邏各斯', src: 'dungeon', mods: { eDrNeg: 1 }, icon: P('avatar/char_4133_logos') });
+  // ═════ v41：暗水（梅沃爾 Dark Waters，通關王庭之霧後的懸賞 90 區域）═════
+  // 區域效果：你的攻擊間隔 +40%。三種敵人各有「迷霧閃避」（2 回合內閃避、受到的傷害減免 +30%，攻擊間隔 −30%）
+  const ELUDE = { name: '迷霧閃避', chance: 50, buff: [30, 2], desc: '50% 機率：2 回合內閃避 +30%、傷害減免 +30%、攻擊間隔 −30%（已生效時改為一般攻擊）' };
+  const DW = [
+    ['enemy_1438_dspred_2', '深海掠食者', 128, 'melee', { name: '連續撲殺', chance: 50, hits: 2, mult: 1, desc: '50% 機率：連續攻擊 2 次' }, 'tidal'],
+    ['enemy_1440_dselec_2', '深海放電者', 131, 'ranged', { name: '衝擊波', chance: 50, mult: 1.25, stun: 1, desc: '50% 機率：造成 125% 傷害，命中時使你暈眩 1 回合' }, 'shock'],
+    ['enemy_1437_dsfull_2', '深海溢流者', 134, 'magic', { name: '深淵詛咒', chance: 50, mult: 1, weak: [30, 3], desc: '50% 機率：命中時你的傷害 −30%，持續 3 回合' }, 'ocean'],
+  ];
+  const DW_W = {
+    tidal: ['潮汐之刃', 'WARRIOR', 'equip/uniequip_002_deepcl', { name: '潮汐', chance: 25, hits: 2, mult: 0.9, sure: true, desc: '25% 機率發動 2 次必中攻擊，每次 90% 傷害' }],
+    shock: ['衝擊波', 'SNIPER', 'equip/uniequip_002_breeze', { name: '震盪射擊', chance: 25, hits: 1, mult: 1.6, stun: 1, desc: '25% 機率造成 160% 傷害並使敵人暈眩 1 回合' }],
+    ocean: ['海之歌', 'CASTER', 'equip/uniequip_002_bubble', { name: '海潮詠唱', chance: 25, hits: 3, mult: 0.55, sure: true, desc: '25% 機率發動 3 次必中術式，每次 55% 傷害' }],
+  };
+  DW.forEach(([id, nm, lv, ty, sp, wk]) => {
+    enemy(id, nm, lv, { elite: true, type: ty, sp: [ELUDE, sp], pas: [{ k: 'dr', v: 25, name: '深海甲殼', desc: '受到的傷害 −25%' }] });
+    item('dws_' + wk, DW_W[wk][0] + '碎片', 'act26side_token_fragmenta', 5, 2000, 'misc', { ovl: P('enemy/' + id), desc: '暗水的「' + nm + '」掉落。50 個＋龍門幣 300 萬可在物品視窗升級為「' + DW_W[wk][0] + '」（比照梅沃爾暗水碎片）。' });
+    const [wn, cls, ic, spc] = DW_W[wk], g = Object.assign(gearStats(cls, 8.2), { tier: 8, req: 90 }); for (const k in g) if (typeof g[k] === 'number') g[k] = Math.round(g[k]);
+    item('dw_' + wk, wn, ic, 6, 3200000, 'gear', { gear: g, desc: '暗水碎片打造的武器（比照梅沃爾 Tidal Edge／Shockwave／Ocean Song）。特殊攻擊「' + spc.name + '」：' + spc.desc });
+    I['dw_' + wk].gear.special = spc;
+    UPGRADES.push({ id: 'dw_' + wk, from: [['dws_' + wk, 50]], gold: 3000000 });
+  });
+  area('s13', '暗水', '懸賞 Lv90・需通關「王庭之霧」・區域效果：攻擊間隔 +40%', DW.map(([id, nm, lv, ty]) => [id, nm, lv, { elite: true, type: ty }]),
+    [...SL(130, 4), ...DW.map(x => ['dws_' + x[5], 20, 1, 1])], ['2004', 0.4], { kind: 'slayer', slayerLv: 90, needDg: 'dgE', fx: { int: 40 }, pet: 'char_1012_skadi2', petP: 1 / 7500 });
+  DW.forEach(([id, , , , sp, wk]) => { E[id].loot = [...SL(130, 4), ['dws_' + wk, 20, 1, 1]]; E[id].sp = [ELUDE, sp]; E[id].pas = [{ k: 'dr', v: 25, name: '深海甲殼', desc: '受到的傷害 −25%' }]; });
+  PETS.push({ id: 'char_1012_skadi2', name: '濁心斯卡蒂', src: 'area', mods: { int: 2 }, icon: P('avatar/char_1012_skadi2') });
+  // ═════ v41：眾神據點（梅沃爾 Stronghold of the Gods：通關王庭之霧 5 次、懸賞 95）═════
+  {
+    const mobs = GODS.map(g => g.en[7][0]), gods = GODS.map(g => g.boss), mist = DUNGEONS.find(x => x.id === 'dgE').enemies;
+    const s5 = { id: 's5', name: '眾神據點', lv: [140, 160, 180], flat: true, bossHp: 1.5, gold: [1000000, 1000000], fcMul: 2, reqDg: 'dgE', reqDgN: 5, slayerLv: 95,
+      enemies: [...mobs.flatMap(m => Array(10).fill(m)), ...gods, ...mist], icon: P('enemy/enemy_2081_skztxs'), pet: 'char_1035_wisdel', petName: '維什戴爾',
+      enh: [[{ maxhit: 3 }, '最大傷害 +3%'], [{ dr: 1 }, '傷害減免 +1%'], [{ masteryXP: 2 }, '精通經驗 +2%']], sup: [{ maxhit: 6, dr: 2, masteryXP: 4, hp: 4 }, '最大傷害 +6%、傷害減免 +2%、精通經驗 +4%、最大生命 +4%'] };
+    STRONGHOLDS.push(s5); addSH(s5);
+    PETS.push({ id: s5.pet, name: s5.petName, src: 'stronghold', mods: { maxhit: 2, dr: 1 }, icon: P('avatar/' + s5.pet) });
+  }
   SHOP.push({ id: 'trainEnh', group: '一般', name: '演習費用減免強化', desc: '演習關卡的材料費用減免上限由 95% 提高到 100%（比照梅沃爾 Agility Item Cost Reduction Enhancement）', icon: P('bskill/bskill_train_all'), costs: [250000000], req: ['training', [99]], reqDg: 'dgE', reqDgN: 5 });
   // 傳說書（梅沃爾 Lore）：首次通關指定地城時取得，可在倉庫閱讀；內容為本作原創
   const LORE = [
@@ -1330,7 +1365,7 @@
     ['lore_end', '終結的開始', 'dgE', '在霧的最深處，有人留下一行字：「當你讀到這裡，就代表霧不再保護你了。」字跡很新，像是剛寫下不久。'],
     ['lore_dark', '黑暗降臨', 'dgF', '恐懼並不需要形體。它借用了一副軀殼，學會了我們的語言，只為了問一個問題：「你們為什麼還不放棄？」\n\n羅德島的回答，寫在每一張還亮著燈的作戰記錄上。'],
   ];
-  LORE.forEach(([id, n, dg, txt]) => item(id, n, 'item/act26side_token_fragmenta', 4, 0, 'misc', { lore: txt, loreDg: dg, use: 'read', desc: '傳說書：首次通關「' + (DUNGEONS.find(x => x.id === dg) || { name: '黑暗降臨' }).name + '」時取得。可在倉庫閱讀，也可在完成度頁隨時重讀。' }));
+  LORE.forEach(([id, n, dg, txt]) => item(id, n, 'item/act20side_token_book', 4, 0, 'misc', { lore: txt, loreDg: dg, use: 'read', desc: '傳說書：首次通關「' + (DUNGEONS.find(x => x.id === dg) || { name: '黑暗降臨' }).name + '」時取得。可在倉庫閱讀，也可在完成度頁隨時重讀。' }));
 
   // ═════ v39：城鎮信仰、季節、地形（梅沃爾 Township Worship／Seasons／Biomes）═════
   TOWN_B.push({ id: 'shrine', name: '祈禱所', ic: 'trap_617_xb2otml', lv: 10, max: 20, w: 1, fx: { worship: 20 }, cost: { stone: 40, build: 40, gold: 3000 }, icon: P('avatar/trap_617_xb2otml') },

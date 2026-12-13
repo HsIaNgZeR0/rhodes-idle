@@ -1017,7 +1017,8 @@
   function getP() { return P || recalc(); }
   // 「黑暗降臨」每輪選擇的敵人修正（整個事件累加）
   function em(k) { if (!S.combat || !S.combat.event || !S.event) return 0; let v = 0; (S.event.mods || []).forEach(id => { const m = R.EV_MODS.find(x => x.id === id); if (m && m.k === k) v += m.v; }); return v; }
-  function eDr(e) { return Math.max(0, epas(e, 'dr') + em('dr') - mod('eDrNeg')); }
+  function ebuf(e) { const c = S.combat; return c && c.ebuff > 0 && E[c.enemy] === e ? c.ebuffV || 0 : 0; }
+  function eDr(e) { return Math.max(0, epas(e, 'dr') + em('dr') + ebuf(e) - mod('eDrNeg')); }
   function auraOn(type) { if (type !== 'magic' || !S.aura) return null; const a = AURAS.find(x => x.id === S.aura); return a && skillLv('arts') >= a.lv ? a : null; }
   function curseFx(e) { const c = S.combat; if (!c || !c.cursed || E[c.enemy] !== e || e.ccImmune) return {}; const cu = CURSES.find(x => x.id === c.cursed); return cu ? cu.fx : {}; }
   // 法杖提供的結晶不消耗（梅沃爾元素法杖）
@@ -1041,7 +1042,7 @@
   function playerHitChance(e) {
     const p = getP();
     const cf = curseFx(e);
-    const eva = e.eva * (1 + em('eva') / 100) * (p.type === 'magic' ? (e.type === 'magic' ? 1.15 : 0.9) : 1) * (1 - ((p.type === 'magic' ? cf.eMEva || 0 : 0) + (cf.eEva || 0)) / 100);
+    const eva = e.eva * (1 + (em('eva') + ebuf(e)) / 100) * (p.type === 'magic' ? (e.type === 'magic' ? 1.15 : 0.9) : 1) * (1 - ((p.type === 'magic' ? cf.eMEva || 0 : 0) + (cf.eEva || 0)) / 100);
     const h = hitChance(p.acc, eva);
     return potVal('luck', 'combat') ? 1 - (1 - h) * (1 - h) : h; // 梅沃爾鑽石幸運合劑：命中擲兩次取較好
   }
@@ -1064,6 +1065,7 @@
   function canFight(eid) {
     const ar = areaOf(eid);
     if (ar && ar.slayerLv && skillLv('bounty') < ar.slayerLv) return '需要懸賞 ' + ar.slayerLv + ' 級';
+    if (ar && ar.needDg && !(S.dungeons[ar.needDg] > 0)) return '需先通關「' + dgById(ar.needDg).name + '」';
     if (ar && ar.needItem && !Object.values(S.equip).includes(ar.needItem)) return '需要裝備「' + I[ar.needItem].name + '」';
     return null;
   }
@@ -1143,6 +1145,9 @@
   // ── 據點（梅沃爾 Strongholds）──
   function dgById(id) { return id === 'dgF' ? R.EVENT : DUNGEONS.find(x => x.id === id) || R.SH_RUNS.find(x => x.id === id); }
   function shLock(sid, t) {
+    const sh = R.STRONGHOLDS.find(s => s.id === sid);
+    if (sh.reqDg && (S.dungeons[sh.reqDg] || 0) < sh.reqDgN) return '需通關「' + dgById(sh.reqDg).name + '」' + sh.reqDgN + ' 次（目前 ' + (S.dungeons[sh.reqDg] || 0) + ' 次）';
+    if (sh.slayerLv && skillLv('bounty') < sh.slayerLv) return '需要懸賞 ' + sh.slayerLv + ' 級';
     if (t === 0) return null;
     const need = R.ENH.filter(x => x.sh === sid && x.tier === t - 1);
     return need.every(x => S.enh.eq.includes(x.id)) ? null : '需裝備「' + R.STRONGHOLDS.find(s => s.id === sid).name + '」的三枚' + R.SH_TIER[t - 1].name + '強化元件';
@@ -1506,6 +1511,7 @@
         if (I[id].seedOf && /^herb/.test(I[id].seedOf) && Math.random() * 100 < potVal('luckyherb', 'combat')) id = I[id].seedOf;
         addLoot(id, n); drops.push([id, n]);
       }
+      if (ar && ar.pet) rollPetById(ar.pet, ar.petP);
       if (ar && ar.rec && Math.random() < ar.rec[1]) { addLoot(ar.rec[0], 1); drops.push([ar.rec[0], 1]); }
       if (e.orundum) addOrundum(rnd(e.orundum[0], e.orundum[1]));
     }
@@ -1571,10 +1577,13 @@
     let sp = null;
     if (e.sp && e.sp.length) { let r = Math.random() * 100; for (const s of e.sp) if ((r -= s.chance) < 0) { sp = s; break; } }
     if (c.eimm > 0) c.eimm--;
+    if (c.ebuff > 0) c.ebuff--;
+    if (sp && sp.buff && c.ebuff > 0) sp = null; // 已生效時改為一般攻擊
     if (sp && sp.immune && c.eimm > 0) sp = null; // 霧行已生效時改為一般攻擊
     if (sp) clog(c, e.name + ' 使用「' + sp.name + '」');
     if (sp && sp.immune) { c.eimm = sp.immune; clog(c, e.name + ' 遁入迷霧，暫時免疫所有傷害'); }
-    const hits = sp && (sp.selfHeal || sp.immune) ? 0 : (sp && sp.hits) || 1, taken = ps.stun > 0 || ps.freeze > 0 ? 1.3 : ps.sleep > 0 ? 1.2 : 1;
+    if (sp && sp.buff) { c.ebuff = sp.buff[1]; c.ebuffV = sp.buff[0]; clog(c, e.name + ' 隱入迷霧：閃避、傷害減免提高，攻擊加快'); }
+    const hits = sp && (sp.selfHeal || sp.immune || sp.buff) ? 0 : (sp && sp.hits) || 1, taken = ps.stun > 0 || ps.freeze > 0 ? 1.3 : ps.sleep > 0 ? 1.2 : 1;
     let landed = 0;
     for (let h = 0; h < hits; h++) {
       if ((sp && sp.sure) || Math.random() < enemyHitChance(e)) {
@@ -1654,7 +1663,7 @@
       }
       if (c.eT <= 0) {
         if (e.ccImmune) { c.stun = 0; c.eslow = null; }
-        let iv = e.interval * 1000 * (1 - em('spd') / 100); if (c.eslow && c.eslow.n > 0) { iv *= 1 + c.eslow.pct / 100; c.eslow.n--; }
+        let iv = e.interval * 1000 * (1 - (em('spd') + ebuf(e)) / 100); if (c.eslow && c.eslow.n > 0) { iv *= 1 + c.eslow.pct / 100; c.eslow.n--; }
         c.eT += iv;
         if (P.afx.eHeal && c.ehp > 0 && (c.et = (c.et || 0) + 1) % P.afx.eHeal[1] === 0) { c.ehp = Math.min(e.hp, Math.floor(c.ehp * (1 + P.afx.eHeal[0] / 100))); clog(c, e.name + ' 回復了生命'); }
         if (c.stun > 0) { c.stun--; clog(c, e.name + ' 無法行動'); }

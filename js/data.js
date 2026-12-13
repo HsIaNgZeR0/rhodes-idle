@@ -1144,7 +1144,7 @@
   ];
   PETS.push(
     { id: 'char_2023_ling', name: '令', src: 'summon', mods: { 'xp:summon': 5 }, icon: P('avatar/char_2023_ling') },
-    { id: 'char_4080_lin', name: '林', src: 'town', mods: { townTax: 10 }, icon: P('avatar/char_4080_lin') });
+    { id: 'char_2025_shu', name: '黍', src: 'town', mods: { townTax: 10 }, icon: P('avatar/char_2025_shu') });
 
   // ═════ v39：新作戰區域（梅沃爾本體 11 個作戰區域；本作主線 9 區＋芯片＋強敵）═════
   area('a6', '哥倫比亞・特里蒙', 'Lv 30～55', [
@@ -1352,6 +1352,107 @@
     STRONGHOLDS.push(s5); addSH(s5);
     PETS.push({ id: s5.pet, name: s5.petName, src: 'stronghold', mods: { maxhit: 2, dr: 1 }, icon: P('avatar/' + s5.pet) });
   }
+  // ═════ v42：補齊梅沃爾本體夥伴 ═════
+  [
+    // 戰鬥技能夥伴：每次造成傷害時依攻擊間隔與等級擲骰（梅沃爾 Bruce／Lil Ron／Leonardo／Finn／Marahute／Salem／Monk-ey／Asura）
+    ['char_1028_texas2', '緘默德克薩斯', 'attack', { 'hid:attack': 3 }], ['char_350_surtr', '史爾特爾', 'strength', { 'hid:strength': 3 }],
+    ['char_2026_yu', '余', 'defence', { dr: 1 }], ['char_293_thorns', '棘刺', 'hitpoints', { hp: 10 }],
+    ['char_340_shwaz', '黑', 'ranged', { ammoPres: 5 }], ['char_1016_agoat2', '純燼艾雅法拉', 'arts', { runePres: 5 }],
+    ['char_4040_rockr', '洛洛', 'command', { prayPres: 5 }], ['char_4065_judge', '斥罪', 'bounty', { slayCoin: 20 }],
+    // 神殿地城（梅沃爾 Aquarias／Norman／Erran／Ren：通關時 1/150）
+    ['char_4027_heyak', '霍爾海雅', 'dungeon', { 'dbl:all': 1 }, 'dgA'], ['char_1031_slent2', '淬羽赫默', 'dungeon', { prayPres: 3 }, 'dgB'],
+    ['char_2024_chyue', '重岳', 'dungeon', { dr: 1 }, 'dgC'], ['char_2014_nian', '年', 'dungeon', { maxhit: 2 }, 'dgD'],
+    ['char_4014_lunacu', '子月', 'area', { eva: 5 }],            // 梅沃爾 Peri：險峻山巔每次擊破 1/7500
+    ['char_4019_ncdeer', '九色鹿', 'golbin', { lootDbl: 1 }],     // 梅沃爾 Golden Golbin：累計擊破 42,069 名整合運動士兵
+    ['char_4048_doroth', '多蘿西', 'mark', { famPres: 10 }],      // 梅沃爾 Mark：所有召喚印記達到 Lv 4
+    ['char_4046_ebnhlz', '黑鍵', 'ty', { masteryXP: 3 }],         // 梅沃爾 Ty：獲得精通經驗的動作擲骰
+    ['char_4110_delphn', '戴菲恩', 'saki', { masteryXP: 1 }],     // 梅沃爾 Saki：任一項目精通經驗達到 120 級（104,273,167）
+    // 城鎮「貓咪驛站」購買（梅沃爾 Malcs Cats 的六隻貓）
+    ['char_4041_chnut', '褐果', 'cat', { 'xp:town': 2 }, null, [35, 1]], ['char_4004_pudd', '布丁', 'cat', { townProd: 2 }, null, [35, 2]],
+    ['char_308_swire', '詩懷雅', 'cat', { 'dbl:all': 1 }, null, [40, 4]], ['char_4098_vvana', '薇薇安娜', 'cat', { townHappy: 2 }, null, [60, 6]],
+    ['char_1019_siege2', '維娜・維多利亞', 'cat', { gold: 5 }, null, [80, 8]], ['char_478_kirara', '綺良', 'cat', { townEdu: 2 }, null, [95, 10]],
+  ].forEach(([id, name, src, mods, dg, buy]) => {
+    PETS.push({ id, name, src, mods, icon: P('avatar/' + id), buy: buy ? { gold: 1000000, lv: buy[0], n: buy[1] } : undefined });
+    if (dg) { const d = DUNGEONS.find(x => x.id === dg); d.pet = id; d.petChance = 1 / 150; }
+  });
+  { const s12 = AREAS.find(a => a.id === 's12'); s12.pet = 'char_4014_lunacu'; s12.petP = 1 / 7500; }
+  TOWN_B.push({ id: 'cats', name: '貓咪驛站', ic: 'trap_555_xb2cbp', icon: P('avatar/trap_555_xb2cbp'), lv: 35, max: 10, w: 1, fx: { happy: 1 }, cost: { build: 60, stone: 40, gold: 3700 }, desc: '可在城鎮購買貓咪夥伴（比照梅沃爾 Malcs Cats）' });
+
+  // ═════ v42：第三階增益術式（梅沃爾 Tier III Auroras：需裝備「艾利之書」）═════
+  item('book_eli', '艾利之書', 'equip/uniequip_002_nights', 5, 150000, 'gear', { gear: { slot: 'armor', mdmg: 10, def: 18, tier: 3, req: 1, skill: 'arts' }, desc: '源石技藝副手。裝備時增益術式的第一種結晶消耗 −1，並可使用第三階增益術式（比照梅沃爾 Book of Eli）。卡茲戴爾殘影通關時 1/230 掉落。' });
+  DUNGEONS.find(x => x.id === 'd4').extra = [...(DUNGEONS.find(x => x.id === 'd4').extra || []), ['book_eli', 1 / 230, 1]];
+  [['au_sg3', '迅捷術式 III', 'skcom_quickattack', 65, { eva: 15, intMs: 300 }, '閃避 +15%、攻擊間隔 −0.3 秒', [['rn5', 5], ['rn3', 3]]],
+    ['au_fy3', '怒火術式 III', 'mlynar_1', 75, { mEva: 15, maxFlat: 75 }, '法術閃避 +15%、最大傷害 +75', [['rn5', 5], ['rn4', 3]]],
+    ['au_fv3', '汲取術式 III', 'nightm_1', 85, { mEva0: 15, life: 15 }, '近戰閃避 +15%、吸血 15%', [['rn6', 5], ['rn4', 3]]],
+    ['au_ch3', '充能術式 III', 'akkord_1', 95, { minHit: 40 }, '最小傷害 +40', [['rn6', 4], ['rn5', 4], ['rn4', 3]]],
+  ].forEach(([id, name, ic, lv, fx, desc, runes]) => AURAS.push({ id, name, icon: P('skill/' + ic), lv, tier: 2, fx, desc: desc + '（需裝備艾利之書）', runes, book: true }));
+  AURAS.sort((a, b) => a.lv - b.lv);
+
+  // ═════ v42：召喚協同補齊（梅沃爾本體幾乎每一對召喚物都有協同效果）═════
+  {
+    const ids = Object.keys(FAM), have = new Set(SYNERGY.map(s => [s.a, s.b].sort().join('|')));
+    const GATH = ['salvage', 'mining', 'hunting', 'intel', 'farming'], ART = ['workshop', 'crafting', 'fletching', 'refining', 'pharmacy', 'cooking'];
+    const CB = [{ acc: 4, maxhit: 2 }, { dr: 1, eva: 4 }, { regen: 30, hp: 20 }, { lifesteal: 3 }, { maxhit: 3 }, { acc: 6 }, { eva: 6 }, { lootDbl: 2 }, { slayCoin: 10 }, { reflect: 5 }, { gold: 5 }];
+    const kinds = sk => GATH.includes(sk) ? ['dbl', 'int', 'xp'] : ART.includes(sk) ? ['pres', 'dbl', 'xp', 'int'] : ['xp', 'int'];
+    const VAL = { dbl: 3, int: 3, xp: 4, pres: 4 };
+    let h = 0;
+    for (let i = 0; i < ids.length; i++) for (let j = i + 1; j < ids.length; j++) {
+      const a = FAM[ids[i]], b = FAM[ids[j]]; h++;
+      if (have.has([a.id, b.id].sort().join('|'))) continue;
+      const m = {};
+      [...new Set([...a.skills, ...b.skills].filter(s => s !== 'combat'))].forEach((sk, k) => { const ks = kinds(sk), ty = ks[(h + k) % ks.length]; m[ty + ':' + sk] = VAL[ty]; });
+      if (a.combat || b.combat) { const c = CB[(h * 7) % CB.length]; for (const x in c) m[x] = (m[x] || 0) + (a.combat && b.combat ? c[x] : Math.ceil(c[x] / 2)); }
+      SYNERGY.push({ a: a.id, b: b.id, name: a.name + '×' + b.name, mods: m, gen: true });
+    }
+  }
+
+  // ═════ v42：城鎮主線任務（梅沃爾 Township Main Tasks：簡單／普通／困難／非常困難／菁英）═════
+  TOWN_TASKS.forEach(x => { x.tier = -1; });
+  const TASK_TIERS = [
+    { name: '簡單', lo: 1, hi: 30, gq: 100, aq: 25, kq: 25, xq: 5000, gold: 5000, coin: 50, el: [1, 25], g: 2, bq: 3, bossq: 5, rec: '2003', recq: 3 },
+    { name: '普通', lo: 20, hi: 50, gq: 300, aq: 75, kq: 50, xq: 50000, gold: 25000, coin: 250, el: [15, 50], g: 3, bq: 6, bossq: 10, rec: '2003', recq: 10 },
+    { name: '困難', lo: 40, hi: 70, gq: 1000, aq: 200, kq: 150, xq: 500000, gold: 500000, coin: 1500, el: [40, 80], g: 4, bq: 10, bossq: 25, rec: '2004', recq: 5 },
+    { name: '非常困難', lo: 60, hi: 85, gq: 3000, aq: 500, kq: 400, xq: 2000000, gold: 5000000, coin: 4000, el: [70, 110], g: 5, bq: 15, bossq: 50, rec: '2004', recq: 15 },
+    { name: '菁英', lo: 80, hi: 99, gq: 8000, aq: 1500, kq: 1000, xq: 10000000, gold: 10000000, coin: 8000, el: [95, 135], g: 6, bq: 20, bossq: 100, rec: '4002', recq: 5 },
+  ];
+  {
+    const band = (sk, T) => (A[sk] || []).filter(a => a.out && I[a.out[0]] && a.out[0] !== 'GOLD' && a.lv >= T.lo && a.lv <= T.hi).sort((x, y) => x.lv - y.lv).map(a => a.out[0]);
+    const pick = (arr, k, off) => { const u = [...new Set(arr)]; if (!u.length) return []; const out = []; for (let i = 0; i < k && i < u.length; i++) out.push(u[Math.floor(((i + off * 0.5) * u.length) / k) % u.length]); return [...new Set(out)]; };
+    const nm = id => I[id].name;
+    const killable = [...new Set(AREAS.flatMap(a => a.enemies))].filter(id => E[id] && !E[id].orig && !E[id].sh);
+    const bosses = DUNGEONS.filter(d => !d.sh).map(d => d.enemies[d.enemies.length - 1]).filter(id => E[id]);
+    const XPG = [['salvage', 'mining', 'hunting'], ['cooking', 'power', 'workshop'], ['crafting', 'fletching', 'refining'], ['pharmacy', 'intel', 'farming'], ['summon', 'tarot', 'training']];
+    const CLS = ['pioneer', 'guard', 'tank', 'sniper', 'caster', 'medic', 'supporter', 'special'];
+    TASK_TIERS.forEach((T, ti) => {
+      let n = 0; const push = (kind, req, txt, rw) => TOWN_TASKS.push({ id: 'm' + ti + '_' + (++n), tier: ti, kind, req, txt, reward: Object.assign({ gold: T.gold }, rw) });
+      const next = TASK_TIERS[ti + 1] || T;
+      // 繳交採集物（4）
+      ['salvage', 'mining', 'hunting'].forEach((sk, k) => { const it = pick(band(sk, T), 2, k); if (it.length) push('items', it.map(id => [id, T.gq]), '', { items: [['mtok_' + sk, 2 + ti * 2]] }); });
+      { const it = ['salvage', 'mining', 'hunting'].map(sk => band(sk, T).slice(-1)[0]).filter(Boolean); push('items', it.map(id => [id, Math.round(T.gq / 2)]), '', { coin: T.coin }); }
+      // 繳交加工品（5）
+      ['cooking', 'workshop', 'refining', 'fletching', 'pharmacy'].forEach((sk, k) => { const it = pick(band(sk, T), 3, k); if (it.length) push('items', it.map(id => [id, sk === 'pharmacy' ? Math.max(5, Math.round(T.aq / 5)) : T.aq]), '', { items: [['mtok_' + sk, 2 + ti * 2]] }); });
+      // 繳交模組（1）
+      { const cs = [0, 1, 2, 3].map(k => CLS[(k + ti * 2) % CLS.length]).map(c => 'g_' + c + T.g).filter(id => I[id]); if (cs.length) push('items', cs.map(id => [id, 1]), '', { items: [['modtok' + Math.min(3, 1 + Math.floor(ti / 2)), 1 + ti]] }); }
+      // 召喚協議（1）
+      { const fs2 = Object.values(FAM).filter(x => x.lv >= T.lo && x.lv <= T.hi).slice(0, 2).map(x => x.id); if (fs2.length) push('items', fs2.map(id => [id, T.aq]), '', { items: [['sh' + Math.min(4, ti + 1), 10 + ti * 5]] }); }
+      // 擊破敵人（5）
+      { const es = killable.filter(id => E[id].lv >= T.el[0] && E[id].lv <= T.el[1]).sort((a, b) => E[a].lv - E[b].lv);
+        for (let k = 0; k < 5 && es.length; k++) { const a = es[Math.floor(k * es.length / 5)], b = es[Math.floor((k + 0.5) * es.length / 5)]; const req = [...new Set([a, b])].map(id => [id, E[id].boss || E[id].elite ? Math.ceil(T.kq / 15) * 5 : T.kq]); push('kill', req, '', { coin: T.coin, items: [[T.rec, T.recq]] }); } }
+      // 擊破地城首領（1）
+      { const bs = bosses.filter(id => E[id].lv >= T.el[0] && E[id].lv <= T.el[1] + 20).slice(0, 2); if (bs.length) push('kill', bs.map(id => [id, T.bossq]), '', { coin: T.coin * 2, items: [['7003', 1 + ti]] }); }
+      // 技能經驗（2）
+      [XPG[ti], XPG[(ti + 2) % 5]].forEach(g => push('xp', g.map(sk => [sk, T.xq]), '', { orundum: [50, 100, 200, 300, 500][ti] }));
+      // 建築（2）
+      TOWN_B.filter(b => b.lv <= T.hi && b.max >= T.bq && !(b.fx && b.fx.worship)).slice(ti * 2, ti * 2 + 2).forEach(b => push('b', [[b.id, Math.min(b.max, T.bq)]], '', { res: { build: 100 * (ti + 1), stone: 60 * (ti + 1) } }));
+    });
+    TOWN_TASKS.forEach(x => {
+      if (x.tier < 0 || x.txt) return;
+      x.txt = x.kind === 'items' ? '繳交 ' + x.req.map(([id, q]) => nm(id) + ' ×' + q.toLocaleString()).join('、')
+        : x.kind === 'kill' ? '擊破 ' + x.req.map(([id, q]) => E[id].name + ' ×' + q.toLocaleString()).join('、')
+          : x.kind === 'xp' ? '獲得 ' + x.req.map(([sk]) => SK[sk].name).join('、') + ' 經驗各 ' + x.req[0][1].toLocaleString()
+            : '擁有 ' + x.req.map(([id, q]) => q + ' 座' + TOWN_B.find(b => b.id === id).name).join('、');
+    });
+  }
   SHOP.push({ id: 'trainEnh', group: '一般', name: '演習費用減免強化', desc: '演習關卡的材料費用減免上限由 95% 提高到 100%（比照梅沃爾 Agility Item Cost Reduction Enhancement）', icon: P('bskill/bskill_train_all'), costs: [250000000], req: ['training', [99]], reqDg: 'dgE', reqDgN: 5 });
   // 傳說書（梅沃爾 Lore）：首次通關指定地城時取得，可在倉庫閱讀；內容為本作原創
   const LORE = [
@@ -1395,5 +1496,5 @@
   BOUNTY_SHOP.push({ id: 'autoFight', name: '自動懸賞作戰', desc: '自動接取的新懸賞會直接切換為作戰目標（地城中不會切換；可在懸賞頁關閉）', icon: P('item/1stact'), price: 3000, once: true });
   window.RI = { I, SK, A, E, AREAS, CLS, CLASS_PASSIVE, ELITE_GOLD, SHOP, BUY, CATS, LINES, NONCOMBAT, GATHER, ARTISAN_PRES, GEMS, HUNT_AREAS, FISH_SPECIAL, FISH_JUNK,
     FARM, PLOTS, INTEL_AREAS, CAPES, GLOVES, POT, POTIONS, GEAR_SLOTS, OBSTACLES, SPELLS, CURSES, AURAS, ALT_MAGIC, RAID, TACTICS, DUNGEONS, PETS, BOUNTY_SHOP, SLAYER_TIERS, TAROT_UNIQUE, TAROT_STD_ML, TAROT_UQ_ML, POT_TIER_ML, ROMAN,
-    FAM, SYNERGY, TOWN_RES, TOWN_B, TOWN_DONATE, TOWN_TRADE, TOWN_TASKS, CONSUMABLES, STRONGHOLDS, SH_TIER, ENH, SH_RUNS, PILLARS, ELITE_PILLARS, EVENT, EV_MODS, LORE, MIST_POOL, ANCIENT, UPGRADES, ESP, SEASONS, SEASON_TICKS, DEITIES, BIOMES, GODS };
+    FAM, SYNERGY, TOWN_RES, TOWN_B, TOWN_DONATE, TOWN_TRADE, TOWN_TASKS, CONSUMABLES, STRONGHOLDS, SH_TIER, ENH, SH_RUNS, PILLARS, ELITE_PILLARS, EVENT, EV_MODS, LORE, MIST_POOL, TASK_TIERS, ANCIENT, UPGRADES, ESP, SEASONS, SEASON_TICKS, DEITIES, BIOMES, GODS };
 })();

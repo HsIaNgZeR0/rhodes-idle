@@ -84,7 +84,7 @@
     // 召喚物與協同
     const eqF = S.summon.slots.filter(s => s && s.n > 0).map(s => s.id);
     eqF.forEach(id => addMods(m, FAM[id].mods));
-    SYNERGY.forEach(sy => { if (eqF.includes(sy.a) && eqF.includes(sy.b)) addMods(m, sy.mods); });
+    SYNERGY.forEach(sy => { if (eqF.includes(sy.a) && eqF.includes(sy.b) && synOk(sy)) addMods(m, sy.mods); });
     // 城鎮建築的永久加成
     TOWN_B.forEach(b => { const n = S.town.b[b.id] || 0; if (n && b.mods) for (const k in b.mods) m[k] = (m[k] || 0) + b.mods[k] * n; });
     // 裝備：斗篷、手套（有剩餘次數才生效）、首飾
@@ -196,12 +196,15 @@
     for (const a of acts) { if (lv >= (a.lv || 1)) unlocked++; tot += masteryLv(skill, a.id); }
     return (mTotCache[skill] = { lv, unlocked, tot, n: acts.length || 1 });
   }
+  const GOLBIN = 'enemy_1002_nsabr';
   function addMastery(skill, id, timeSec) {
     const k = mKey(skill, id), T = masteryTotals(skill), ml = masteryLv(skill, id);
     const x = (T.unlocked * T.tot / (T.n * MAX_LV) + ml * T.n / 10) * timeSec * 0.5 * (1 + (mod('masteryXP') + mod('mxp:' + skill) + pcp(skill, 'mxp') + mxpAll()) / 100);
     const before = ml;
     S.mastery[k] = (S.mastery[k] || 0) + x;
     S.pool[skill] = Math.min(poolMax(skill), (S.pool[skill] || 0) + x * (skillLv(skill) >= 99 ? 0.5 : 0.25));
+    if (timeSec >= 0.5) rollPet('ty', timeSec * (1 + poolPct(skill)) * skillLv(skill) / 25e6);
+    if (S.mastery[k] >= 104273167) rollPet('saki', 1);
     const after = levelOf(S.mastery[k]);
     if (after > before) { delete mTotCache[skill]; if (skill === 'training' && after >= 99) modCache = null; if (!batch && after % 10 === 0) emit('mastery', { skill, id }); }
   }
@@ -412,7 +415,7 @@
       const eq = S.summon.slots.some(s => s && s.id === id) ? (sk === 'combat' ? 2 : 2.5) : 1;
       if (Math.random() < sec / (Math.pow(famTier(f) + 1, 2) * 200) * eq) {
         const lv0 = markLv(id); (S.summon.marks || (S.summon.marks = {}))[id] = m + 1;
-        if (markLv(id) > lv0) notify('lv', (m ? '印記升級：' : '發現召喚印記：') + f.name + '（Lv ' + markLv(id) + '）', f.icon);
+        if (markLv(id) > lv0) { notify('lv', (m ? '印記升級：' : '發現召喚印記：') + f.name + '（Lv ' + markLv(id) + '）', f.icon); if (Object.keys(FAM).every(x => markLv(x) >= 4)) rollPet('mark', 1); }
       }
     }
   }
@@ -1019,7 +1022,9 @@
   function em(k) { if (!S.combat || !S.combat.event || !S.event) return 0; let v = 0; (S.event.mods || []).forEach(id => { const m = R.EV_MODS.find(x => x.id === id); if (m && m.k === k) v += m.v; }); return v; }
   function ebuf(e) { const c = S.combat; return c && c.ebuff > 0 && E[c.enemy] === e ? c.ebuffV || 0 : 0; }
   function eDr(e) { return Math.max(0, epas(e, 'dr') + em('dr') + ebuf(e) - mod('eDrNeg')); }
-  function auraOn(type) { if (type !== 'magic' || !S.aura) return null; const a = AURAS.find(x => x.id === S.aura); return a && skillLv('arts') >= a.lv ? a : null; }
+  const bookEq = () => Object.values(S.equip).includes('book_eli');
+  function auraOn(type) { if (type !== 'magic' || !S.aura) return null; const a = AURAS.find(x => x.id === S.aura); return a && skillLv('arts') >= a.lv && (!a.book || bookEq()) ? a : null; }
+  function auraRunes(a) { return bookEq() ? a.runes.map(([id, n], i) => [id, i ? n : Math.max(1, n - 1)]) : a.runes; }
   function curseFx(e) { const c = S.combat; if (!c || !c.cursed || E[c.enemy] !== e || e.ccImmune) return {}; const cu = CURSES.find(x => x.id === c.cursed); return cu ? cu.fx : {}; }
   // 法杖提供的結晶不消耗（梅沃爾元素法杖）
   function freeRunes() { const w = S.equip.weapon && I[S.equip.weapon]; return (w && w.gear.freeRunes) || []; }
@@ -1035,7 +1040,8 @@
   function runesOk(list) { return !!runePlan(list); }
   function payRunes(list) { if (!(Math.random() * 100 < mod('runePres') + (S.action && S.action.combat ? potVal('rune', 'combat') : 0) + (S.action && S.action.skill === 'altmagic' ? mod('runePresAlt') : 0))) { const u = runePlan(list) || {}; for (const id in u) add(id, -u[id]); } }
   function setCurse(id) { if (id && S.ancient) { notify('warn', '古代源石技藝不能搭配弱化術式（比照梅沃爾）'); return; } if (id && skillLv('arts') < CURSES.find(x => x.id === id).lv) { notify('warn', '源石技藝等級不足'); return; } S.curse = S.curse === id ? null : id; if (S.combat) S.combat.cursed = null; invalidate(); emit('refresh'); save(); }
-  function setAura(id) { if (id && skillLv('arts') < AURAS.find(x => x.id === id).lv) { notify('warn', '源石技藝等級不足'); return; } S.aura = S.aura === id ? null : id; invalidate(); emit('refresh'); save(); }
+  function setAura(id) { if (id && skillLv('arts') < AURAS.find(x => x.id === id).lv) { notify('warn', '源石技藝等級不足'); return; }
+    if (id && AURAS.find(x => x.id === id).book && !bookEq() && S.aura !== id) { notify('warn', '需要裝備「艾利之書」'); return; } S.aura = S.aura === id ? null : id; invalidate(); emit('refresh'); save(); }
   function hitChance(acc, eva) { return acc < eva ? 0.5 * acc / eva : 1 - 0.5 * eva / acc; }
   const BEATS = { melee: 'ranged', ranged: 'magic', magic: 'melee' };
   function triangle(pt, et) { return BEATS[pt] === et ? 1 : BEATS[et] === pt ? -1 : 0; }
@@ -1224,12 +1230,20 @@
     addXP('hitpoints', d * 0.133);
     if (S.tactics.length) addXP('command', d / 30 * tacticCost()); // 梅沃爾：每點傷害 1/30 × 啟用中祈禱的基礎點數
   }
+  // 梅沃爾戰鬥夥伴：每次命中（多段攻擊只算第一下）以「攻擊間隔秒數 × 等級 ÷ 25,000,000」擲骰
+  function petHit(e) {
+    const sec = P.interval / 1000, ch = k => sec * skillLv(k) / 25e6;
+    P.xpTo.split('+').forEach(k => rollPet(k, ch(k)));
+    rollPet('hitpoints', ch('hitpoints'));
+    if (S.tactics.length) rollPet('command', ch('command'));
+    const tk = S.slayer.task; if (tk && tk.enemy === e.id) rollPet('bounty', ch('bounty'));
+  }
   function playerAttack(c, e) {
     if (P.type === 'magic') {
       if (!hasRunes()) { notify('warn', '術式結晶用完，作戰停止'); stopAction(); return false; }
       payRunes(spell().runes);
       // 增益術式：每次攻擊消耗結晶；結晶不足即解除
-      if (P.aura) { if (runesOk(P.aura.runes)) payRunes(P.aura.runes); else { notify('warn', '結晶不足，已解除' + P.aura.name); S.aura = null; invalidate(); recalc(); } }
+      if (P.aura) { if (runesOk(auraRunes(P.aura))) payRunes(auraRunes(P.aura)); else { notify('warn', '結晶不足，已解除' + P.aura.name); S.aura = null; invalidate(); recalc(); } }
       // 弱化術式：第一次攻擊與之後每 3 次攻擊施放一次
       const cu = !P.ancient && S.curse && CURSES.find(x => x.id === S.curse);
       c.cn = (c.cn || 0) + 1;
@@ -1263,7 +1277,7 @@
     for (let h = 0; h < (immune ? 0 : hits) && c.ehp > 0; h++) {
       if (sure || Math.random() < playerHitChance(e)) {
         let dmg = Math.floor(rnd(an ? 1 : Math.min(mh, Math.max(1, P.minHit)), mh) * (sp ? sp.mult : 1) * (1 + (cf.eTaken || 0) / 100) * weak * taken * (1 - edr / 100));
-        landed = true; rollMark('combat', P.interval / 1000);
+        if (!landed) petHit(e); landed = true; rollMark('combat', P.interval / 1000);
         if (cf.conf) dmg += Math.min(10000, Math.floor(c.ehp * cf.conf / 100)); // 梅沃爾 Confusion／Decay：剩餘生命百分比，上限 10K
         dmg = Math.max(1, dmg);
         const d = Math.min(dmg, c.ehp);
@@ -1291,7 +1305,12 @@
     if (!(Math.random() * 100 < mod('famPres'))) s.n--; addXP('summon', f.useXp); addMastery('summon', s.id, 0.4);
     if (s.n <= 0) { S.summon.slots[i] = null; invalidate(); notify('warn', '召喚協議用完：' + f.name, f.icon); if (!batch) emit('refresh'); }
   }
-  function useSummonFor(sk) { S.summon.slots.forEach((s, i) => { if (s && FAM[s.id].skills.includes(sk)) useFam(i); }); }
+  function useSummonFor(sk) { S.summon.slots.forEach((s, i) => { if (s && FAM[s.id].skills.includes(sk)) useFam(i); }); synCharge(sk); }
+  function synCharge(sk) {
+    const sy = activeSynergies()[0]; if (!sy) return;
+    if (!Object.keys(sy.mods).some(k => sk === 'combat' ? !k.includes(':') || k.startsWith('hid:') : k.endsWith(':' + sk))) return;
+    S.summon.slots.forEach((s, i) => { if (s && (s.id === sy.a || s.id === sy.b)) useFam(i); });
+  }
   function famMaxHit(f) { return Math.floor(f.dmg * (1 + skillLv('summon') / 100)); }
   function famCombat(c) {
     S.summon.slots.forEach((s, i) => {
@@ -1302,6 +1321,7 @@
       }
       useFam(i);
     });
+    synCharge('combat');
   }
   function equipFam(id, slot) {
     const n = have(id); if (!FAM[id] || n < 1) return;
@@ -1355,13 +1375,13 @@
       const fx = b.fx || {};
       house += (fx.house || 0) * n; happy += (fx.happy || 0) * n; edu += (fx.edu || 0) * n; bHealth += (fx.health || 0) * n; power += (fx.power || 0) * n; tax += (fx.tax || 0) * n;
     });
-    happy -= T.tax * 1.5;
+    happy -= T.tax * 1.5; happy += mod('townHappy'); edu += mod('townEdu');
     happy = happy * (1 + sea.happy / 100) + df.happy; edu = edu * (1 + sea.edu / 100) + df.edu;
     let health = (T.health == null ? 100 : T.health) + bHealth;
     if (T.res.food <= 0) health -= 40;
     happy = Math.max(0, Math.min(100, happy)); edu = Math.max(0, Math.min(100, edu)); health = Math.max(0, Math.min(100, health));
     const eff = need ? Math.min(1, T.pop / need) : 1;
-    const mult = eff * (1 + happy / 200 + edu / 200 + power / 100);
+    const mult = eff * (1 + happy / 200 + edu / 200 + power / 100) * (1 + mod('townProd') / 100);
     house = Math.max(1, Math.floor(house * health / 100)); // 梅沃爾：健康決定可容納的人口上限
     // 地形：建築產量依所在地形、季節與信仰調整
     for (const bio in T.bio || {}) {
@@ -1414,6 +1434,7 @@
     emit('refresh'); save();
   }  function townCatchUp() {
     const T = S.town, now = Date.now();
+    casualCheck();
     let n = Math.floor((now - T.last) / TOWN_TICK);
     if (n <= 0) return;
     T.last += n * TOWN_TICK;
@@ -1460,7 +1481,30 @@
     S.town.res[r] -= n * cost;
     emit('refresh'); save();
   }
+  // 擊破與經驗任務從任務系統開始時起算（梅沃爾：任務出現後才計算）
+  function tBase() { const T = S.town; if (!T.tbase) { T.tbase = { k: Object.assign({}, S.kills), x: {} }; for (const sk in S.skills) T.tbase.x[sk] = S.skills[sk].xp; } return T.tbase; }
+  // 藥劑任務：同一種藥劑的任何階級都可以繳交（先扣低階）
+  const potFam = id => /^pot_.+[1-4]$/.test(id) ? [1, 2, 3, 4].map(n => id.replace(/[1-4]$/, n)).filter(x => I[x]) : [id];
+  const haveFam = id => potFam(id).reduce((s, x) => s + have(x), 0);
+  function takeFam(id, n) { for (const x of potFam(id)) { const k = Math.min(n, have(x)); if (k > 0) { add(x, -k); n -= k; } } }
+  function taskProg(t, i) {
+    const [id] = t.req[i], B = tBase();
+    if (t.kind === 'items') return haveFam(id);
+    if (t.kind === 'kill') return (S.kills[id] || 0) - (t.base != null ? t.base : (B.k[id] || 0));
+    if (t.kind === 'xp') return S.skills[id].xp - (B.x[id] != null ? B.x[id] : 0);
+    if (t.kind === 'b') return bCount(id);
+    return 0;
+  }
+  function payTaskReward(rw) {
+    if (rw.gold) add('GOLD', rw.gold);
+    if (rw.orundum) addOrundum(rw.orundum);
+    if (rw.coin) add('bounty', rw.coin);
+    if (rw.txp) addXP('town', rw.txp);
+    for (const r in rw.res || {}) S.town.res[r] = Math.min(townCap(), S.town.res[r] + rw.res[r]);
+    (rw.items || []).forEach(([i, n]) => add(i, n));
+  }
   function taskDone(t) {
+    if (t.req) return t.req.every((r, i) => taskProg(t, i) >= r[1]);
     const T = S.town;
     if (t.kind === 'pop') return T.pop >= t.n;
     if (t.kind === 'b') return bCount(t.key) >= t.n;
@@ -1476,11 +1520,42 @@
     const rw = t.reward;
     if (rw.items && rw.items.some(([i]) => !canAdd(i))) { notify('warn', '倉庫已滿'); return; }
     S.town.tasks[id] = 1;
-    if (rw.gold) add('GOLD', rw.gold);
-    if (rw.orundum) addOrundum(rw.orundum);
-    (rw.items || []).forEach(([i, n]) => add(i, n));
+    if (t.kind === 'items') t.req.forEach(([i, n]) => takeFam(i, n));
+    payTaskReward(rw);
     notify('lv', '城鎮任務完成：' + t.txt, TOWN_B[0].icon);
     emit('refresh'); save();
+  }
+  // ── 城鎮隨機任務（梅沃爾 Casual Tasks：每 5 小時派發一個，最多同時 5 個）──
+  const CASUAL_MS = 5 * 3600 * 1000;
+  function casual() { const T = S.town; return T.casual || (T.casual = { list: [], next: Date.now() + CASUAL_MS, seq: 0 }); }
+  function genCasual() {
+    const C = casual(), cur = new Set(C.list.map(x => x.key)), opts = [];
+    Object.keys(S.kills).forEach(id => { const e = E[id]; if (e && S.kills[id] > 0 && !e.sh && !e.orig && !e.boss && !canFight(id)) opts.push({ key: 'k:' + id, kind: 'kill', id, n: (1 + Math.floor(Math.random() * 5)) * 10 }); });
+    ['salvage', 'mining', 'hunting', 'cooking', 'workshop', 'refining', 'fletching'].forEach(sk => (A[sk] || []).forEach(a => { const o = a.out && a.out[0]; if (o && I[o] && skillLv(sk) >= (a.lv || 1) && S.found[o]) opts.push({ key: 'i:' + o, kind: 'items', id: o, n: (R.GATHER.includes(sk) ? 50 : 10) * (1 + Math.floor(Math.random() * 4)) }); }));
+    const pool = opts.filter(o => !cur.has(o.key)); if (!pool.length) return;
+    const o = pool[Math.floor(Math.random() * pool.length)];
+    C.list.push(Object.assign(o, { id2: 'c' + (++C.seq), req: [[o.id, o.n]], base: o.kind === 'kill' ? S.kills[o.id] || 0 : null }));
+  }
+  function casualCheck() { const C = casual(), now = Date.now(); let k = 0; while (now >= C.next && k++ < 6) { if (C.list.length < 5) genCasual(); C.next += CASUAL_MS; } if (now >= C.next) C.next = now + CASUAL_MS; }
+  function casualReward() { const lv = Math.min(98, skillLv('town')), txp = Math.round((XP_TABLE[lv + 1] - XP_TABLE[lv]) * 0.09); return { txp, gold: txp * 5, coin: 50 * skillLv('bounty') }; }
+  function casualSkipCost() { const lv = skillLv('town'); return Math.min(10000000, Math.max(1000, lv >= 99 ? 10000000 : XP_TABLE[lv + 1] - S.skills.town.xp)); }
+  function claimCasual(id) {
+    const C = casual(), t = C.list.find(x => x.id2 === id); if (!t || !taskDone(t)) return;
+    if (t.kind === 'items') t.req.forEach(([i, n]) => takeFam(i, n));
+    const rw = casualReward(); payTaskReward(rw); C.list = C.list.filter(x => x !== t); C.done = (C.done || 0) + 1;
+    notify('lv', '隨機任務完成：城鎮經驗 +' + rw.txp.toLocaleString() + '、龍門幣 +' + rw.gold.toLocaleString(), TOWN_B[0].icon); emit('refresh'); save();
+  }
+  function skipCasual(id) {
+    const C = casual(), t = C.list.find(x => x.id2 === id), c = casualSkipCost(); if (!t) return;
+    if (S.gold < c) { notify('warn', '略過需要 ' + c.toLocaleString() + ' 龍門幣'); return; }
+    S.gold -= c; C.list = C.list.filter(x => x !== t); emit('refresh'); save();
+  }
+  // 貓咪驛站夥伴（梅沃爾 Malcs Cats）
+  function buyPet(id) {
+    const p = PETS.find(x => x.id === id); if (!p || !p.buy || S.pets[id]) return;
+    if (skillLv('town') < p.buy.lv || bCount('cats') < p.buy.n) { notify('warn', '需要城鎮建設 Lv ' + p.buy.lv + '，並蓋好 ' + p.buy.n + ' 座貓咪驛站'); return; }
+    if (S.gold < p.buy.gold) { notify('warn', '龍門幣不足'); return; }
+    S.gold -= p.buy.gold; S.pets[id] = true; invalidate(); notify('pet', '夥伴加入：' + p.name + '！', p.icon); emit('refresh'); save();
   }
   function setTax(v) { S.town.tax = Math.max(0, Math.min(25, v)); emit('refresh'); save(); }
   function addLoot(id, n) {
@@ -1494,6 +1569,7 @@
   function lootAll() { S.loot = S.loot.filter(([id, n]) => !add(id, n)); if (S.loot.length) notify('warn', '倉庫已滿，部分戰利品未能拾取'); emit('refresh'); save(); }
   function killEnemy(c, e) {
     S.kills[e.id] = (S.kills[e.id] || 0) + 1; S.stats.kills++; useCons('combat');
+    if (e.id === GOLBIN && S.kills[e.id] + (S.stats.raidKills || 0) >= 42069) rollPet('golbin', 1);
     let g = Math.floor(e.lv * (3 + Math.random() * 6) * (e.boss ? 4 : 1) * (1 + (mod('gold') + mod('goldCombat') + (P.tm.gold || 0)) / 100));
     if (P.leader === 'PIONEER') g = Math.floor(g * 1.12);
     add('GOLD', g);
@@ -1506,7 +1582,7 @@
       const rate = e.dropRate != null ? e.dropRate : 0.75;
       if (loot && Math.random() < rate) {
         let [id, , a, b] = pickW(loot);
-        let n = rnd(a, b); if (Math.random() < (P.tm.loot || 0) / 100) n *= 2;
+        let n = rnd(a, b); if (Math.random() < ((P.tm.loot || 0) + mod('lootDbl')) / 100) n *= 2;
         // 梅沃爾幸運藥草合劑：掉落的藥草種苗直接變成藥草
         if (I[id].seedOf && /^herb/.test(I[id].seedOf) && Math.random() * 100 < potVal('luckyherb', 'combat')) id = I[id].seedOf;
         addLoot(id, n); drops.push([id, n]);
@@ -1519,7 +1595,6 @@
     const t = S.slayer.task;
     if (t && t.enemy === e.id) {
       t.left--; add('bounty', Math.round(SLAYER_TIERS[t.tier].coin * (1 + mod('slayCoin') / 100))); addXP('bounty', e.hp / 10);
-      rollPet('bounty', 0.0005);
       if (t.left <= 0) {
         add('bounty', Math.round(SLAYER_TIERS[t.tier].coin * 5 * (1 + mod('slayCoin') / 100)));
         notify('lv', '懸賞完成！賞金 +' + SLAYER_TIERS[t.tier].coin * 5, I.bounty.icon);
@@ -1551,7 +1626,7 @@
         if (d.sh) {
           if (d.tier < 2) { const opts = R.ENH.filter(x => x.sh === d.sh && x.tier === d.tier); gainEnh(opts[Math.floor(Math.random() * opts.length)].id); }
           else { if (Math.random() < 0.01) gainEnh(d.sh + '_sup'); rollPetById(R.STRONGHOLDS.find(s => s.id === d.sh).pet, 0.02); }
-        } else if (d.pet && !d.petAt) rollPetById(d.pet, 0.04);
+        } else if (d.pet && !d.petAt) rollPetById(d.pet, d.petChance || 0.04);
         c.idx = 0;
       }
       c.enemy = list()[c.idx];
@@ -1770,7 +1845,7 @@
         r.pT += p.interval;
         if (Math.random() < hitChance(p.acc, e.eva)) { const dmg = rnd(1, Math.floor(p.maxHit * (tri > 0 ? 1.1 : tri < 0 ? 0.85 : 1))); r.ehp -= dmg; raidLog('你造成 ' + dmg + ' 點傷害'); } else raidLog('你的攻擊被閃避');
         if (r.ehp <= 0) {
-          r.kills++; r.left--; raidLog('擊破 ' + e.name);
+          r.kills++; r.left--; S.stats.raidKills = (S.stats.raidKills || 0) + 1; raidLog('擊破 ' + e.name);
           if (r.left <= 0) { r.wave++; r.lv++; r.left = Math.floor(2 + r.wave / 4); raidLog('第 ' + r.wave + ' 波完成'); raidOffer(); r.hp = Math.min(raidP().maxHp, r.hp); }
           r.spawn = Math.max(500, 3000 - 100 * raidUpg('rSpawn')); r.e = null; if (r.choice) return; continue;
         }
@@ -1833,7 +1908,6 @@
   function bury(id, n) {
     const it = I[id]; n = Math.min(n, have(id)); if (!it.prayer || n <= 0) return;
     add(id, -n); S.prayer += it.prayer * n; addXP('command', it.cmdXp * n);
-    rollPet('command', n * 0.0002);
     emit('refresh'); save();
   }
   function toggleTactic(id) {
@@ -2042,7 +2116,7 @@
     equipFam, unequipFam, activeSynergies, famMaxHit,
     townStats, townCost, townCanPay, townBuild, townDonate, townTrade, taskDone, claimTask, setTax, townCap, TOWN_TICK,
     season, seasonLeft, worship, deityFx, setDeity, townHeal, healCost, landUsed, landOwned, landCost, townBuyLand,
-    marks, markLv, famTier, synOk, rock, rockMax, rockResp, MARK_CUM, buildElitePillar, setCookSel, perfectChance, stationDbl, fireXpMul, setAncient, ancientOk, ancientOn, upgradesFrom, upgradeItem, passiveOk, setPassive, shopMats, epas, pst,
+    marks, markLv, famTier, synOk, taskProg, tBase, casual, casualReward, casualSkipCost, claimCasual, skipCasual, buyPet, bookEq, rock, rockMax, rockResp, MARK_CUM, buildElitePillar, setCookSel, perfectChance, stationDbl, fireXpMul, setAncient, ancientOk, ancientOn, upgradesFrom, upgradeItem, passiveOk, setPassive, shopMats, epas, pst,
     setStyle(s) { S.styles[combatType()] = s; invalidate(); emit('refresh'); save(); },
     setSpell(id) { const sp = SPELLS.find(x => x.id === id); if (skillLv('arts') < sp.lv) { notify('warn', '源石技藝等級不足'); return; } S.spell = id; S.ancient = null; invalidate(); emit('refresh'); save(); },
     setFood, selectFoodSlot, unequipFood, foodRecipe, LOOT_CAP, areaOf, resumeCombat, loreOpen, claimLore, invalidate, monsterLog, pcp, mfx, growTime, sellPrice, mxpAll, eventOpen, startEvent, chooseEvMod, quitEvent, trainCostPct, eDr, em,
